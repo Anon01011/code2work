@@ -188,17 +188,11 @@ export default function Settings({ settingsData }) {
                                                     type="button"
                                                     onClick={() => setMediaPickerTarget({ open: true, field, currentUrl: logoUrl || '' })}
                                                     className="btn btn-secondary"
-                                                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.8rem', padding: '0.55rem 0.85rem', cursor: 'pointer', background: '#1c1712', border: `1px solid ${ACCENT}`, color: ACCENT, borderRadius: '6px' }}
+                                                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.8rem', padding: '0.65rem 1rem', cursor: 'pointer', background: '#1c1712', border: `1px solid ${ACCENT}`, color: ACCENT, borderRadius: '6px', fontWeight: 600 }}
                                                 >
                                                     <ImageIcon size={15} />
-                                                    <span>Open Media Library</span>
+                                                    <span>Choose Media</span>
                                                 </button>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                    <div style={{ flex: 1, height: '1px', background: '#2e2e2a' }} />
-                                                    <span style={{ fontSize: '0.65rem', color: '#666', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Or upload file</span>
-                                                    <div style={{ flex: 1, height: '1px', background: '#2e2e2a' }} />
-                                                </div>
-                                                <input type="file" className="form-control" accept="image/*" onChange={e => { setData(field, e.target.files[0]); setData(field + '_url', ''); }} style={{ fontSize: '0.78rem', padding: '0.4rem' }} />
                                             </div>
                                         </FL>
                                     );
