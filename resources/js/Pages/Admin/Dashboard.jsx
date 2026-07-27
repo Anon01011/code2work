@@ -80,8 +80,8 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
             {/* ── Page header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                    <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#eee', marginBottom: '0.25rem' }}>Dashboard</h1>
-                    <p style={{ color: '#666', fontSize: '0.82rem' }}>Welcome back, Administrator · {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.25rem' }}>Dashboard</h1>
+                    <p style={{ color: 'var(--text-secondary, #555550)', fontSize: '0.82rem' }}>Welcome back, Administrator · {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <Link href="/admin/events/create" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1rem', background: ACCENT, color: '#111', borderRadius: '6px', textDecoration: 'none', fontWeight: 700, fontSize: '0.8rem' }}>
@@ -117,8 +117,8 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.55rem 0.75rem', background: statusBg(item.status), borderRadius: '6px', border: `1px solid ${statusColor(item.status)}22` }}>
                                 <StatusIcon status={item.status} />
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontSize: '0.78rem', color: '#ddd', fontWeight: 600 }}>{item.label}</div>
-                                    <div style={{ fontSize: '0.68rem', color: '#888' }}>{item.detail}</div>
+                                    <div style={{ fontSize: '0.78rem', color: 'var(--text-primary, #1a1a18)', fontWeight: 600 }}>{item.label}</div>
+                                    <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary, #555550)' }}>{item.detail}</div>
                                 </div>
                             </div>
                         ))}
@@ -141,15 +141,15 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                                         {item.type === 'event' ? <Calendar size={14} color={ACCENT} /> : <FileText size={14} color="#818cf8" />}
                                     </div>
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <Link href={item.link} style={{ textDecoration: 'none', color: '#ddd', fontSize: '0.8rem', fontWeight: 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</Link>
-                                        <div style={{ fontSize: '0.68rem', color: '#666' }}>{item.type} · {new Date(item.time).toLocaleDateString()}</div>
+                                        <Link href={item.link} style={{ textDecoration: 'none', color: 'var(--text-primary, #1a1a18)', fontSize: '0.8rem', fontWeight: 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</Link>
+                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary, #555550)' }}>{item.type} · {new Date(item.time).toLocaleDateString()}</div>
                                     </div>
                                     <span style={{ fontSize: '0.62rem', padding: '0.15rem 0.4rem', background: item.status === 'published' ? 'rgba(74,222,128,0.1)' : 'rgba(250,204,21,0.1)', color: item.status === 'published' ? '#4ade80' : '#facc15', borderRadius: '3px', textTransform: 'uppercase', fontWeight: 600 }}>{item.status}</span>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <p style={{ color: '#555', fontSize: '0.82rem' }}>No recent activity.</p>
+                        <p style={{ color: 'var(--text-secondary, #555550)', fontSize: '0.82rem' }}>No recent activity.</p>
                     )}
                 </Panel>
             </div>
@@ -163,18 +163,18 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                     {recentInquiries && recentInquiries.length > 0 ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                             {recentInquiries.map((inq) => (
-                                <div key={inq.id} style={{ paddingBottom: '0.75rem', borderBottom: '1px solid #222' }}>
+                                <div key={inq.id} style={{ paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-color, #e6e4df)' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
-                                        <span style={{ fontWeight: 700, color: '#ddd', fontSize: '0.82rem' }}>{inq.name}</span>
+                                        <span style={{ fontWeight: 700, color: 'var(--text-primary, #1a1a18)', fontSize: '0.82rem' }}>{inq.name}</span>
                                         <span style={{ fontSize: '0.6rem', padding: '0.1rem 0.4rem', borderRadius: '3px', fontWeight: 700, background: inq.status === 'unread' ? 'rgba(250,204,21,0.1)' : 'rgba(74,222,128,0.1)', color: inq.status === 'unread' ? '#facc15' : '#4ade80', textTransform: 'uppercase' }}>{inq.status}</span>
                                     </div>
                                     <div style={{ fontSize: '0.72rem', color: ACCENT, marginBottom: '0.1rem' }}>{inq.subject}</div>
-                                    <p style={{ fontSize: '0.75rem', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>{inq.message}</p>
+                                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #555550)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>{inq.message}</p>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <p style={{ color: '#555', fontSize: '0.82rem' }}>No inquiries received yet.</p>
+                        <p style={{ color: 'var(--text-secondary, #555550)', fontSize: '0.82rem' }}>No inquiries received yet.</p>
                     )}
                 </Panel>
 
@@ -187,18 +187,18 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                                 <div key={evt.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                     <div style={{ width: '36px', height: '36px', background: 'rgba(197,168,128,0.08)', borderRadius: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                         <span style={{ fontSize: '0.75rem', fontWeight: 800, color: ACCENT, lineHeight: 1 }}>{new Date(evt.event_date).getDate()}</span>
-                                        <span style={{ fontSize: '0.5rem', color: '#888', textTransform: 'uppercase' }}>{new Date(evt.event_date).toLocaleString('default', { month: 'short' })}</span>
+                                        <span style={{ fontSize: '0.5rem', color: 'var(--text-secondary, #555550)', textTransform: 'uppercase' }}>{new Date(evt.event_date).toLocaleString('default', { month: 'short' })}</span>
                                     </div>
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <Link href={`/admin/events/${evt.id}/edit`} style={{ textDecoration: 'none', color: '#ddd', fontSize: '0.8rem', fontWeight: 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{evt.title}</Link>
-                                        <div style={{ fontSize: '0.68rem', color: '#666' }}>{evt.location || 'No location set'}</div>
+                                        <Link href={`/admin/events/${evt.id}/edit`} style={{ textDecoration: 'none', color: 'var(--text-primary, #1a1a18)', fontSize: '0.8rem', fontWeight: 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{evt.title}</Link>
+                                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary, #555550)' }}>{evt.location || 'No location set'}</div>
                                     </div>
                                     <span style={{ fontSize: '0.6rem', padding: '0.1rem 0.4rem', borderRadius: '3px', background: evt.status === 'published' ? 'rgba(74,222,128,0.1)' : 'rgba(250,204,21,0.1)', color: evt.status === 'published' ? '#4ade80' : '#facc15', fontWeight: 700, textTransform: 'uppercase' }}>{evt.status}</span>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <p style={{ color: '#555', fontSize: '0.82rem' }}>No upcoming events scheduled.</p>
+                        <p style={{ color: 'var(--text-secondary, #555550)', fontSize: '0.82rem' }}>No upcoming events scheduled.</p>
                     )}
                 </Panel>
             </div>
@@ -210,19 +210,19 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                 <Panel title="SEO Overview" icon={Search}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                         {[
-                            { label: 'Total CMS Pages',         value: stats.totalPages,           color: '#ddd'    },
+                            { label: 'Total CMS Pages',         value: stats.totalPages,           color: 'var(--text-primary, #1a1a18)' },
                             { label: 'Pages with Meta Tags',    value: stats.totalPublishedPages - stats.pagesMissingMeta, color: '#4ade80' },
                             { label: 'Pages Missing Meta',      value: stats.pagesMissingMeta,     color: stats.pagesMissingMeta > 0 ? '#f87171' : '#4ade80' },
                         ].map((row, i) => (
                             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{ fontSize: '0.8rem', color: '#999' }}>{row.label}</span>
+                                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #555550)' }}>{row.label}</span>
                                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: row.color }}>{row.value}</span>
                             </div>
                         ))}
-                        <div style={{ marginTop: '0.5rem', height: '6px', background: '#222', borderRadius: '3px', overflow: 'hidden' }}>
+                        <div style={{ marginTop: '0.5rem', height: '6px', background: 'var(--border-color, #e6e4df)', borderRadius: '3px', overflow: 'hidden' }}>
                             <div style={{ height: '100%', width: `${stats.totalPages > 0 ? Math.round(((stats.totalPublishedPages - stats.pagesMissingMeta) / stats.totalPublishedPages) * 100) : 0}%`, background: stats.pagesMissingMeta === 0 ? '#4ade80' : ACCENT, borderRadius: '3px', transition: 'width 0.6s ease' }} />
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: '#666', textAlign: 'right' }}>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #555550)', textAlign: 'right' }}>
                             {stats.totalPages > 0 ? Math.round(((stats.totalPublishedPages - stats.pagesMissingMeta) / Math.max(1, stats.totalPublishedPages)) * 100) : 0}% SEO coverage
                         </div>
                         {stats.pagesMissingMeta > 0 && (
@@ -242,12 +242,12 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                             { label: 'View Inquiries',icon: Mail,          href: '/admin/inquiries',      color: '#34d399' },
                             { label: 'Manage Menus',  icon: LayoutTemplate,href: '/admin/menus',          color: '#fb923c' },
                             { label: 'Settings',      icon: Settings,      href: '/admin/settings',       color: '#94a3b8' },
-                            { label: 'View Site',     icon: ExternalLink,  href: '/',      color: '#67e8f9', target: '_blank' },
+                            { label: 'View Site',     icon: ExternalLink,  href: '/',      color: '#0284c7', target: '_blank' },
                         ].map(({ label, icon: Icon, href, color, target }) => (
                             <Link key={label} href={href} target={target}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.65rem 0.85rem', background: '#111110', border: '1px solid #2a2a28', borderRadius: '7px', textDecoration: 'none', color: '#aaa', fontSize: '0.78rem', fontWeight: 600, transition: 'all 0.18s' }}
-                                onMouseEnter={e => { e.currentTarget.style.borderColor = color; e.currentTarget.style.color = color; e.currentTarget.style.background = `${color}0a`; }}
-                                onMouseLeave={e => { e.currentTarget.style.borderColor = '#2a2a28'; e.currentTarget.style.color = '#aaa'; e.currentTarget.style.background = '#111110'; }}>
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.65rem 0.85rem', background: 'var(--bg-secondary, #f8f6f0)', border: '1px solid var(--border-color, #e6e4df)', borderRadius: '7px', textDecoration: 'none', color: 'var(--text-primary, #1a1a18)', fontSize: '0.78rem', fontWeight: 600, transition: 'all 0.18s' }}
+                                onMouseEnter={e => { e.currentTarget.style.borderColor = color; e.currentTarget.style.color = color; e.currentTarget.style.background = `${color}15`; }}
+                                onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color, #e6e4df)'; e.currentTarget.style.color = 'var(--text-primary, #1a1a18)'; e.currentTarget.style.background = 'var(--bg-secondary, #f8f6f0)'; }}>
                                 <Icon size={14} color={color} />
                                 {label}
                             </Link>

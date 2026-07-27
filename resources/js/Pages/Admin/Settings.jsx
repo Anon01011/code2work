@@ -162,8 +162,8 @@ export default function Settings({ settingsData }) {
                             <FL label="Footer Text" hint="Short copyright or tagline shown in footer.">
                                 <input {...inp} type="text" value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© 2026 Lumira Media. All rights reserved." />
                             </FL>
-                            <hr style={{ borderColor: '#2a2a28', margin: '1.5rem 0' }} />
-                            <h4 style={{ fontSize: '0.85rem', color: '#ddd', marginBottom: '1rem', fontWeight: 700 }}>Logo & Branding Assets</h4>
+                            <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
+                            <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary, #1a1a18)', marginBottom: '1rem', fontWeight: 700 }}>Logo & Branding Assets</h4>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                                 {[
                                     ['header_logo', 'Header Navigation Logo', settingsData.header_logo],
@@ -174,10 +174,10 @@ export default function Settings({ settingsData }) {
                                         <FL key={field} label={label} error={errors[field]}>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                                                 {logoUrl && (
-                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', background: '#161614', border: '1px solid #333', borderRadius: '8px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', background: 'var(--bg-secondary, #f8f6f0)', border: '1px solid var(--border-color, #e6e4df)', borderRadius: '8px' }}>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                                            <img src={logoUrl} alt="Logo preview" style={{ maxHeight: '42px', maxWidth: '140px', objectFit: 'contain', background: '#0e0c08', padding: '4px', borderRadius: '4px', border: '1px solid #333' }} />
-                                                            <span style={{ fontSize: '0.72rem', color: '#aaa', fontWeight: 600 }}>Active Logo</span>
+                                                            <img src={logoUrl} alt="Logo preview" style={{ maxHeight: '42px', maxWidth: '140px', objectFit: 'contain', background: 'var(--bg-card, #ffffff)', padding: '4px', borderRadius: '4px', border: '1px solid var(--border-color, #e6e4df)' }} />
+                                                            <span style={{ fontSize: '0.72rem', color: 'var(--text-primary, #1a1a18)', fontWeight: 600 }}>Active Logo</span>
                                                         </div>
                                                         <button type="button" onClick={() => { setData(field, null); setData(field + '_url', ''); }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', fontSize: '0.7rem', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}>
                                                             <Trash2 size={12} /> Remove
@@ -188,9 +188,11 @@ export default function Settings({ settingsData }) {
                                                     type="button"
                                                     onClick={() => setMediaPickerTarget({ open: true, field, currentUrl: logoUrl || '' })}
                                                     className="btn btn-secondary"
-                                                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.8rem', padding: '0.65rem 1rem', cursor: 'pointer', background: '#1c1712', border: `1px solid ${ACCENT}`, color: ACCENT, borderRadius: '6px', fontWeight: 600 }}
+                                                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.8rem', padding: '0.65rem 1rem', cursor: 'pointer', background: 'var(--bg-secondary, #f8f6f0)', border: `1px solid var(--border-color, #e6e4df)`, color: 'var(--text-primary, #1a1a18)', borderRadius: '6px', fontWeight: 600, transition: 'all 0.2s' }}
+                                                    onMouseEnter={e => { e.currentTarget.style.borderColor = ACCENT; e.currentTarget.style.color = ACCENT; }}
+                                                    onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color, #e6e4df)'; e.currentTarget.style.color = 'var(--text-primary, #1a1a18)'; }}
                                                 >
-                                                    <ImageIcon size={15} />
+                                                    <ImageIcon size={15} color={ACCENT} />
                                                     <span>Choose Media</span>
                                                 </button>
                                             </div>
