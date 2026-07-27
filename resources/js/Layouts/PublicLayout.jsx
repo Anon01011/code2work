@@ -512,8 +512,12 @@ export default function PublicLayout({ children, page }) {
                             <p style={{ color: '#666663', fontSize: '0.8rem', margin: 0 }}>
                                 &copy; {new Date().getFullYear()} {siteName}. All Rights Reserved.
                             </p>
-                            <p style={{ color: '#666663', fontSize: '0.78rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                                Built with <Heart size={12} style={{ color: '#c5a880' }} /> by the Lumira team
+                            <p style={{ color: '#666663', fontSize: '0.78rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <span>FST QATAR</span>
+                                <span style={{ opacity: 0.5 }}>•</span>
+                                <span>Built with</span>
+                                <Heart size={12} style={{ color: '#c5a880' }} />
+                                <span>by the Lumira team</span>
                             </p>
                         </div>
                     </div>
