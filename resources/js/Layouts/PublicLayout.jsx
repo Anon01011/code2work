@@ -513,11 +513,11 @@ export default function PublicLayout({ children, page }) {
                                 &copy; {new Date().getFullYear()} {siteName}. All Rights Reserved.
                             </p>
                             <p style={{ color: '#666663', fontSize: '0.78rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                                <span>FST QATAR</span>
+
                                 <span style={{ opacity: 0.5 }}>•</span>
                                 <span>Built with</span>
                                 <Heart size={12} style={{ color: '#c5a880' }} />
-                                <span>by the Lumira team</span>
+                                <span>by the FST QATAR </span>
                             </p>
                         </div>
                     </div>
