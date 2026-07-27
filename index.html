@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lumira - Coming Soon</title>
+    
+    <!-- Meta tags for SEO & Previews -->
+    <meta name="description" content="Lumira - The ultimate multi-salon SaaS platform. Next-generation booking, guest registration, plan-based subscriptions, and salon management. Coming soon!">
+    <meta name="keywords" content="salon saas, salon booking, management software, hair salon app, spa booking, multi-salon system">
+    <meta name="author" content="Lumira Media">
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Lumira - Something Extraordinary is Coming">
+    <meta property="og:description" content="Discover the ultimate multi-salon management and booking SaaS platform. Experience effortless booking and next-gen salon operations.">
+    <meta property="og:image" content="./logo.png">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="Lumira - Coming Soon">
+    <meta property="twitter:description" content="Experience the next generation of multi-salon SaaS. Smart bookings, subscription plans, and high-performance management.">
+    <meta property="twitter:image" content="./logo.png">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #0b0a09;
+            --card-bg: rgba(22, 20, 18, 0.45);
+            --card-border: rgba(197, 160, 89, 0.12);
+            --accent-gold: #c5a059;
+            --accent-gold-glow: rgba(197, 160, 89, 0.25);
+            --accent-gold-bright: #e5c185;
+            --accent-bronze: #8c7853;
+            --accent-bronze-glow: rgba(140, 120, 83, 0.2);
+            --text-main: #fcfbfa;
+            --text-muted: #a39b8f;
+            --transition-speed: 0.3s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100vh;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            position: relative;
+        }
+
+        /* Interactive Particle Canvas Background */
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        /* Ambient Background Glows */
+        .glow-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .glow-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(140px);
+            opacity: 0.15;
+            mix-blend-mode: screen;
+        }
+
+        .glow-blob-1 {
+            top: -10%;
+            right: 10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, var(--accent-gold) 0%, transparent 70%);
+            animation: float-1 25s infinite alternate ease-in-out;
+        }
+
+        .glow-blob-2 {
+            bottom: -10%;
+            left: 10%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-bronze) 0%, transparent 70%);
+            animation: float-2 30s infinite alternate ease-in-out;
+        }
+
+        .glow-blob-3 {
+            top: 40%;
+            left: 30%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, var(--accent-gold-bright) 0%, transparent 70%);
+            opacity: 0.08;
+            animation: float-3 20s infinite alternate ease-in-out;
+        }
+
+        @keyframes float-1 {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(60px, 40px) scale(1.1); }
+            100% { transform: translate(-30px, 80px) scale(0.95); }
+        }
+
+        @keyframes float-2 {
+            0% { transform: translate(0, 0) scale(1.1); }
+            50% { transform: translate(-80px, -50px) scale(0.9); }
+            100% { transform: translate(30px, 30px) scale(1.05); }
+        }
+
+        @keyframes float-3 {
+            0% { transform: translate(0, 0) scale(0.9); }
+            50% { transform: translate(30px, -30px) scale(1.15); }
+            100% { transform: translate(-30px, 30px) scale(1); }
+        }
+
+        /* Subtle grid overlay */
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(197, 160, 89, 0.012) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(197, 160, 89, 0.012) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Full Width Split Container */
+        .split-container {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+            position: relative;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        /* Left Content Panel */
+        .panel-left {
+            flex: 1.1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            padding: 4.5rem 5rem;
+            text-align: left;
+            position: relative;
+            height: 100%;
+        }
+
+        /* Luxury Vertical Divider Line */
+        .panel-left::after {
+            content: '';
+            position: absolute;
+            top: 15%;
+            right: 0;
+            width: 1px;
+            height: 70%;
+            background: linear-gradient(
+                to bottom,
+                transparent,
+                rgba(197, 160, 89, 0.09),
+                transparent
+            );
+            pointer-events: none;
+        }
+
+        /* Right Countdown Panel */
+        .panel-right {
+            flex: 0.9;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(14, 12, 10, 0.45);
+            border-left: 1px solid rgba(197, 160, 89, 0.03);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            padding: 4rem 3.5rem;
+            position: relative;
+            overflow: hidden;
+            height: 100%;
+        }
+
+        /* Rotating Orbit Rings Behind Countdown */
+        .orbit-ring {
+            position: absolute;
+            width: 540px;
+            height: 540px;
+            border: 1px dashed rgba(197, 160, 89, 0.04);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            animation: rotate-orbit 90s linear infinite;
+        }
+
+        .orbit-ring-inner {
+            position: absolute;
+            width: 380px;
+            height: 380px;
+            border: 1px dotted rgba(197, 160, 89, 0.02);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            animation: rotate-orbit-reverse 60s linear infinite;
+        }
+
+        @keyframes rotate-orbit {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes rotate-orbit-reverse {
+            from { transform: rotate(360deg); }
+            to { transform: rotate(0deg); }
+        }
+
+        /* Entrance Animations (Fade Up Staggered) */
+        .animate-up {
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeUpIn 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeUpIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .delay-0 { animation-delay: 0.05s; }
+        .delay-1 { animation-delay: 0.15s; }
+        .delay-2 { animation-delay: 0.25s; }
+        .delay-3 { animation-delay: 0.35s; }
+        .delay-4 { animation-delay: 0.45s; }
+        .delay-5 { animation-delay: 0.55s; }
+
+        /* Logo styling */
+        .logo-container {
+            display: inline-block;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .logo-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle, var(--accent-gold-glow) 0%, transparent 70%);
+            z-index: -1;
+            filter: blur(12px);
+            animation: pulse-glow 3s infinite alternate ease-in-out;
+        }
+
+        .logo {
+            max-height: 55px;
+            max-width: 170px;
+            height: auto;
+            width: auto;
+            object-fit: contain;
+            display: block;
+            filter: drop-shadow(0 4px 15px rgba(0, 0, 0, 0.3));
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.5; }
+            100% { transform: translate(-50%, -50%) scale(1.15); opacity: 0.8; }
+        }
+
+        /* Typography */
+        .coming-soon-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, rgba(197, 160, 89, 0.12), rgba(140, 120, 83, 0.12));
+            border: 1px solid rgba(197, 160, 89, 0.2);
+            color: var(--accent-gold-bright);
+            padding: 0.45rem 1.1rem;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.85rem;
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 1.25rem;
+            letter-spacing: -0.02em;
+            max-width: 580px;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #fffcf6 0%, var(--accent-gold-bright) 45%, var(--accent-gold) 75%, var(--accent-bronze) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: inline-block;
+            position: relative;
+        }
+
+        .subtitle {
+            font-size: 1.05rem;
+            color: var(--text-muted);
+            line-height: 1.65;
+            max-width: 520px;
+            font-weight: 400;
+        }
+
+        /* Countdown Grid inside Panel Right */
+        .countdown-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            color: var(--text-main);
+            margin-bottom: 1.25rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        /* REDESIGN: 1x4 Horizontal Countdown Grid */
+        .countdown-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.85rem;
+            width: 100%;
+            max-width: 440px;
+            margin-bottom: 2rem;
+        }
+
+        .countdown-box {
+            background: rgba(14, 12, 10, 0.65);
+            border: 1px solid rgba(197, 160, 89, 0.15);
+            border-radius: 20px;
+            padding: 1.25rem 0.5rem;
+            text-align: center;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.04),
+                        0 0 15px rgba(197, 160, 89, 0.02);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
+                        border-color 0.4s ease, 
+                        box-shadow 0.4s ease;
+            animation: pulse-card 4s infinite alternate ease-in-out;
+            z-index: 2; /* Sits above background orbits */
+        }
+
+        @keyframes pulse-card {
+            0% {
+                box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 15px rgba(197, 160, 89, 0.02);
+                border-color: rgba(197, 160, 89, 0.15);
+            }
+            100% {
+                box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 25px rgba(197, 160, 89, 0.08);
+                border-color: rgba(197, 160, 89, 0.28);
+            }
+        }
+
+        /* Stagger animation for pulse so they breathe differently */
+        .countdown-grid .countdown-box:nth-child(1) { animation-delay: 0s; }
+        .countdown-grid .countdown-box:nth-child(2) { animation-delay: 0.4s; }
+        .countdown-grid .countdown-box:nth-child(3) { animation-delay: 0.8s; }
+        .countdown-grid .countdown-box:nth-child(4) { animation-delay: 1.2s; }
+
+        .countdown-box:hover {
+            transform: translateY(-5px) scale(1.04);
+            border-color: var(--accent-gold-bright);
+            background: rgba(22, 20, 18, 0.85);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 
+                        0 0 30px rgba(197, 160, 89, 0.25);
+            animation-play-state: paused;
+        }
+
+        .countdown-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--accent-gold-bright);
+            display: inline-block;
+            line-height: 1;
+            margin-bottom: 0.35rem;
+            text-shadow: 0 0 20px var(--accent-gold-glow);
+        }
+
+        .countdown-label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+        }
+
+        /* REDESIGN: Compact Voting Poll Widget */
+        .poll-container {
+            max-width: 440px;
+            width: 100%;
+            background: rgba(22, 20, 18, 0.35);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 1.5rem;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            position: relative;
+            transition: all 0.4s ease;
+            z-index: 2;
+        }
+
+        .poll-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--accent-gold-bright);
+            margin-bottom: 1rem;
+            letter-spacing: 0.01em;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .poll-options {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .poll-option {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            padding: 0.75rem 1.15rem;
+            color: var(--text-main);
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9rem;
+            text-align: left;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+            outline: none;
+        }
+
+        .poll-option:hover, .poll-option:focus {
+            background: rgba(197, 160, 89, 0.06);
+            border-color: rgba(197, 160, 89, 0.35);
+            transform: translateX(4px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .poll-option-icon {
+            margin-right: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-gold);
+            flex-shrink: 0;
+        }
+
+        .poll-option-svg {
+            stroke: var(--accent-gold);
+            transition: stroke var(--transition-speed);
+        }
+
+        .poll-option:hover .poll-option-svg, .poll-option:focus .poll-option-svg {
+            stroke: var(--accent-gold-bright);
+        }
+
+        .poll-option-text {
+            flex-grow: 1;
+            font-weight: 500;
+        }
+
+        .poll-option-arrow {
+            opacity: 0;
+            transform: translateX(-6px);
+            transition: all 0.3s ease;
+            color: var(--accent-gold-bright);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .poll-option:hover .poll-option-arrow, .poll-option:focus .poll-option-arrow {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* Poll Results Progress Bars with Glowing-Tip indicators */
+        .poll-results {
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+        }
+
+        .poll-result-item {
+            width: 100%;
+        }
+
+        .poll-result-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 0.35rem;
+            font-weight: 500;
+        }
+
+        .poll-result-name {
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .poll-result-percent {
+            color: var(--accent-gold-bright);
+            font-weight: 700;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .poll-bar-bg {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 100px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .poll-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-bronze), var(--accent-gold));
+            width: 0%; 
+            border-radius: 100px;
+            transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 10px rgba(197, 160, 89, 0.3);
+            position: relative;
+        }
+
+        .poll-bar-fill::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: -2px;
+            transform: translateY(-50%);
+            width: 5px;
+            height: 5px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px 2px #ffffff, 0 0 12px 4px var(--accent-gold-bright);
+        }
+
+        .poll-bar-fill.user-choice {
+            background: linear-gradient(90deg, var(--accent-gold), var(--accent-gold-bright));
+            box-shadow: 0 0 12px rgba(197, 160, 89, 0.5);
+        }
+
+        .poll-voted-footer {
+            margin-top: 0.95rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.04);
+            padding-top: 0.75rem;
+        }
+
+        /* Desktop Socials bottom alignment */
+        .bottom-brand-wrapper {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .social-container {
+            display: flex;
+            gap: 1.25rem;
+        }
+
+        .social-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(197, 160, 89, 0.15);
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: all var(--transition-speed) ease;
+        }
+
+        .social-link svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+            transition: transform var(--transition-speed) ease;
+        }
+
+        .social-link:hover {
+            color: #ffffff;
+            background: rgba(197, 160, 89, 0.1);
+            border-color: var(--accent-gold);
+            box-shadow: 0 0 15px rgba(197, 160, 89, 0.15);
+            transform: translateY(-3px);
+        }
+
+        .social-link:hover svg {
+            transform: scale(1.1);
+        }
+
+        /* Footer Copyright styling */
+        .footer-copyright {
+            font-size: 0.75rem;
+            color: #726c61;
+            letter-spacing: 0.05em;
+        }
+
+        /* Stacking Utility Classes for Desktop/Mobile splits */
+        .desktop-only {
+            display: flex;
+        }
+        .mobile-only {
+            display: none;
+        }
+
+        /* Tablet/Mobile Responsive styling */
+        @media (max-width: 1024px) {
+            html, body {
+                height: auto;
+                overflow: auto;
+                overflow-x: hidden;
+            }
+
+            .split-container {
+                flex-direction: column;
+                height: auto;
+                overflow: auto;
+            }
+
+            .panel-left {
+                padding: 4rem 3rem 2rem 3rem;
+                align-items: center;
+                text-align: center;
+                height: auto;
+            }
+
+            .panel-left::after {
+                display: none;
+            }
+
+            .logo-container {
+                margin-bottom: 2rem;
+            }
+
+            .title {
+                font-size: 2.5rem;
+                max-width: 100%;
+            }
+
+            .subtitle {
+                max-width: 100%;
+                margin-bottom: 0rem; /* Handled by panel layouts */
+            }
+
+            .panel-right {
+                border-left: none;
+                border-top: 1px solid rgba(197, 160, 89, 0.05);
+                padding: 3rem 2rem 4rem 2rem;
+                height: auto;
+            }
+
+            .countdown-grid {
+                max-width: 360px;
+            }
+
+            .poll-container {
+                margin-left: auto;
+                margin-right: auto;
+            }
+
+            .desktop-only {
+                display: none !important;
+            }
+
+            .mobile-only {
+                display: flex !important;
+                flex-direction: column;
+                align-items: center;
+                margin-top: 3rem;
+                gap: 1.25rem;
+                width: 100%;
+            }
+
+            .mobile-only .social-container {
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .panel-left {
+                padding: 3rem 1.5rem 1.5rem 1.5rem;
+            }
+
+            .title {
+                font-size: 2.1rem;
+            }
+
+            .countdown-grid {
+                gap: 0.5rem;
+                max-width: 320px;
+            }
+
+            .countdown-box {
+                padding: 1rem 0.25rem;
+                border-radius: 14px;
+            }
+
+            .countdown-value {
+                font-size: 2rem;
+            }
+
+            .countdown-label {
+                font-size: 0.6rem;
+                letter-spacing: 0.05em;
+            }
+
+            .poll-container {
+                padding: 1.25rem 1rem;
+                border-radius: 20px;
+            }
+
+            .poll-title {
+                font-size: 1rem;
+            }
+
+            .poll-option {
+                padding: 0.7rem 0.95rem;
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Grid Overlay -->
+    <div class="bg-grid"></div>
+
+    <!-- Interactive Canvas Particles -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Radial Ambient Glows -->
+    <div class="glow-background">
+        <div class="glow-blob glow-blob-1"></div>
+        <div class="glow-blob glow-blob-2"></div>
+        <div class="glow-blob glow-blob-3"></div>
+    </div>
+
+    <!-- Split Layout Page -->
+    <div class="split-container">
+        
+        <!-- Left Side: Content & Brand -->
+        <section class="panel-left">
+            
+            <!-- Logo Section -->
+            <div class="logo-container animate-up delay-0">
+                <div class="logo-glow"></div>
+                <img src="./logo.png" alt="Lumira Logo" class="logo">
+            </div>
+
+            <!-- Badge -->
+            <div class="animate-up delay-1">
+                <span class="coming-soon-badge">Coming Soon</span>
+            </div>
+
+            <!-- Headings -->
+            <h1 class="title animate-up delay-2">Crafting <span class="gradient-text">Extraordinary</span> Event Experiences.</h1>
+            <p class="subtitle animate-up delay-3">
+                We are building a state-of-the-art event management and booking platform. Seamlessly publish, host, and showcase your events, ticketing, registrations, and beautiful image galleries.
+            </p>
+
+            <!-- Desktop Bottom: Social Links & Copyright -->
+            <div class="bottom-brand-wrapper desktop-only animate-up delay-4">
+                <div class="social-container">
+                    <a href="#" class="social-link" aria-label="Facebook">
+                        <svg viewBox="0 0 24 24"><path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z"/></svg>
+                    </a>
+                    <a href="#" class="social-link" aria-label="Twitter">
+                        <svg viewBox="0 0 24 24"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>
+                    </a>
+                    <a href="#" class="social-link" aria-label="Instagram">
+                        <svg viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.051.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+                    </a>
+                    <a href="#" class="social-link" aria-label="LinkedIn">
+                        <svg viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.779-1.75-1.75s.784-1.75 1.75-1.75 1.75.779 1.75 1.75-.784 1.75-1.75 1.75zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
+                    </a>
+                </div>
+                <div class="footer-copyright">
+                    &copy; <span id="year">2026</span> Lumira Media. All rights reserved.
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Side: Countdown Graphics & Poll Widget -->
+        <section class="panel-right">
+            <!-- Orbital Luxury Elements -->
+            <div class="orbit-ring"></div>
+            <div class="orbit-ring-inner"></div>
+
+            <!-- Countdown Timer -->
+            <h2 class="countdown-title animate-up delay-2" style="position: relative; z-index: 2;">Launching In</h2>
+            
+            <div class="countdown-grid animate-up delay-3" id="countdown" style="position: relative; z-index: 2;">
+                <div class="countdown-box">
+                    <div class="countdown-value" id="days">00</div>
+                    <div class="countdown-label">Days</div>
+                </div>
+                <div class="countdown-box">
+                    <div class="countdown-value" id="hours">00</div>
+                    <div class="countdown-label">Hours</div>
+                </div>
+                <div class="countdown-box">
+                    <div class="countdown-value" id="minutes">00</div>
+                    <div class="countdown-label">Minutes</div>
+                </div>
+                <div class="countdown-box">
+                    <div class="countdown-value" id="seconds">00</div>
+                    <div class="countdown-label">Seconds</div>
+                </div>
+            </div>
+
+            <!-- Interactive Voting Poll Widget -->
+            <div class="poll-container animate-up delay-4" id="poll-widget">
+                <!-- Content injected dynamically via JavaScript -->
+            </div>
+
+            <!-- Mobile Only bottom brand blocks (Renders below elements on scroll) -->
+            <div class="mobile-only">
+                <div class="social-container">
+                    <a href="#" class="social-link" aria-label="Facebook">
+                        <svg viewBox="0 0 24 24"><path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z"/></svg>
+                    </a>
+                    <a href="#" class="social-link" aria-label="Twitter">
+                        <svg viewBox="0 0 24 24"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>
+                    </a>
+                    <a href="#" class="social-link" aria-label="Instagram">
+                        <svg viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.051.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+                    </a>
+                    <a href="#" class="social-link" aria-label="LinkedIn">
+                        <svg viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.779-1.75-1.75s.784-1.75 1.75-1.75 1.75.779 1.75 1.75-.784 1.75-1.75 1.75zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
+                    </a>
+                </div>
+                <div class="footer-copyright">
+                    &copy; <span id="year-mobile">2026</span> Lumira Media. All rights reserved.
+                </div>
+            </div>
+
+        </section>
+
+    </div>
+
+    <!-- JavaScript logic -->
+    <script>
+        // Set dynamic copyright years
+        document.getElementById('year').textContent = new Date().getFullYear();
+        document.getElementById('year-mobile').textContent = new Date().getFullYear();
+
+        // COUNTDOWN TIMER LOGIC
+        // Target launch date: exactly 3 days from current page load
+        const launchDate = new Date().getTime() + (3 * 24 * 60 * 60 * 1000);
+
+        const timerInterval = setInterval(function() {
+            const now = new Date().getTime();
+            const distance = launchDate - now;
+
+            if (distance < 0) {
+                clearInterval(timerInterval);
+                document.getElementById('countdown').innerHTML = `
+                    <div class="countdown-box" style="grid-column: span 4; width: 100%; padding: 1.5rem 0;">
+                        <div class="countdown-value" style="font-size: 1.8rem; text-shadow: 0 0 15px rgba(197, 160, 89, 0.3); color: var(--accent-gold-bright);">
+                            WE ARE LIVE!
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            // Display results with leading zeros
+            document.getElementById('days').textContent = days.toString().padStart(2, '0');
+            document.getElementById('hours').textContent = hours.toString().padStart(2, '0');
+            document.getElementById('minutes').textContent = minutes.toString().padStart(2, '0');
+            document.getElementById('seconds').textContent = seconds.toString().padStart(2, '0');
+        }, 1000);
+
+
+        // INTERACTIVE VOTING POLL LOGIC
+        const pollWidget = document.getElementById('poll-widget');
+
+        // Feature data model
+        const pollOptions = [
+            { 
+                id: 'ticketing', 
+                name: 'Seamless Ticket Bookings', 
+                icon: `<svg class="poll-option-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2"></path><path d="M13 17v2"></path><path d="M13 11v2"></path></svg>`, 
+                baseVotes: 154 
+            },
+            { 
+                id: 'calendar', 
+                name: 'Interactive Event Calendars', 
+                icon: `<svg class="poll-option-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`, 
+                baseVotes: 112 
+            },
+            { 
+                id: 'gallery', 
+                name: 'Rich Event Media Galleries', 
+                icon: `<svg class="poll-option-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>`, 
+                baseVotes: 87 
+            },
+            { 
+                id: 'mapping', 
+                name: 'Venue & Location Mapping', 
+                icon: `<svg class="poll-option-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>`, 
+                baseVotes: 135 
+            }
+        ];
+
+        // Check if user has already voted on this device
+        const votedOption = localStorage.getItem('lumira_voted_option');
+
+        if (votedOption) {
+            renderResults(votedOption);
+        } else {
+            renderPoll();
+        }
+
+        function renderPoll() {
+            let optionsHTML = '';
+            pollOptions.forEach(opt => {
+                optionsHTML += `
+                    <button class="poll-option" onclick="handleVote('${opt.id}')">
+                        <span class="poll-option-icon">${opt.icon}</span>
+                        <span class="poll-option-text">${opt.name}</span>
+                        <span class="poll-option-arrow">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                        </span>
+                    </button>
+                `;
+            });
+
+            pollWidget.innerHTML = `
+                <h3 class="poll-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-gold);">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    What feature are you most excited for?
+                </h3>
+                <div class="poll-options">
+                    ${optionsHTML}
+                </div>
+            `;
+        }
+
+        function handleVote(optionId) {
+            // Store vote in localStorage
+            localStorage.setItem('lumira_voted_option', optionId);
+
+            // Animate transition to results
+            pollWidget.style.opacity = '0';
+            pollWidget.style.transform = 'translateY(-10px)';
+            
+            setTimeout(() => {
+                renderResults(optionId);
+                pollWidget.style.opacity = '1';
+                pollWidget.style.transform = 'translateY(0)';
+            }, 300);
+        }
+
+        function renderResults(userSelection) {
+            let totalVotes = 0;
+            
+            // Calculate total votes (including base votes + the user's vote)
+            pollOptions.forEach(opt => {
+                let votes = opt.baseVotes;
+                if (opt.id === userSelection) {
+                    votes += 1;
+                }
+                totalVotes += votes;
+            });
+
+            let resultsHTML = '';
+            pollOptions.forEach(opt => {
+                let votes = opt.baseVotes;
+                let isChosen = opt.id === userSelection;
+                if (isChosen) {
+                    votes += 1;
+                }
+                
+                // Calculate percentage
+                const percentage = Math.round((votes / totalVotes) * 100);
+                
+                resultsHTML += `
+                    <div class="poll-result-item">
+                        <div class="poll-result-info">
+                            <span class="poll-result-name">
+                                <span class="poll-option-icon" style="margin-right:0.45rem;">${opt.icon}</span>
+                                <span>${opt.name}</span>
+                                ${isChosen ? '<span style="font-size:0.7rem; background:rgba(197,160,89,0.15); color:var(--accent-gold-bright); padding:0.1rem 0.35rem; border-radius:100px; border:1px solid rgba(197,160,89,0.2);">Your Vote</span>' : ''}
+                            </span>
+                            <span class="poll-result-percent">${percentage}%</span>
+                        </div>
+                        <div class="poll-bar-bg">
+                            <div class="poll-bar-fill ${isChosen ? 'user-choice' : ''}" data-percent="${percentage}"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            pollWidget.innerHTML = `
+                <h3 class="poll-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #c5a059;">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                    Thanks for voting! Teaser results:
+                </h3>
+                <div class="poll-results">
+                    ${resultsHTML}
+                </div>
+                <div class="poll-voted-footer">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    Vote cast securely. Results updated in real-time.
+                </div>
+            `;
+
+            // Trigger progress bar filling animation after render
+            setTimeout(() => {
+                const fills = pollWidget.querySelectorAll('.poll-bar-fill');
+                fills.forEach(fill => {
+                    const targetPercent = fill.getAttribute('data-percent');
+                    fill.style.width = targetPercent + '%';
+                });
+            }, 100);
+        }
+
+
+        // DYNAMIC GOLD PARTICLE BACKGROUND SYSTEM
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let particles = [];
+        let mouse = { x: null, y: null, radius: 90 };
+
+        // Handle canvas sizing
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initParticles();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('mousemove', function(e) {
+            mouse.x = e.x;
+            mouse.y = e.y;
+        });
+        window.addEventListener('mouseleave', function() {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        // Particle Blueprint
+        class Particle {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * canvas.height; // randomize initial Y to spread them
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + Math.random() * 50;
+                this.size = Math.random() * 1.8 + 0.6; // fine dust particles
+                this.speedY = Math.random() * 0.35 + 0.1;
+                this.speedX = Math.random() * 0.2 - 0.1;
+                this.alpha = Math.random() * 0.5 + 0.15;
+                this.decay = Math.random() * 0.005 + 0.002;
+                this.angle = Math.random() * Math.PI * 2;
+                this.angleSpeed = Math.random() * 0.02 - 0.01;
+            }
+
+            update() {
+                // Float upwards
+                this.y -= this.speedY;
+                this.angle += this.angleSpeed;
+                this.x += Math.sin(this.angle) * 0.15 + this.speedX;
+
+                // Mouse repulsion physics
+                if (mouse.x !== null && mouse.y !== null) {
+                    const dx = this.x - mouse.x;
+                    const dy = this.y - mouse.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < mouse.radius) {
+                        const force = (mouse.radius - distance) / mouse.radius;
+                        const directionX = dx / distance;
+                        const directionY = dy / distance;
+                        // Move particle away
+                        this.x += directionX * force * 1.5;
+                        this.y += directionY * force * 1.5;
+                    }
+                }
+
+                // Reset when floating off screen or fading out
+                if (this.y < -10 || this.x < -10 || this.x > canvas.width + 10) {
+                    this.reset();
+                }
+            }
+
+            draw() {
+                ctx.shadowBlur = 6;
+                ctx.shadowColor = 'rgba(197, 160, 89, 0.45)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(197, 160, 89, ${this.alpha})`;
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            // Capped at 85 for buttery smooth rendering with shadowBlur shadows
+            const count = Math.min(Math.floor(canvas.width / 20), 85);
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Reset shadows for clearing frames
+            ctx.shadowBlur = 0;
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        // Initialize particle engine
+        resizeCanvas();
+        animateParticles();
+    </script>
+</body>
+</html>

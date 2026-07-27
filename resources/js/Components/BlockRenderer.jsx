@@ -1,0 +1,3611 @@
+import React, { useState } from 'react';
+import { Link } from '@inertiajs/react';
+import DOMPurify from 'dompurify';
+
+import {
+    Sparkles, Zap, Globe, Star, Crown, ShieldCheck, Award,
+    Music, Calendar, MapPin, User, CheckCircle2, ArrowRight,
+    ChevronRight, Clock, Mail, Phone, Share2, Heart, Sliders,
+    Layers, Search, Plus, ExternalLink, X, ChevronDown, Check,
+    Quote, Tag, TrendingUp, Ticket
+} from 'lucide-react';
+
+// Icon Map helper for icon_box
+const ICON_MAP = {
+    Sparkles, Zap, Globe, Star, Crown, ShieldCheck, Award,
+    Music, Calendar, MapPin, User, CheckCircle2, ArrowRight,
+    Clock, Mail, Phone, Share2, Heart, Sliders, Layers, Ticket
+};
+
+function getIconComponent(iconName) {
+    if (!iconName) return Sparkles;
+    return ICON_MAP[iconName] || Sparkles;
+}
+
+// Helper to render plain text or HTML formatted strings safely
+function renderHTML(content, style = {}) {
+    if (content === null || content === undefined || content === '') return null;
+    if (typeof content !== 'string') return content;
+
+    const hasHtmlTags = /<[a-z][\s\S]*>/i.test(content);
+    if (hasHtmlTags) {
+        // Sanitize HTML to prevent XSS — strip dangerous tags/attributes
+        const cleanHtml = DOMPurify.sanitize(content, {
+            ALLOWED_TAGS: ['b', 'i', 'u', 'strong', 'em', 'br', 'p', 'ul', 'ol',
+                'li', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'span', 'div', 'blockquote', 'code', 'pre'],
+            ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'style', 'id'],
+            FORBID_SCRIPTS: true,
+        });
+        return (
+            <span
+                style={{ display: 'inline-block', width: '100%', ...style }}
+                dangerouslySetInnerHTML={{ __html: cleanHtml }}
+            />
+        );
+    }
+
+    if (content.includes('\n')) {
+        const lines = content.split('\n');
+        return lines.map((line, idx) => (
+            <React.Fragment key={idx}>
+                {line}
+                {idx < lines.length - 1 && <br />}
+            </React.Fragment>
+        ));
+    }
+
+    return content;
+}
+
+export default function BlockRenderer({
+    blocks,
+    featuredEvents,
+    events,
+    filters,
+    contactForm,
+    onSearchChange,
+    onSearchSubmit,
+    onSearchClear,
+    isPublic = false,
+    blockIndex = null,
+    onColumnDrop = null,
+    onSelectWidget = null,
+    selectedWidgetId = null
+}) {
+
+
+    // Keep track of expanded FAQ questions. Key format: `${blockId}-${itemIndex}`
+    const [expandedFaqs, setExpandedFaqs] = useState({});
+
+    // Slide index state: key format: `${blockId}`
+    const [slideIndices, setSlideIndices] = useState({});
+
+    if (!blocks || !Array.isArray(blocks)) return null;
+
+    const toggleFaq = (blockId, idx) => {
+        const key = `${blockId}-${idx}`;
+        setExpandedFaqs(prev => ({
+            ...prev,
+            [key]: !prev[key]
+        }));
+    };
+
+    const handleNextSlide = (blockId, totalSlides) => {
+        setSlideIndices(prev => {
+            const current = prev[blockId] || 0;
+            return {
+                ...prev,
+                [blockId]: (current + 1) % totalSlides
+            };
+        });
+    };
+
+    const handlePrevSlide = (blockId, totalSlides) => {
+        setSlideIndices(prev => {
+            const current = prev[blockId] || 0;
+            return {
+                ...prev,
+                [blockId]: (current - 1 + totalSlides) % totalSlides
+            };
+        });
+    };
+
+    // Helper to format YouTube watch URL into embed URLs
+    const getEmbedUrl = (url, options = {}) => {
+        if (!url) return '';
+        let embed = url;
+        let id = '';
+        let isYouTube = false;
+        let isVimeo = false;
+
+        if (url.includes('youtube.com/watch?v=')) {
+            id = url.split('v=')[1]?.split('&')[0];
+            embed = `https://www.youtube.com/embed/${id}`;
+            isYouTube = true;
+        } else if (url.includes('youtu.be/')) {
+            id = url.split('youtu.be/')[1]?.split('?')[0];
+            embed = `https://www.youtube.com/embed/${id}`;
+            isYouTube = true;
+        } else if (url.includes('vimeo.com/')) {
+            id = url.split('vimeo.com/')[1]?.split('?')[0];
+            embed = `https://player.vimeo.com/video/${id}`;
+            isVimeo = true;
+        }
+
+        const params = [];
+        if (options.autoplay) {
+            params.push('autoplay=1');
+            params.push('mute=1');
+        } else if (options.muted) {
+            params.push('mute=1');
+        }
+        if (options.loop) {
+            params.push('loop=1');
+            if (isYouTube && id) {
+                params.push(`playlist=${id}`);
+            }
+        }
+        if (options.show_controls === false) {
+            params.push('controls=0');
+        } else if (options.show_controls === true) {
+            params.push('controls=1');
+        }
+
+        if (params.length > 0) {
+            embed += (embed.includes('?') ? '&' : '?') + params.join('&');
+        }
+
+        return embed;
+    };
+
+    // Style helper to resolve default vertical paddings for blocks if not overridden
+    const getDefaultPadding = (type) => {
+        switch (type) {
+            case 'hero':
+                return { top: '8rem', bottom: '8rem' };
+            case 'rich_text':
+            case 'features':
+            case 'recent_events':
+            case 'testimonials':
+            case 'faqs':
+            case 'pricing':
+            case 'video_embed':
+            case 'contact_info':
+                return { top: '6rem', bottom: '6rem' };
+            case 'events_list':
+            case 'gallery':
+            case 'cta_banner':
+                return { top: '4rem', bottom: '4rem' };
+            default:
+                return { top: '0px', bottom: '0px' };
+        }
+    };
+
+    return (
+        <>
+            {blocks.map((block) => {
+                const styles = block.data?.styles || {};
+                const advanced = block.data?.advanced || {};
+
+                // Compute standard spacings
+                const defaultPadding = getDefaultPadding(block.type);
+
+                // Compute Section Height & Min-Height (Elementor Style)
+                let minHeight = 'auto';
+                if (styles.height_mode === 'fit_screen') {
+                    minHeight = '100vh';
+                } else if (styles.height_mode === 'custom' && styles.min_height) {
+                    minHeight = `${styles.min_height}px`;
+                }
+
+                // Compute Vertical Alignment flex styling
+                const verticalAlign = styles.vertical_align === 'middle' ? 'center' : styles.vertical_align === 'bottom' ? 'flex-end' : 'flex-start';
+
+                // Box Shadow calculation
+                let boxShadow = 'none';
+                if (styles.box_shadow === 'subtle') boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
+                else if (styles.box_shadow === 'deep') boxShadow = '0 20px 50px rgba(0,0,0,0.6)';
+                else if (styles.box_shadow === 'glass') boxShadow = '0 8px 32px 0 rgba(0,0,0,0.37)';
+                else if (styles.box_shadow === 'glow') boxShadow = '0 0 25px rgba(197,168,128,0.35)';
+
+                const fontFamily = styles.font_family === 'serif' ? 'var(--font-title, serif)' : styles.font_family === 'mono' ? 'monospace' : styles.font_family === 'sans' ? 'sans-serif' : 'inherit';
+
+                const formatCSSValue = (val, fallback = undefined) => {
+                    if (val === undefined || val === null || val === '') return fallback;
+                    const str = String(val).trim();
+                    if (/^-?\d+(\.\d+)?$/.test(str)) return `${str}px`;
+                    return str;
+                };
+
+                const resolvedBgColor = styles.bg_color || 'transparent';
+                const lowerBg = String(resolvedBgColor).toLowerCase().trim();
+
+                let isBgDarkByLuminance = false;
+                if (lowerBg.startsWith('#') && lowerBg.length >= 7) {
+                    const r = parseInt(lowerBg.slice(1, 3), 16);
+                    const g = parseInt(lowerBg.slice(3, 5), 16);
+                    const b = parseInt(lowerBg.slice(5, 7), 16);
+                    const lum = (r * 0.299 + g * 0.587 + b * 0.114);
+                    isBgDarkByLuminance = lum < 140;
+                }
+
+                const isDarkBg = !!(
+                    styles.bg_image ||
+                    (styles.bg_gradient && (styles.bg_gradient.includes('#1') || styles.bg_gradient.includes('#2') || styles.bg_gradient.includes('#0'))) ||
+                    ['#161412', '#121210', '#161614', '#1a1a18', '#000000', '#111110', '#251f18', '#0e0c08', '#141412', '#161107', '#221c11', '#1c1712', '#1a1410'].includes(lowerBg) ||
+                    isBgDarkByLuminance
+                );
+
+                const isDarkBlockBg = isDarkBg;
+
+                const hasCustomTextColor = !!(styles.text_color && styles.text_color !== 'inherit');
+                const userTextColor = hasCustomTextColor ? styles.text_color : null;
+
+                const resolvedTextColor = userTextColor
+                    ? userTextColor
+                    : (isDarkBlockBg ? '#fcfbfa' : '#1a1a18');
+
+                const primaryColor = userTextColor
+                    ? userTextColor
+                    : (isDarkBlockBg ? '#fcfbfa' : '#1a1a18');
+
+                const secondaryColor = userTextColor
+                    ? (userTextColor.startsWith('#') && userTextColor.length === 7 ? `${userTextColor}cc` : userTextColor)
+                    : (isDarkBlockBg ? '#c5bda8' : '#5f5a4e');
+
+                const borderColor = isDarkBlockBg ? '#3b3520' : 'var(--border-color, #e6e4df)';
+
+                const resolvedBgPosition = styles.bg_position === 'custom'
+                    ? `${styles.bg_pos_x !== undefined ? styles.bg_pos_x : 50}% ${styles.bg_pos_y !== undefined ? styles.bg_pos_y : 50}%`
+                    : (styles.bg_position || 'center');
+
+                const wrapperStyle = {
+                    backgroundColor: resolvedBgColor,
+                    backgroundImage: styles.bg_gradient || (styles.bg_image ? `linear-gradient(180deg, rgba(14, 12, 10, 0.65) 0%, rgba(14, 12, 10, 0.85) 100%), url(${styles.bg_image})` : 'none'),
+                    backgroundSize: styles.bg_size || 'cover',
+                    backgroundPosition: resolvedBgPosition,
+                    backgroundRepeat: styles.bg_repeat || 'no-repeat',
+                    backgroundAttachment: styles.bg_attachment || 'scroll',
+                    fontFamily: fontFamily,
+                    color: resolvedTextColor,
+                    fontSize: formatCSSValue(styles.font_size, undefined),
+                    paddingTop: formatCSSValue(styles.padding_top, defaultPadding.top),
+                    paddingBottom: formatCSSValue(styles.padding_bottom, defaultPadding.bottom),
+                    paddingLeft: formatCSSValue(styles.padding_left, undefined),
+                    paddingRight: formatCSSValue(styles.padding_right, undefined),
+                    marginTop: formatCSSValue(styles.margin_top, '0px'),
+                    marginBottom: formatCSSValue(styles.margin_bottom, '0px'),
+                    marginLeft: formatCSSValue(styles.margin_left, undefined),
+                    marginRight: formatCSSValue(styles.margin_right, undefined),
+                    borderRadius: formatCSSValue(styles.border_radius, '0px'),
+                    border: styles.border_style && styles.border_style !== 'none'
+                        ? `${formatCSSValue(styles.border_width, '1px')} ${styles.border_style} ${styles.border_color || '#e6e4df'}`
+                        : 'none',
+                    boxShadow: boxShadow,
+                    textAlign: styles.align || 'left',
+                    letterSpacing: styles.letter_spacing || undefined,
+                    lineHeight: styles.line_height || undefined,
+                    position: 'relative',
+                    overflow: 'hidden',
+                    minHeight: minHeight,
+                    display: minHeight !== 'auto' ? 'flex' : 'block',
+                    flexDirection: 'column',
+                    justifyContent: styles.justify_content || (minHeight !== 'auto' ? verticalAlign : undefined),
+                    alignItems: styles.align_items || undefined,
+                    gap: (styles.row_gap || styles.col_gap) ? `${styles.row_gap || '0'} ${styles.col_gap || '0'}` : undefined,
+                    zIndex: advanced.z_index !== undefined && advanced.z_index !== '' ? parseInt(advanced.z_index) : undefined,
+                };
+
+
+
+
+
+                // Compute animation & responsive visibility utilities
+                const animationClass = advanced.animation && advanced.animation !== 'none'
+                    ? `animate-${advanced.animation}`
+                    : '';
+
+                const hideDesktopClass = advanced.hide_desktop ? 'hide-desktop' : '';
+                const hideTabletClass = advanced.hide_tablet ? 'hide-tablet' : '';
+                const hideMobileClass = advanced.hide_mobile ? 'hide-mobile' : '';
+
+                const mobileLayoutClass = advanced.mobile_layout === 'horizontal_scroll' ? 'mobile-scroll-container' : advanced.mobile_layout === 'force_stack' ? 'mobile-force-stack' : advanced.mobile_layout === 'keep_grid' ? 'mobile-keep-grid' : '';
+                const mobileTextAlignClass = advanced.mobile_text_align === 'center' ? 'mobile-text-center' : advanced.mobile_text_align === 'left' ? 'mobile-text-left' : '';
+                const mobilePaddingClass = advanced.mobile_padding === 'compact' ? 'mobile-padding-compact' : advanced.mobile_padding === 'spacious' ? 'mobile-padding-spacious' : '';
+
+                const customClass = advanced.css_class || '';
+                const combinedClass = `widget-block-outer ${animationClass} ${hideDesktopClass} ${hideTabletClass} ${hideMobileClass} ${mobileLayoutClass} ${mobileTextAlignClass} ${mobilePaddingClass} ${customClass}`.replace(/\s+/g, ' ').trim();
+
+
+                const renderInner = () => {
+                    switch (block.type) {
+                        case 'section_container': {
+                            const cols = parseInt(block.data.columns || 2);
+                            const gridCols = `repeat(${cols}, 1fr)`;
+
+                            return (
+                                <div className={isPublic ? "container" : "container"}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: block.data.gap || '2rem', alignItems: 'stretch' }}
+                                        className="section-col-grid"
+                                    >
+                                        {Array.from({ length: cols }).map((_, cIdx) => {
+                                            const colKey = `col${cIdx + 1}_blocks`;
+                                            const childBlocks = block.data[colKey] || [];
+                                            const colTitle = block.data[`col${cIdx + 1}_title`];
+                                            const colText = block.data[`col${cIdx + 1}_text`];
+                                            const colCta = block.data[`col${cIdx + 1}_cta`];
+                                            const colUrl = block.data[`col${cIdx + 1}_url`];
+
+                                            return (
+                                                <div
+                                                    key={cIdx}
+                                                    onDragOver={e => {
+                                                        if (!isPublic && onColumnDrop) {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                        }
+                                                    }}
+                                                    onDrop={e => {
+                                                        if (!isPublic && onColumnDrop) {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            onColumnDrop(e, blockIndex, cIdx);
+                                                        }
+                                                    }}
+                                                    style={isPublic ? {
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                    } : {
+                                                        padding: '1.25rem',
+                                                        borderRadius: '8px',
+                                                        background: 'rgba(255,255,255,0.02)',
+                                                        border: '1px solid rgba(255,255,255,0.07)',
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                        justifyContent: 'space-between',
+                                                        minHeight: '160px',
+                                                        position: 'relative'
+                                                    }}
+                                                >
+
+                                                    {childBlocks.length > 0 ? (
+                                                        <BlockRenderer
+                                                            blocks={childBlocks}
+                                                            isPublic={isPublic}
+                                                            onSelectWidget={onSelectWidget}
+                                                            selectedWidgetId={selectedWidgetId}
+                                                            onColumnDrop={onColumnDrop}
+                                                        />
+                                                    ) : (colTitle || colText || colCta) ? (
+
+                                                        <div>
+                                                            {colTitle && (
+                                                                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--accent-gold, #c5a880)', marginBottom: '0.5rem', fontFamily: 'var(--font-title)' }}>
+                                                                    {colTitle}
+                                                                </h3>
+                                                            )}
+                                                            {colText && (
+                                                                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary, #ccc)', lineHeight: 1.6, marginBottom: '1rem' }}>
+                                                                    {colText}
+                                                                </p>
+                                                            )}
+                                                            {colCta && (
+                                                                <Link href={colUrl || '#'} className="btn btn-secondary" style={{ fontSize: '0.75rem', padding: '0.4rem 1rem' }}>
+                                                                    {colCta}
+                                                                </Link>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <div
+                                                            style={{
+                                                                display: 'flex',
+                                                                flexDirection: 'column',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                minHeight: '120px',
+                                                                border: '2px dashed rgba(197,168,128,0.25)',
+                                                                borderRadius: '6px',
+                                                                padding: '1rem',
+                                                                textAlign: 'center',
+                                                                background: 'rgba(197,168,128,0.02)',
+                                                                color: 'var(--accent-gold, #c5a880)',
+                                                                transition: 'all 0.2s',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            <div style={{
+                                                                width: '34px',
+                                                                height: '34px',
+                                                                borderRadius: '50%',
+                                                                border: '1.5px solid var(--accent-gold, #c5a880)',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                fontSize: '1.3rem',
+                                                                marginBottom: '0.35rem',
+                                                                fontWeight: 400
+                                                            }}>
+                                                                +
+                                                            </div>
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.02em' }}>
+                                                                Drag Widget Here
+                                                            </span>
+                                                        </div>
+                                                    )}
+
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+
+                        case 'hero': {
+                            const hasBgImg = !!styles.bg_image;
+                            const badgeText = block.data.badge || 'LUXURY EVENT PRODUCTION';
+                            return (
+                                <div className="container" style={{ position: 'relative', zIndex: 2, textAlign: styles.align || 'center', maxWidth: '1050px', margin: '0 auto' }}>
+                                    {badgeText && (
+                                        <div className="pulse-badge" style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.55rem',
+                                            padding: '0.45rem 1.25rem',
+                                            borderRadius: '30px',
+                                            background: hasBgImg ? 'rgba(255, 255, 255, 0.12)' : 'rgba(184, 134, 11, 0.12)',
+                                            backdropFilter: 'blur(12px)',
+                                            border: hasBgImg ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid rgba(184, 134, 11, 0.35)',
+                                            color: hasBgImg ? '#ffffff' : '#b8860b',
+                                            fontSize: '0.78rem',
+                                            fontWeight: 700,
+                                            letterSpacing: '0.12em',
+                                            textTransform: 'uppercase',
+                                            marginBottom: '1.75rem',
+                                            boxShadow: '0 4px 20px rgba(0,0,0,0.15)'
+                                        }}>
+                                            <Sparkles size={14} className="spin-slow" />
+                                            <span>{badgeText}</span>
+                                        </div>
+                                    )}
+                                    <h1 className="hero-title" style={{
+                                        fontFamily: 'var(--font-title, "Cormorant Garamond", serif)',
+                                        fontSize: 'clamp(2.6rem, 5vw, 4.8rem)',
+                                        fontWeight: 700,
+                                        lineHeight: 1.1,
+                                        letterSpacing: '-0.01em',
+                                        color: hasBgImg ? '#ffffff' : primaryColor,
+                                        textShadow: hasBgImg ? '0 2px 24px rgba(0, 0, 0, 0.85)' : 'none',
+                                        marginBottom: '1.25rem'
+                                    }}>
+                                        {renderHTML(block.data.title)}
+                                    </h1>
+                                    <div className="hero-subtitle" style={{
+                                        fontSize: 'clamp(1rem, 1.8vw, 1.2rem)',
+                                        lineHeight: 1.75,
+                                        fontWeight: 300,
+                                        color: hasBgImg ? 'rgba(255, 255, 255, 0.92)' : secondaryColor,
+                                        margin: styles.align === 'left' ? '0 0 2.5rem 0' : '0 auto 2.5rem auto',
+                                        maxWidth: '780px',
+                                        textShadow: hasBgImg ? '0 2px 12px rgba(0, 0, 0, 0.75)' : 'none'
+                                    }}>
+                                        {renderHTML(block.data.subtitle)}
+                                    </div>
+                                    {block.data.cta_text && (
+                                        <Link href={block.data.cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                                            <span>{renderHTML(block.data.cta_text)}</span>
+                                            <ArrowRight size={16} />
+                                        </Link>
+                                    )}
+                                </div>
+                            );
+                        }
+
+                        case 'rich_text':
+                            return (
+                                <div className="container" style={{ textAlign: styles.align || 'left' }}>
+                                    {block.data.title && (
+                                        <div style={{ marginBottom: '1.5rem' }}>
+                                            <h2 style={{ fontSize: '2.2rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: primaryColor, letterSpacing: '0.02em', position: 'relative', display: 'inline-block' }}>
+                                                {renderHTML(block.data.title)}
+                                                <div style={{ height: '3px', width: '50px', background: 'linear-gradient(90deg, #b8860b, transparent)', marginTop: '0.5rem', borderRadius: '2px' }} />
+                                            </h2>
+                                        </div>
+                                    )}
+                                    <div style={{ color: secondaryColor, fontSize: '1.08rem', lineHeight: '1.85', fontWeight: 400 }}>
+                                        {renderHTML(block.data.text)}
+                                    </div>
+                                </div>
+                            );
+
+                        case 'features': {
+                            const { title, subtitle, features, layout } = block.data || {};
+                            const list = features || [];
+
+                            if (layout === 'list') {
+                                return (
+                                    <div className="container">
+                                        {title && <h2 className="section-title" style={{ textAlign: styles.align || 'center' }}>{renderHTML(title)}</h2>}
+                                        {subtitle && <p className="section-subtitle" style={{ textAlign: styles.align || 'center' }}>{renderHTML(subtitle)}</p>}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '2.5rem', maxWidth: '900px', margin: '2.5rem auto 0' }}>
+                                            {list.map((feat, idx) => (
+                                                <div key={idx} className="hover-float" style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '1.5rem',
+                                                    background: 'var(--bg-card, #ffffff)',
+                                                    border: '1px solid var(--border-color, #e6e4df)',
+                                                    borderRadius: '16px',
+                                                    padding: '1.5rem 1.75rem',
+                                                    boxShadow: '0 8px 25px -5px rgba(0,0,0,0.04)'
+                                                }}>
+                                                    <div style={{
+                                                        width: '50px',
+                                                        height: '50px',
+                                                        borderRadius: '12px',
+                                                        background: 'linear-gradient(135deg, #b8860b, #996e06)',
+                                                        color: '#ffffff',
+                                                        fontWeight: 900,
+                                                        fontSize: '1.1rem',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        flexShrink: 0,
+                                                        fontFamily: 'var(--font-title)'
+                                                    }}>
+                                                        {String(idx + 1).padStart(2, '0')}
+                                                    </div>
+                                                    <div>
+                                                        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.35rem', fontFamily: 'var(--font-title)' }}>{renderHTML(feat.title)}</h3>
+                                                        <div style={{ fontSize: '0.92rem', color: 'var(--text-secondary, #555550)', margin: 0, lineHeight: 1.6 }}>{renderHTML(feat.desc)}</div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container">
+                                    {title && <h2 className="section-title" style={{ textAlign: styles.align || 'center' }}>{renderHTML(title)}</h2>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: styles.align || 'center' }}>{renderHTML(subtitle)}</p>}
+                                    <div className="features-grid">
+                                        {list.map((feat, idx) => (
+                                            <div className="feature-card card hover-float" key={idx} style={{ position: 'relative', overflow: 'hidden' }}>
+                                                <div style={{ position: 'absolute', top: 0, right: 0, width: '80px', height: '80px', background: 'radial-gradient(circle at top right, rgba(184,134,11,0.12), transparent 70%)', pointerEvents: 'none' }} />
+                                                <div className="feature-icon-wrapper">
+                                                    {String(idx + 1).padStart(2, '0')}
+                                                </div>
+                                                <h3 className="feature-card-title">{renderHTML(feat.title)}</h3>
+                                                <div className="feature-card-desc">{renderHTML(feat.desc)}</div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'recent_events':
+                            return (
+                                <div className="container">
+                                    {block.data.title && <h2 className="section-title" style={{ textAlign: styles.align || 'center', color: primaryColor }}>{block.data.title}</h2>}
+                                    {(block.data.subtitle || 'Explore some of our major upcoming experiences.') && (
+                                        <p className="section-subtitle" style={{ textAlign: styles.align || 'center', color: secondaryColor }}>{block.data.subtitle || 'Explore some of our major upcoming experiences.'}</p>
+                                    )}
+                                    <div className="event-grid">
+                                        {featuredEvents && featuredEvents.length > 0 ? (
+                                            featuredEvents.map((event) => (
+                                                <div className="event-card" key={event.id} style={{
+                                                    background: isDarkBlockBg ? '#221c11' : 'var(--bg-card, #ffffff)',
+                                                    borderColor: isDarkBlockBg ? '#3b3520' : 'var(--border-color, #e6e4df)'
+                                                }}>
+                                                    <div className="event-card-img-wrapper">
+                                                        {event.image_path ? (
+                                                            <img src={event.image_path} alt={event.title} className="event-card-img" />
+                                                        ) : (
+                                                            <div className="event-card-placeholder">
+                                                                <Calendar size={28} style={{ marginBottom: '0.4rem', color: 'var(--accent-gold, #b8860b)' }} />
+                                                                <span>LUMIRA PRODUCTION</span>
+                                                            </div>
+                                                        )}
+                                                        <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: isDarkBlockBg ? '#161107' : 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${isDarkBlockBg ? '#3b3520' : 'rgba(184,134,11,0.3)'}`, padding: '0.3rem 0.7rem', borderRadius: '20px', fontSize: '0.72rem', color: 'var(--accent-gold, #b8860b)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
+                                                            <Calendar size={12} />
+                                                            <span>{new Date(event.event_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="event-card-body">
+                                                        <div className="event-card-meta">
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent-gold, #b8860b)' }}>
+                                                                <MapPin size={13} style={{ color: 'var(--accent-gold, #b8860b)' }} />
+                                                                <span style={{ color: secondaryColor }}>{event.location}</span>
+                                                            </span>
+                                                        </div>
+                                                        <h3 className="event-card-title" style={{ color: primaryColor }}>{event.title}</h3>
+                                                        <p className="event-card-desc" style={{ color: secondaryColor }}>{event.description}</p>
+                                                        <Link href={`/events/${event.slug}`} className="event-card-link" style={{ color: 'var(--accent-gold, #b8860b)' }}>
+                                                            <span>View Details</span>
+                                                            <ArrowRight size={14} />
+                                                        </Link>
+                                                    </div>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p style={{ gridColumn: '1/-1', textAlign: 'center', color: secondaryColor }}>
+                                                No upcoming productions listed at the moment.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+
+                        case 'contact_info': {
+                            const isDark = isDarkBlockBg;
+                            const textPrimary = isDark ? '#fcfbfa' : '#1a1612';
+                            const textSecond = isDark ? 'rgba(252,251,250,0.68)' : '#4a4540';
+                            const cardBg = isDark ? 'rgba(255,255,255,0.05)' : '#ffffff';
+                            const cardBorder = isDark ? 'rgba(214,194,154,0.18)' : '#e8e4dd';
+                            const iconBg = isDark ? 'rgba(177,97,67,0.18)' : 'rgba(177,97,67,0.08)';
+                            const iconColor = '#b16143';
+                            const inputBg = isDark ? 'rgba(255,255,255,0.07)' : '#f9f7f4';
+                            const inputBorder = isDark ? 'rgba(214,194,154,0.2)' : '#ddd9d3';
+                            const accentGold = '#D6C29A';
+                            const burn = '#b16143';
+
+                            const contactItems = [
+                                block.data.address ? { icon: <MapPin size={18} />, label: 'Headquarters', value: block.data.address } : null,
+                                block.data.phone ? { icon: <Phone size={18} />, label: 'Phone', value: block.data.phone } : null,
+                                block.data.email ? { icon: <Mail size={18} />, label: 'Email', value: block.data.email, isEmail: true } : null,
+                                block.data.working_hours ? { icon: <Clock size={18} />, label: 'Business Hours', value: block.data.working_hours } : null,
+                            ].filter(Boolean);
+
+                            return (
+                                <div className="container">
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'start' }} className="contact-grid">
+
+                                        {/* ─ Left: info ─ */}
+                                        <div>
+                                            {block.data.title && (
+                                                <div style={{ marginBottom: '0.75rem' }}>
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
+                                                        <div style={{ width: '24px', height: '1px', background: burn }} />
+                                                        <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: burn }}>CONTACT</span>
+                                                    </div>
+                                                    <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2rem, 3.5vw, 2.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.12, color: textPrimary, margin: '0 0 0.5rem' }}>
+                                                        {block.data.title}
+                                                    </h2>
+                                                    <div style={{ width: '44px', height: '2px', background: `linear-gradient(to right, ${burn}, ${accentGold})`, margin: '0 0 1.25rem' }} />
+                                                </div>
+                                            )}
+                                            {block.data.subtitle && (
+                                                <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.92rem', lineHeight: 1.8, color: textSecond, fontWeight: 300, margin: '0 0 2.5rem' }}>
+                                                    {block.data.subtitle}
+                                                </p>
+                                            )}
+
+                                            {/* Contact items */}
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                                {contactItems.map((item, ci) => (
+                                                    <div key={ci} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+                                                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: iconBg, border: `1px solid ${cardBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: iconColor, flexShrink: 0 }}>
+                                                            {item.icon}
+                                                        </div>
+                                                        <div>
+                                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890', marginBottom: '0.2rem' }}>{item.label}</div>
+                                                            {item.isEmail ? (
+                                                                <a href={`mailto:${item.value}`} style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.9rem', color: accentGold, textDecoration: 'none', fontWeight: 500 }}>{item.value}</a>
+                                                            ) : (
+                                                                <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.9rem', color: textPrimary, fontWeight: 400, lineHeight: 1.5 }}>{item.value}</div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* ─ Right: form ─ */}
+                                        <div>
+                                            {contactForm ? contactForm : (
+                                                <div style={{ background: cardBg, border: `1px solid ${cardBorder}`, borderRadius: '16px', padding: '2.5rem', backdropFilter: isDark ? 'blur(12px)' : 'none', boxShadow: isDark ? '0 24px 48px rgba(0,0,0,0.35)' : '0 20px 40px rgba(0,0,0,0.06)' }}>
+                                                    <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 400, fontStyle: 'italic', color: isDark ? accentGold : '#1a1612', margin: '0 0 0.35rem' }}>
+                                                        {block.data.form_title || 'Send Us a Message'}
+                                                    </h3>
+                                                    {block.data.form_subtitle && (
+                                                        <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.82rem', color: textSecond, margin: '0 0 1.75rem', fontWeight: 300 }}>{block.data.form_subtitle}</p>
+                                                    )}
+                                                    <form onSubmit={e => { e.preventDefault(); alert('Thank you! Your inquiry has been submitted.'); }}>
+                                                        {[
+                                                            { label: 'Full Name', type: 'text', placeholder: 'Your full name' },
+                                                            { label: 'Email Address', type: 'email', placeholder: 'your@email.com' },
+                                                            { label: 'Subject', type: 'text', placeholder: 'How can we help?' },
+                                                        ].map((f, fi) => (
+                                                            <div key={fi} style={{ marginBottom: '1rem' }}>
+                                                                <label style={{ display: 'block', marginBottom: '0.3rem', fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890' }}>{f.label}</label>
+                                                                <input type={f.type} required placeholder={f.placeholder} style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', outline: 'none' }} />
+                                                            </div>
+                                                        ))}
+                                                        <div style={{ marginBottom: '1.5rem' }}>
+                                                            <label style={{ display: 'block', marginBottom: '0.3rem', fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890' }}>Message</label>
+                                                            <textarea required placeholder="Tell us about your project..." style={{ width: '100%', minHeight: '110px', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', resize: 'vertical', outline: 'none' }} />
+                                                        </div>
+                                                        <button type="submit" style={{ width: '100%', padding: '0.88rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', border: 'none', borderRadius: '8px', fontFamily: 'Montserrat, sans-serif', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', boxShadow: '0 8px 24px rgba(177,97,67,0.35)' }}>
+                                                            <span>Send Inquiry</span>
+                                                            <ArrowRight size={14} />
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'site_logo': {
+
+                            const { logo_url, logo_text, tagline, href } = block.data || {};
+                            return (
+                                <div className="container" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0' }}>
+                                    <a href={href || '/'} style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                        {logo_url ? (
+                                            <img src={logo_url} alt={logo_text || 'Logo'} style={{ maxHeight: '42px', objectFit: 'contain' }} />
+                                        ) : (
+                                            <>
+                                                <div style={{
+                                                    width: '38px', height: '38px', borderRadius: '8px',
+                                                    background: 'linear-gradient(135deg, #b8860b, #996e06)',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    fontWeight: 900, fontSize: '1.15rem', color: '#ffffff',
+                                                    fontFamily: 'var(--font-title)',
+                                                    boxShadow: '0 4px 12px rgba(184, 134, 11, 0.3)',
+                                                }}>L</div>
+                                                <div>
+                                                    <div style={{ fontSize: '0.95rem', fontWeight: 800, letterSpacing: '0.18em', color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1 }}>
+                                                        {logo_text || 'LUMIRA MEDIA'}
+                                                    </div>
+                                                    {tagline && (
+                                                        <div style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: '2px' }}>
+                                                            {tagline}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </>
+                                        )}
+                                    </a>
+                                </div>
+                            );
+                        }
+
+                        case 'site_logo': {
+                            const { logo_image, brand_name, tagline, logo_link, show_tagline } = block.data || {};
+                            return (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                    <a href={logo_link || '/'} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', textDecoration: 'none' }}>
+                                        {logo_image ? (
+                                            <img src={logo_image} alt={brand_name || 'Logo'} style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
+                                        ) : (
+                                            <span style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '0.12em', color: '#fff' }}>
+                                                {brand_name || 'LUMIRA MEDIA'}
+                                            </span>
+                                        )}
+                                        {show_tagline !== false && tagline && (
+                                            <span style={{ fontSize: '0.62rem', color: '#c5a880', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 600, borderLeft: '1px solid #444', paddingLeft: '0.65rem' }}>
+                                                {tagline}
+                                            </span>
+                                        )}
+                                    </a>
+                                </div>
+                            );
+                        }
+
+                        case 'navigation_menu': {
+                            const { items, cta_text, cta_url } = block.data || {};
+                            const menuItems = items || [
+                                { label: 'Home', url: '/' },
+                                { label: 'About Us', url: '/about' },
+                                { label: 'Events', url: '/events' },
+                                { label: 'Contact', url: '/contact' }
+                            ];
+                            return (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', padding: '0 1rem' }}>
+                                    <nav style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+                                        {menuItems.map((item, mi) => (
+                                            <a key={mi} href={item.url} style={{ padding: '0.4rem 0.85rem', fontSize: '0.82rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#ffffff', textDecoration: 'none', borderRadius: '4px', opacity: 0.85 }}>
+                                                {item.label}
+                                            </a>
+                                        ))}
+                                    </nav>
+                                    {cta_text && (
+                                        <a href={cta_url || '/contact'} style={{ display: 'inline-block', padding: '0.45rem 1.1rem', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#111110', background: '#c5a880', borderRadius: '4px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                            {cta_text}
+                                        </a>
+                                    )}
+                                </div>
+                            );
+                        }
+
+                        case 'footer_copyright': {
+                            const { copyright, links } = block.data || {};
+                            const footerLinks = links || [
+                                { label: 'Privacy Policy', url: '#' },
+                                { label: 'Terms of Service', url: '#' }
+                            ];
+                            const textCol = block.data?.styles?.text_color || '#888';
+                            return (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 1rem', fontSize: '0.78rem', color: textCol, flexWrap: 'wrap', gap: '0.75rem' }}>
+                                    <div>{copyright || `\u00a9 ${new Date().getFullYear()} Lumira Media. All rights reserved.`}</div>
+                                    <div style={{ display: 'flex', gap: '1.25rem' }}>
+                                        {footerLinks.map((l, li) => (
+                                            <a key={li} href={l.url} style={{ color: textCol, textDecoration: 'none', opacity: 0.8 }}>{l.label}</a>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'events_list': {
+                            const showSearch = block.data?.show_search !== false;
+                            const limit = parseInt(block.data?.limit || 6);
+                            return (
+                                <div className="container">
+                                    {/* Search Bar */}
+                                    {showSearch && (
+                                        <div className="search-wrapper">
+                                            <form onSubmit={onSearchSubmit} className="search-form">
+                                                <input
+                                                    type="text"
+                                                    className="form-control search-input"
+                                                    placeholder="Search by title, location, or content..."
+                                                    value={filters?.search || ''}
+                                                    onChange={onSearchChange}
+                                                />
+                                                <button type="submit" className="btn btn-primary search-btn">Search</button>
+                                                {filters?.search && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={onSearchClear}
+                                                        className="btn btn-secondary"
+                                                        style={{ marginLeft: '1rem', borderTopLeftRadius: 'var(--border-radius)', borderBottomLeftRadius: 'var(--border-radius)' }}
+                                                    >
+                                                        Clear
+                                                    </button>
+                                                )}
+                                            </form>
+                                        </div>
+                                    )}
+
+                                    {/* Events Grid */}
+                                    <div className="event-grid">
+                                        {events && events.length > 0 ? (
+                                            events.slice(0, limit).map((event) => (
+                                                <div className="event-card" key={event.id}>
+                                                    <div className="event-card-img-wrapper">
+                                                        {event.image_path ? (
+                                                            <img src={event.image_path} alt={event.title} className="event-card-img" />
+                                                        ) : (
+                                                            <div className="event-card-placeholder">
+                                                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginBottom: '0.5rem', color: 'var(--accent-gold)' }}>
+                                                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                                                </svg>
+                                                                <span>LUMIRA SPECTACLE</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <div className="event-card-body">
+                                                        <div className="event-card-meta">
+                                                            <span>{new Date(event.event_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+                                                            <span>&bull;</span>
+                                                            <span>{event.location}</span>
+                                                        </div>
+                                                        <h3 className="event-card-title">{event.title}</h3>
+                                                        <p className="event-card-desc">{event.description}</p>
+                                                        <Link href={`/events/${event.slug}`} className="event-card-link">
+                                                            View Details &rarr;
+                                                        </Link>
+                                                    </div>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '4rem 0', color: 'var(--text-secondary)' }}>
+                                                <p style={{ fontSize: '1.1rem' }}>No events matched your search query.</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'gallery':
+                            const layout = block.data.layout || 'grid';
+                            const images = block.data.images || [];
+
+                            if (layout === 'slider' && images.length > 0) {
+                                const activeIdx = slideIndices[block.id] || 0;
+                                const activeImage = images[activeIdx];
+                                return (
+                                    <div className="container">
+                                        {block.data.title && <h2 className="section-title" style={{ textAlign: styles.align || 'center' }}>{block.data.title}</h2>}
+                                        <div className="gallery-slider" style={{ position: 'relative', height: '480px', overflow: 'hidden', borderRadius: '16px', border: '1px solid #e6e4df', backgroundColor: '#f4f3ef', boxShadow: '0 15px 40px rgba(0,0,0,0.06)' }}>
+                                            <img src={activeImage.url || 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=1200&auto=format&fit=crop'} alt={`Slide ${activeIdx}`} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'all 0.5s ease' }} />
+                                            {activeImage.caption && (
+                                                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(26,26,24,0.85), transparent)', padding: '2rem 1.5rem 1.25rem 1.5rem', color: '#fff', fontSize: '0.95rem', fontWeight: 600 }}>
+                                                    {activeImage.caption}
+                                                </div>
+                                            )}
+
+                                            {images.length > 1 && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handlePrevSlide(block.id, images.length)}
+                                                        style={{ position: 'absolute', top: '50%', left: '1.5rem', transform: 'translateY(-50%)', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', border: '1px solid rgba(184,134,11,0.3)', color: '#b8860b', width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                                    >
+                                                        &#9664;
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleNextSlide(block.id, images.length)}
+                                                        style={{ position: 'absolute', top: '50%', right: '1.5rem', transform: 'translateY(-50%)', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', border: '1px solid rgba(184,134,11,0.3)', color: '#b8860b', width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                                    >
+                                                        &#9654;
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container">
+                                    {block.data.title && <h2 className="section-title" style={{ textAlign: styles.align || 'center' }}>{block.data.title}</h2>}
+                                    <div className="gallery-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.25rem', marginTop: '2rem' }}>
+                                        {images.map((img, idx) => (
+                                            <div className="gallery-card hover-scale" key={idx} style={{ position: 'relative', height: '260px', borderRadius: '14px', overflow: 'hidden', border: '1px solid #e6e4df', background: '#ffffff', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
+                                                <img src={img.url || 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=600&auto=format&fit=crop'} alt={`Gallery Item ${idx}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                {img.caption && (
+                                                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(26,26,24,0.85), transparent)', padding: '1.5rem 1rem 0.85rem 1rem', color: '#fff', fontSize: '0.85rem', fontWeight: 600 }}>
+                                                        {img.caption}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+
+                        case 'cta_banner': {
+                            const { title, text, cta_text, cta_url, secondary_cta_text, secondary_cta_url, badge_text, layout, image_url } = block.data || {};
+
+                            if (layout === 'split_hero') {
+                                return (
+                                    <div className="container">
+                                        <div style={{
+                                            position: 'relative',
+                                            borderRadius: '24px',
+                                            padding: '3.5rem 3rem',
+                                            background: styles.bg_gradient || 'linear-gradient(135deg, #161412 0%, #251f18 100%)',
+                                            border: '1px solid rgba(184,134,11,0.35)',
+                                            boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
+                                            display: 'grid',
+                                            gridTemplateColumns: '1.2fr 1fr',
+                                            gap: '2.5rem',
+                                            alignItems: 'center',
+                                            overflow: 'hidden'
+                                        }}>
+                                            <div style={{ position: 'relative', zIndex: 2 }}>
+                                                {badge_text && (
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.9rem', borderRadius: '20px', background: 'rgba(184,134,11,0.2)', border: '1px solid #b8860b', color: '#ffffff', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem' }}>
+                                                        <Sparkles size={13} color="#b8860b" /> {badge_text}
+                                                    </div>
+                                                )}
+                                                <h2 style={{ fontSize: '2.4rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#ffffff', marginBottom: '1rem', lineHeight: 1.2, textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>{renderHTML(title || 'Elevate Your Next Gala')}</h2>
+                                                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.05rem', lineHeight: 1.7, marginBottom: '2rem' }}>{renderHTML(text || 'Partner with Lumira for bespoke stage engineering, spatial acoustics, and high-impact visual design.')}</div>
+                                                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                                    {cta_text && (
+                                                        <Link href={cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 2rem', fontSize: '0.95rem' }}>
+                                                            <span>{cta_text}</span>
+                                                            <ArrowRight size={18} />
+                                                        </Link>
+                                                    )}
+                                                    {secondary_cta_text && (
+                                                        <Link href={secondary_cta_url || '#'} className="btn btn-secondary hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 1.8rem', fontSize: '0.95rem', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
+                                                            <span>{secondary_cta_text}</span>
+                                                        </Link>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="hover-float" style={{ position: 'relative', height: '320px', borderRadius: '16px', overflow: 'hidden', border: '1px solid rgba(184,134,11,0.4)', boxShadow: '0 15px 40px rgba(0,0,0,0.3)' }}>
+                                                <img src={image_url || 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80'} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container">
+                                    <div style={{
+                                        position: 'relative',
+                                        borderRadius: '20px',
+                                        padding: '4rem 2.5rem',
+                                        background: styles.bg_gradient || 'linear-gradient(135deg, #1a1a18 0%, #2c2a24 100%)',
+                                        border: '1px solid rgba(184,134,11,0.3)',
+                                        boxShadow: '0 20px 50px rgba(0,0,0,0.12)',
+                                        textAlign: styles.align || 'center',
+                                        overflow: 'hidden'
+                                    }}>
+                                        <div className="float-gentle" style={{ position: 'absolute', top: '-50%', left: '-20%', width: '300px', height: '300px', background: 'radial-gradient(circle, rgba(184,134,11,0.25), transparent 70%)', pointerEvents: 'none' }} />
+                                        {badge_text && (
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.9rem', borderRadius: '20px', background: 'rgba(184,134,11,0.2)', border: '1px solid #b8860b', color: '#ffffff', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem' }}>
+                                                <Sparkles size={13} color="#b8860b" /> {badge_text}
+                                            </div>
+                                        )}
+                                        <h2 style={{ fontSize: '2.2rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#fff', marginBottom: '1rem', letterSpacing: '0.02em' }}>{renderHTML(block.data.title)}</h2>
+                                        <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.1rem', maxWidth: '650px', margin: styles.align === 'left' ? '0 0 2rem 0' : '0 auto 2rem auto', lineHeight: 1.7 }}>{renderHTML(block.data.text)}</div>
+                                        <div style={{ display: 'flex', gap: '1rem', justifyContent: styles.align === 'left' ? 'flex-start' : 'center', flexWrap: 'wrap' }}>
+                                            {block.data.cta_text && (
+                                                <Link href={block.data.cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 2.2rem', fontSize: '1rem' }}>
+                                                    <span>{block.data.cta_text}</span>
+                                                    <ArrowRight size={18} />
+                                                </Link>
+                                            )}
+                                            {secondary_cta_text && (
+                                                <Link href={secondary_cta_url || '#'} className="btn btn-secondary hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 1.8rem', fontSize: '1rem', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
+                                                    <span>{secondary_cta_text}</span>
+                                                </Link>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'pricing':
+                            return (
+                                <div className="container">
+                                    {block.data.title && <h2 className="section-title" style={{ textAlign: 'center' }}>{block.data.title}</h2>}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem', marginTop: '2.5rem', alignItems: 'stretch' }}>
+                                        {block.data.plans && block.data.plans.map((plan, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="hover-float"
+                                                style={{
+                                                    position: 'relative',
+                                                    background: '#ffffff',
+                                                    border: plan.highlighted ? '2px solid #b8860b' : '1px solid #e6e4df',
+                                                    borderRadius: '18px',
+                                                    padding: '2.5rem 2rem',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    justifyContent: 'space-between',
+                                                    boxShadow: plan.highlighted ? '0 20px 45px -5px rgba(184,134,11,0.2)' : '0 10px 30px -5px rgba(0,0,0,0.04)',
+                                                    transition: 'all 0.3s ease'
+                                                }}
+                                            >
+                                                {plan.highlighted && (
+                                                    <div className="pulse-badge" style={{ position: 'absolute', top: '-14px', left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg, #b8860b, #996e06)', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, padding: '0.3rem 1rem', borderRadius: '20px', letterSpacing: '0.08em', textTransform: 'uppercase', boxShadow: '0 4px 12px rgba(184,134,11,0.35)' }}>
+                                                        Most Popular
+                                                    </div>
+                                                )}
+                                                <div>
+                                                    <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: plan.highlighted ? '#b8860b' : '#1a1a18', marginBottom: '0.75rem', fontFamily: 'var(--font-title)' }}>{plan.tier}</h3>
+                                                    <div style={{ fontSize: '2.5rem', fontWeight: 800, color: '#1a1a18', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>{plan.price}</div>
+                                                    <div style={{ height: '1px', background: '#e6e4df', marginBottom: '1.5rem' }} />
+                                                    <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 2rem 0', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                                                        {plan.features && plan.features.map((feat, featIdx) => (
+                                                            <li key={featIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', fontSize: '0.9rem', color: '#555550' }}>
+                                                                <CheckCircle2 size={16} style={{ color: '#b8860b', flexShrink: 0 }} />
+                                                                <span>{feat}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                                <Link href="/contact" className={plan.highlighted ? "btn btn-primary btn-shimmer" : "btn btn-secondary"} style={{ width: '100%', textAlign: 'center', padding: '0.8rem 1rem' }}>
+                                                    Select Plan
+                                                </Link>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+
+                        case 'testimonials':
+                            return (
+                                <div className="container">
+                                    {block.data.title && <h2 className="section-title" style={{ textAlign: 'center' }}>{renderHTML(block.data.title)}</h2>}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.75rem', marginTop: '2.5rem' }}>
+                                        {block.data.testimonials && block.data.testimonials.map((t, idx) => (
+                                            <div key={idx} className="hover-float" style={{ background: '#ffffff', border: '1px solid #e6e4df', borderRadius: '16px', padding: '2rem', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)' }}>
+                                                <div>
+                                                    <Quote size={28} style={{ color: '#b8860b', opacity: 0.7, marginBottom: '0.5rem' }} />
+                                                    <div style={{ display: 'flex', gap: '3px', marginBottom: '1rem', color: '#b8860b' }}>
+                                                        {Array.from({ length: parseInt(t.rating || 5) }).map((_, sIdx) => (
+                                                            <svg key={sIdx} width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" style={{ display: 'inline-block' }}>
+                                                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                                            </svg>
+                                                        ))}
+                                                    </div>
+                                                    <div style={{ fontSize: '0.98rem', color: '#333330', lineHeight: 1.7, fontStyle: 'italic', marginBottom: '1.5rem' }}>{renderHTML(t.quote)}</div>
+                                                </div>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', paddingTop: '1rem', borderTop: '1px solid #e6e4df' }}>
+                                                    <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'linear-gradient(135deg, #b8860b, #996e06)', color: '#ffffff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', boxShadow: '0 4px 10px rgba(184,134,11,0.25)' }}>
+                                                        {t.author ? t.author.charAt(0) : 'U'}
+                                                    </div>
+                                                    <div>
+                                                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1a1a18', margin: 0 }}>{renderHTML(t.author)}</h4>
+                                                        <div style={{ fontSize: '0.8rem', color: '#666' }}>{renderHTML(t.position)}</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+
+                        case 'faqs': {
+                            const isDark = isDarkBlockBg;
+                            const textPrimary = isDark ? '#fcfbfa' : '#1a1612';
+                            const textSecond = isDark ? 'rgba(252,251,250,0.68)' : '#4a4540';
+                            const cardBg = isDark ? 'rgba(255,255,255,0.05)' : '#ffffff';
+                            const cardBorder = isDark ? 'rgba(214,194,154,0.18)' : '#e8e4dd';
+                            const activeBorder = '#b16143';
+                            return (
+                                <div className="container" style={{ maxWidth: '820px' }}>
+                                    {block.data.title && (
+                                        <div style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
+                                                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: '#b16143' }}>FAQ</span>
+                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
+                                            </div>
+                                            <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(1.8rem, 3vw, 2.6rem)', fontWeight: 400, fontStyle: 'italic', color: textPrimary, margin: '0 0 0.5rem', lineHeight: 1.15 }}>
+                                                {renderHTML(block.data.title)}
+                                            </h2>
+                                            <div style={{ width: '40px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', margin: '0 auto 1rem' }} />
+                                            {block.data.subtitle && (
+                                                <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.9rem', color: textSecond, fontWeight: 300, maxWidth: '560px', margin: '0 auto 2.5rem', lineHeight: 1.75 }}>{renderHTML(block.data.subtitle)}</div>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: block.data.title ? '0' : '0' }}>
+                                        {(block.data.items || []).map((faq, idx) => {
+                                            const isOpen = !!expandedFaqs[`${block.id}-${idx}`];
+                                            return (
+                                                <div key={idx} style={{ background: cardBg, border: `1px solid ${isOpen ? activeBorder : cardBorder}`, borderRadius: '10px', overflow: 'hidden', transition: 'border-color 0.3s ease', backdropFilter: isDark ? 'blur(8px)' : 'none', boxShadow: isOpen ? `0 8px 24px rgba(177,97,67,0.15)` : 'none' }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleFaq(block.id, idx)}
+                                                        style={{ width: '100%', padding: '1.25rem 1.5rem', background: 'transparent', border: 'none', color: textPrimary, fontSize: '0.95rem', fontWeight: 600, fontFamily: 'Montserrat, sans-serif', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}
+                                                    >
+                                                        <span>{renderHTML(faq.question)}</span>
+                                                        <ChevronDown size={18} style={{ color: '#b16143', transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease', flexShrink: 0 }} />
+                                                    </button>
+                                                    {isOpen && (
+                                                        <div className="tab-content-anim" style={{ padding: '0 1.5rem 1.25rem 1.5rem', color: textSecond, fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', lineHeight: 1.78, borderTop: `1px solid ${cardBorder}`, fontWeight: 300 }}>
+                                                            {renderHTML(faq.answer)}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'video_embed': {
+                            const videoType = block.data.video_type || 'embed';
+                            const showControls = block.data.show_controls !== false;
+                            const autoplay = !!block.data.autoplay;
+                            const loop = !!block.data.loop;
+                            const muted = !!block.data.muted || autoplay;
+                            const playSpeed = block.data.play_speed || '1';
+
+                            return (
+                                <div className="container" style={{ textAlign: 'center' }}>
+                                    {block.data.title && <h2 className="section-title" style={{ marginBottom: '1rem' }}>{block.data.title}</h2>}
+                                    {block.data.desc && <p style={{ color: 'var(--text-secondary, #555550)', marginBottom: '2.5rem', maxWidth: '620px', margin: '0 auto 2.5rem auto', lineHeight: 1.7 }}>{block.data.desc}</p>}
+
+                                    <div className="hover-float" style={{ position: 'relative', width: '100%', maxWidth: '900px', margin: '0 auto', borderRadius: '20px', overflow: 'hidden', border: '1px solid #e6e4df', boxShadow: '0 20px 50px rgba(0,0,0,0.08)', aspectRatio: '16/9', background: '#000' }}>
+                                        {videoType === 'embed' && block.data.embed_url && (
+                                            <iframe
+                                                src={getEmbedUrl(block.data.embed_url, { autoplay, loop, muted, show_controls: showControls })}
+                                                title={block.data.title || "Video player"}
+                                                style={{ width: '100%', height: '100%', border: 'none' }}
+                                                allowFullScreen
+                                            />
+                                        )}
+                                        {videoType === 'upload' && block.data.upload_url && (
+                                            <video
+                                                ref={(el) => {
+                                                    if (el) {
+                                                        el.playbackRate = parseFloat(playSpeed);
+                                                    }
+                                                }}
+                                                src={block.data.upload_url}
+                                                controls={showControls}
+                                                autoPlay={autoplay}
+                                                loop={loop}
+                                                muted={muted}
+                                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                            />
+                                        )}
+                                        {!block.data.embed_url && !block.data.upload_url && (
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#666', fontSize: '0.9rem' }}>
+                                                Configure video URL in settings
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'slider': {
+                            const slides = block.data.slides || [];
+                            if (slides.length === 0) return null;
+                            const activeIdx = slideIndices[block.id] || 0;
+                            const activeSlide = slides[activeIdx] || slides[0];
+                            const textAlign = activeSlide.align || block.data.align || 'left';
+                            const justifyMap = { left: 'flex-start', center: 'center', right: 'flex-end' };
+                            const layoutPreset = block.data.layout || 'full_slider';
+
+                            // ── PRESET 2: Split Showcase Hero ──
+                            if (layoutPreset === 'split_showcase') {
+                                return (
+                                    <div className="slider-widget-container" style={{ position: 'relative', width: '100%', minHeight: '90vh', overflow: 'hidden', display: 'flex', alignItems: 'center', background: '#0e0c07' }}>
+                                        <div style={{ position: 'absolute', inset: 0, backgroundImage: activeSlide.bg_image ? `url(${activeSlide.bg_image})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.25, filter: 'blur(10px)' }} />
+                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(14,12,7,0.95) 0%, rgba(22,17,7,0.85) 100%)' }} />
+
+                                        <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '6rem', paddingBottom: '6rem' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: '4rem', alignItems: 'center' }}>
+                                                {/* Left Column: Content */}
+                                                <div>
+                                                    {activeSlide.label && (
+                                                        <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.45rem 1.25rem', borderRadius: '30px', background: 'rgba(197,168,128,0.15)', backdropFilter: 'blur(12px)', border: '1px solid rgba(197,168,128,0.35)', color: '#c5a880', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: '1.5rem' }}>
+                                                            <Sparkles size={14} />
+                                                            <span>{activeSlide.label}</span>
+                                                        </div>
+                                                    )}
+                                                    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.5rem, 5vw, 4.5rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: activeSlide.text_color || '#fcfbfa', margin: '0 0 1rem' }}>
+                                                        {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                                    </h1>
+                                                    <div style={{ width: '60px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', marginBottom: '1.5rem' }} />
+                                                    <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.8)', marginBottom: '2rem', maxWidth: '520px' }}>
+                                                        {renderHTML(activeSlide.subtitle || 'Bespoke event production, design & management for extraordinary occasions.')}
+                                                    </p>
+
+                                                    {/* Bullet Points List */}
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2.5rem' }}>
+                                                        {['360° Projection Mapping & 4K LED Staging', 'Dolby Spatial Audio Engineering & Rigging', 'VIP Hospitality Concierge & Global Operations'].map((bullet, bi) => (
+                                                            <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#D6C29A', fontSize: '0.85rem', fontWeight: 600 }}>
+                                                                <CheckCircle2 size={16} color="#c5a880" />
+                                                                <span>{bullet}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+
+                                                    {/* CTA Row */}
+                                                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                                        {activeSlide.cta_text && (
+                                                            <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px rgba(197,168,128,0.3)', transition: 'all 0.3s' }}>
+                                                                <span>{activeSlide.cta_text}</span>
+                                                                <ArrowRight size={15} />
+                                                            </Link>
+                                                        )}
+                                                        {activeSlide.cta2_text && (
+                                                            <Link href={activeSlide.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: 'transparent', color: '#ffffff', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.3)', backdropFilter: 'blur(8px)' }}>
+                                                                <span>{activeSlide.cta2_text}</span>
+                                                            </Link>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {/* Right Column: 3D Arched Photo Card */}
+                                                <div style={{ position: 'relative' }}>
+                                                    <div className="hover-float" style={{ borderRadius: '24px', overflow: 'hidden', border: '1px solid rgba(197,168,128,0.3)', boxShadow: '0 25px 60px rgba(0,0,0,0.6)', minHeight: '460px', position: 'relative' }}>
+                                                        <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80'} alt="Showcase" style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
+                                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(14,12,7,0.85) 0%, transparent 60%)' }} />
+                                                        <div style={{ position: 'absolute', bottom: '2rem', left: '2rem', right: '2rem', color: '#fff' }}>
+                                                            <div style={{ fontSize: '0.68rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: '#c5a880', fontWeight: 700, marginBottom: '0.3rem' }}>LUMIRA SHOWCASE</div>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 700, color: '#fff' }}>{activeSlide.title || 'Grand Arena Gala'}</div>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Floating Stat Badge */}
+                                                    <div style={{ position: 'absolute', bottom: '-1.5rem', right: '-1.5rem', background: '#1c160d', border: '1px solid rgba(197,168,128,0.4)', borderRadius: '16px', padding: '1.25rem 1.5rem', boxShadow: '0 15px 35px rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                                                        <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(197,168,128,0.2)', border: '1px solid #c5a880', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#c5a880', fontWeight: 800 }}>★</div>
+                                                        <div>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.5rem', fontWeight: 700, color: '#c5a880', lineHeight: 1 }}>1,200+</div>
+                                                            <div style={{ fontSize: '0.6rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)', marginTop: '0.2rem' }}>Productions Delivered</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            // ── PRESET 3: Centered Minimal Luxury Hero ──
+                            if (layoutPreset === 'centered_minimal') {
+                                return (
+                                    <div className="slider-widget-container" style={{ position: 'relative', width: '100%', minHeight: '90vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: '#0e0c07' }}>
+                                        <div style={{ position: 'absolute', inset: 0, backgroundImage: activeSlide.bg_image ? `url(${activeSlide.bg_image})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.35 }} />
+                                        <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at center, rgba(14,12,7,0.7) 0%, rgba(14,12,7,0.95) 100%)' }} />
+
+                                        <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '7rem', paddingBottom: '7rem', maxWidth: '900px', margin: '0 auto' }}>
+                                            {/* Pulsing Badge */}
+                                            <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.45rem 1.25rem', borderRadius: '30px', background: 'rgba(197,168,128,0.15)', backdropFilter: 'blur(12px)', border: '1px solid rgba(197,168,128,0.35)', color: '#c5a880', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: '1.75rem' }}>
+                                                <Sparkles size={14} />
+                                                <span>BESPOKE VISUAL ARCHITECTURE</span>
+                                            </div>
+
+                                            {/* Centered Title */}
+                                            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(3rem, 6.5vw, 5.5rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.05, color: '#ffffff', margin: '0 0 1.25rem', letterSpacing: '-0.01em' }}>
+                                                {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                            </h1>
+
+                                            <div style={{ width: '60px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', margin: '0 auto 1.75rem' }} />
+
+                                            {/* Centered Subtitle */}
+                                            <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 'clamp(1rem, 1.8vw, 1.15rem)', lineHeight: 1.8, color: 'rgba(252,251,250,0.85)', margin: '0 auto 2.5rem', maxWidth: '720px', fontWeight: 300 }}>
+                                                {renderHTML(activeSlide.subtitle || 'Bespoke event production, design & management for extraordinary occasions.')}
+                                            </p>
+
+                                            {/* CTA Buttons */}
+                                            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '3.5rem' }}>
+                                                {activeSlide.cta_text && (
+                                                    <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.95rem 2.5rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px rgba(197,168,128,0.3)', transition: 'all 0.3s' }}>
+                                                        <span>{activeSlide.cta_text}</span>
+                                                        <ArrowRight size={15} />
+                                                    </Link>
+                                                )}
+                                                <Link href="/events" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.95rem 2.5rem', background: 'rgba(255,255,255,0.08)', color: '#ffffff', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.25)', backdropFilter: 'blur(8px)' }}>
+                                                    <span>View Showcase</span>
+                                                </Link>
+                                            </div>
+
+                                            {/* Bottom Stat Strip */}
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.5rem', borderTop: '1px solid rgba(197,168,128,0.2)', paddingTop: '2rem' }}>
+                                                {[
+                                                    { num: '1,200+', label: 'Events Produced' },
+                                                    { num: '850+', label: 'Happy Clients' },
+                                                    { num: '28', label: 'Countries Covered' },
+                                                    { num: '47', label: 'Design Awards' },
+                                                ].map((st, sti) => (
+                                                    <div key={sti} style={{ textAlign: 'center' }}>
+                                                        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.8rem', fontWeight: 700, color: '#c5a880', lineHeight: 1 }}>{st.num}</div>
+                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)', marginTop: '0.3rem' }}>{st.label}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            // ── PRESET 4: Video Backdrop Hero ──
+                            if (layoutPreset === 'video_hero') {
+                                return (
+                                    <div className="slider-widget-container" style={{ position: 'relative', width: '100%', minHeight: '95vh', overflow: 'hidden', display: 'flex', alignItems: 'center', background: '#0e0c07' }}>
+                                        <div style={{ position: 'absolute', inset: 0, backgroundImage: activeSlide.bg_image ? `url(${activeSlide.bg_image})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(14,12,7,0.94) 0%, rgba(14,12,7,0.6) 60%, rgba(14,12,7,0.3) 100%)' }} />
+
+                                        <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '7rem', paddingBottom: '7rem' }}>
+                                            <div style={{ maxWidth: '640px' }}>
+                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(177,97,67,0.2)', border: '1px solid #b16143', padding: '0.4rem 1rem', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700, color: '#D6C29A', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '1.5rem' }}>
+                                                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#b16143', display: 'inline-block' }} />
+                                                    LIVE 4K PROJECTION SHOWCASE
+                                                </div>
+
+                                                <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 6vw, 4.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: '#ffffff', margin: '0 0 1rem' }}>
+                                                    {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                                </h1>
+
+                                                <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1.02rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.85)', marginBottom: '2.5rem', fontWeight: 300 }}>
+                                                    {renderHTML(activeSlide.subtitle || 'Experience 360° projection mapping, spatial audio arrays, and architectural staging for global brands.')}
+                                                </p>
+
+                                                <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                                                    {activeSlide.cta_text && (
+                                                        <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px rgba(197,168,128,0.3)' }}>
+                                                            <span>{activeSlide.cta_text}</span>
+                                                            <ArrowRight size={15} />
+                                                        </Link>
+                                                    )}
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#ffffff', cursor: 'pointer', background: 'rgba(255,255,255,0.1)', padding: '0.6rem 1.2rem', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.2)', backdropFilter: 'blur(10px)' }}>
+                                                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#c5a880', color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', paddingLeft: '2px' }}>▶</div>
+                                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Watch Showreel (2:45)</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            // ── PRESET 5: Staggered Masonry Mosaic Hero ──
+                            if (layoutPreset === 'masonry_grid') {
+                                return (
+                                    <div className="slider-widget-container" style={{ position: 'relative', width: '100%', minHeight: '90vh', overflow: 'hidden', display: 'flex', alignItems: 'center', background: '#0e0c07' }}>
+                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, #0e0c07 0%, #1e1a12 100%)' }} />
+
+                                        <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '6rem', paddingBottom: '6rem' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center' }}>
+                                                <div>
+                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: '#c5a880', display: 'block', marginBottom: '1rem' }}>
+                                                        MASTERCLASS PRODUCTION
+                                                    </span>
+                                                    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 5.5vw, 4.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: '#ffffff', margin: '0 0 1rem' }}>
+                                                        {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                                    </h1>
+                                                    <div style={{ width: '50px', height: '2px', background: '#c5a880', marginBottom: '1.5rem' }} />
+                                                    <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.8)', marginBottom: '2rem' }}>
+                                                        {renderHTML(activeSlide.subtitle || 'Engineering multi-sensory atmospheres across stadiums, galas, and luxury brand summits.')}
+                                                    </p>
+
+                                                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                                        {activeSlide.cta_text && (
+                                                            <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px' }}>
+                                                                <span>{activeSlide.cta_text}</span>
+                                                                <ArrowRight size={15} />
+                                                            </Link>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {/* Right: 3-Photo Staggered Mosaic */}
+                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'center' }}>
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                                        <div style={{ borderRadius: '60px 60px 0 0', overflow: 'hidden', height: '220px', border: '1px solid rgba(197,168,128,0.3)' }}>
+                                                            <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80'} alt="Mosaic 1" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        </div>
+                                                        <div style={{ borderRadius: '16px', overflow: 'hidden', height: '140px', border: '1px solid rgba(197,168,128,0.3)' }}>
+                                                            <img src="https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=600&q=80" alt="Mosaic 2" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        </div>
+                                                    </div>
+                                                    <div style={{ borderRadius: '16px', overflow: 'hidden', height: '340px', border: '1px solid rgba(197,168,128,0.3)' }}>
+                                                        <img src="https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80" alt="Mosaic 3" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            // ── PRESET 1: Full Cinematic Slider (Default) ──
+                            return (
+                                <div
+                                    className="slider-widget-container"
+                                    style={{ position: 'relative', width: '100%', minHeight: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center' }}
+                                >
+                                    {/* Background layers with crossfade */}
+                                    {slides.map((slide, sIdx) => (
+                                        <div
+                                            key={sIdx}
+                                            style={{
+                                                position: 'absolute', inset: 0, zIndex: 1,
+                                                backgroundImage: slide.bg_image ? `url(${slide.bg_image})` : 'none',
+                                                backgroundSize: 'cover', backgroundPosition: 'center',
+                                                backgroundColor: slide.bg_image ? 'transparent' : '#161107',
+                                                opacity: sIdx === activeIdx ? 1 : 0,
+                                                transition: 'opacity 0.9s cubic-bezier(0.4,0,0.2,1)',
+                                            }}
+                                        />
+                                    ))}
+
+                                    {/* Cinematic directional gradient */}
+                                    <div style={{
+                                        position: 'absolute', inset: 0, zIndex: 2,
+                                        background: textAlign === 'center'
+                                            ? 'linear-gradient(to top, rgba(22,17,7,0.88) 0%, rgba(22,17,7,0.5) 50%, rgba(22,17,7,0.25) 100%)'
+                                            : textAlign === 'right'
+                                                ? 'linear-gradient(to left, rgba(22,17,7,0.94) 0%, rgba(22,17,7,0.65) 45%, rgba(22,17,7,0.1) 100%)'
+                                                : 'linear-gradient(to right, rgba(22,17,7,0.94) 0%, rgba(22,17,7,0.65) 45%, rgba(22,17,7,0.1) 100%)',
+                                    }} />
+
+                                    {/* Extra overlay */}
+                                    {activeSlide.overlay_color && (
+                                        <div style={{ position: 'absolute', inset: 0, zIndex: 2, backgroundColor: activeSlide.overlay_color, mixBlendMode: 'multiply' }} />
+                                    )}
+
+                                    {/* Top-left brand mark */}
+                                    {block.data.show_brand_mark !== false && (
+                                        <div style={{ position: 'absolute', top: '2rem', left: '2.5rem', zIndex: 5, display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid rgba(214,194,154,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.22em', color: 'rgba(214,194,154,0.7)', textTransform: 'uppercase' }}>LUMÉRA MEDIA</div>
+                                        </div>
+                                    )}
+
+                                    {/* Top-right slide counter */}
+                                    {block.data.show_counter !== false && slides.length > 1 && (
+                                        <div style={{ position: 'absolute', top: '2rem', right: '3.5rem', zIndex: 5, display: 'flex', alignItems: 'baseline', gap: '0.2rem' }}>
+                                            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.5rem', fontWeight: 700, color: '#D6C29A', lineHeight: 1 }}>{String(activeIdx + 1).padStart(2, '0')}</span>
+                                            <span style={{ fontSize: '0.6rem', color: 'rgba(214,194,154,0.4)', fontWeight: 300 }}>/ {String(slides.length).padStart(2, '0')}</span>
+                                        </div>
+                                    )}
+
+                                    {/* Main content */}
+                                    <div className="container tab-content-anim" key={activeIdx} style={{
+                                        position: 'relative', zIndex: 3,
+                                        paddingTop: '8rem', paddingBottom: '8rem',
+                                        display: 'flex',
+                                        justifyContent: justifyMap[textAlign] || 'flex-start',
+                                        textAlign,
+                                    }}>
+                                        <div style={{ maxWidth: textAlign === 'center' ? '700px' : '560px', width: '100%' }}>
+
+                                            {/* Eyebrow label */}
+                                            {activeSlide.label && (
+                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.25rem' }}>
+                                                    <div style={{ width: '24px', height: '1px', background: '#D6C29A' }} />
+                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: '#D6C29A' }}>
+                                                        {activeSlide.label}
+                                                    </span>
+                                                </div>
+                                            )}
+
+                                            {/* Title */}
+                                            {activeSlide.title && (
+                                                <h1 style={{
+                                                    fontFamily: 'Cormorant Garamond, serif',
+                                                    fontSize: 'clamp(2.8rem, 6vw, 5.2rem)',
+                                                    fontWeight: 400, lineHeight: 1.08,
+                                                    color: activeSlide.text_color || '#fcfbfa',
+                                                    margin: '0 0 0.75rem',
+                                                    letterSpacing: '-0.01em', fontStyle: 'italic',
+                                                }}>
+                                                    {renderHTML(activeSlide.title)}
+                                                </h1>
+                                            )}
+
+                                            {/* Gold rule */}
+                                            <div style={{
+                                                width: '52px', height: '2px',
+                                                background: 'linear-gradient(to right, #b16143, #D6C29A)',
+                                                margin: textAlign === 'center' ? '0 auto 1.5rem' : '0 0 1.5rem',
+                                            }} />
+
+                                            {/* Subtitle */}
+                                            {activeSlide.subtitle && (
+                                                <div style={{
+                                                    fontFamily: 'Montserrat, sans-serif',
+                                                    fontSize: 'clamp(0.9rem, 1.5vw, 1.05rem)',
+                                                    lineHeight: 1.8, fontWeight: 300,
+                                                    color: 'rgba(252,251,250,0.78)',
+                                                    margin: textAlign === 'center' ? '0 auto 2.5rem' : '0 0 2.5rem',
+                                                    maxWidth: '480px',
+                                                }}>
+                                                    {renderHTML(activeSlide.subtitle)}
+                                                </div>
+                                            )}
+
+                                            {/* CTA row */}
+                                            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start' }}>
+                                                {activeSlide.cta_text && (
+                                                    <Link href={activeSlide.cta_url || '#'} style={{
+                                                        display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
+                                                        padding: '0.88rem 2.2rem',
+                                                        background: 'linear-gradient(135deg, #b16143, #8f4c33)',
+                                                        color: '#fcfbfa', textDecoration: 'none',
+                                                        fontFamily: 'Montserrat, sans-serif',
+                                                        fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.15em',
+                                                        textTransform: 'uppercase', borderRadius: '3px',
+                                                        boxShadow: '0 8px 28px rgba(177,97,67,0.4)',
+                                                        transition: 'all 0.3s ease',
+                                                    }}>
+                                                        <span>{activeSlide.cta_text}</span>
+                                                        <ArrowRight size={14} />
+                                                    </Link>
+                                                )}
+                                                {activeSlide.cta2_text && (
+                                                    <Link href={activeSlide.cta2_url || '#'} style={{
+                                                        display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
+                                                        padding: '0.88rem 2.2rem', background: 'transparent',
+                                                        color: '#fcfbfa', textDecoration: 'none',
+                                                        fontFamily: 'Montserrat, sans-serif',
+                                                        fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.15em',
+                                                        textTransform: 'uppercase', borderRadius: '3px',
+                                                        border: '1px solid rgba(252,251,250,0.32)',
+                                                        backdropFilter: 'blur(8px)',
+                                                        transition: 'all 0.3s ease',
+                                                    }}>
+                                                        <span>{activeSlide.cta2_text}</span>
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Vertical nav pills (right) */}
+                                    {slides.length > 1 && (
+                                        <div style={{
+                                            position: 'absolute', right: '2rem', top: '50%',
+                                            transform: 'translateY(-50%)', display: 'flex',
+                                            flexDirection: 'column', gap: '0.55rem', zIndex: 5,
+                                        }}>
+                                            {slides.map((_, dotIdx) => (
+                                                <button
+                                                    key={dotIdx}
+                                                    type="button"
+                                                    onClick={() => setSlideIndices(prev => ({ ...prev, [block.id]: dotIdx }))}
+                                                    style={{
+                                                        width: '4px',
+                                                        height: dotIdx === activeIdx ? '36px' : '12px',
+                                                        borderRadius: '2px',
+                                                        background: dotIdx === activeIdx ? '#D6C29A' : 'rgba(252,251,250,0.22)',
+                                                        border: 'none', cursor: 'pointer', padding: 0,
+                                                        transition: 'all 0.4s cubic-bezier(0.4,0,0.2,1)',
+                                                    }}
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* Bottom: arrows + scroll hint */}
+                                    <div style={{ position: 'absolute', bottom: '2.5rem', left: '2.5rem', right: '2.5rem', zIndex: 5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        {/* Scroll indicator */}
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                            <div style={{ width: '1px', height: '36px', background: 'linear-gradient(to bottom, transparent, rgba(214,194,154,0.5))', position: 'relative', overflow: 'hidden' }}>
+                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '40%', background: '#D6C29A', animation: 'scrollPulse 1.8s ease-in-out infinite' }} />
+                                            </div>
+                                            <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.5rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'rgba(214,194,154,0.5)', fontWeight: 600 }}>SCROLL</span>
+                                        </div>
+
+                                        {/* Prev / Next arrows */}
+                                        {block.data.show_arrows !== false && slides.length > 1 && (
+                                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                                <button type="button" onClick={() => handlePrevSlide(block.id, slides.length)}
+                                                    style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(22,17,7,0.55)', backdropFilter: 'blur(12px)', border: '1px solid rgba(214,194,154,0.25)', color: '#D6C29A', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', transition: 'all 0.25s' }}>&#9664;</button>
+                                                <button type="button" onClick={() => handleNextSlide(block.id, slides.length)}
+                                                    style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(22,17,7,0.55)', backdropFilter: 'blur(12px)', border: '1px solid rgba(214,194,154,0.25)', color: '#D6C29A', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', transition: 'all 0.25s' }}>&#9654;</button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'button': {
+                            const { label, url, size, variant, align } = block.data || {};
+                            const paddingMap = { small: '0.5rem 1.2rem', medium: '0.8rem 1.8rem', large: '1.05rem 2.5rem' };
+                            const fontSizeMap = { small: '0.82rem', medium: '0.95rem', large: '1.1rem' };
+
+                            const isOutline = variant === 'outline';
+                            const isGhost = variant === 'ghost';
+
+                            return (
+                                <div className="container" style={{ textAlign: align || 'center' }}>
+                                    <Link
+                                        href={url || '#'}
+                                        className="btn-shimmer hover-float"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.5rem',
+                                            padding: paddingMap[size] || paddingMap.medium,
+                                            fontSize: fontSizeMap[size] || fontSizeMap.medium,
+                                            fontWeight: 700,
+                                            borderRadius: '8px',
+                                            textDecoration: 'none',
+                                            transition: 'all 0.25s ease',
+                                            backgroundColor: isGhost ? 'transparent' : isOutline ? 'transparent' : '#b8860b',
+                                            color: isGhost ? '#b8860b' : isOutline ? '#b8860b' : '#ffffff',
+                                            border: isGhost ? 'none' : isOutline ? '2px solid #b8860b' : 'none',
+                                            boxShadow: !isGhost && !isOutline ? '0 6px 20px rgba(184,134,11,0.3)' : 'none',
+                                        }}
+                                    >
+                                        <span>{label || 'Click Here'}</span>
+                                        <ArrowRight size={16} />
+                                    </Link>
+                                </div>
+                            );
+                        }
+
+                        case 'image': {
+                            const { url, alt, caption, border_radius, link_url } = block.data || {};
+                            const imgElem = (
+                                <img
+                                    src={url || 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=800&auto=format&fit=crop'}
+                                    alt={alt || caption || 'Widget Image'}
+                                    className="hover-scale"
+                                    style={{
+                                        maxWidth: '100%',
+                                        height: 'auto',
+                                        borderRadius: `${border_radius || 12}px`,
+                                        display: 'block',
+                                        margin: '0 auto',
+                                        boxShadow: '0 12px 35px rgba(0,0,0,0.06)',
+                                        border: '1px solid #e6e4df',
+                                        transition: 'transform 0.4s ease, box-shadow 0.4s ease'
+                                    }}
+                                />
+                            );
+
+                            return (
+                                <div className="container" style={{ textAlign: 'center' }}>
+                                    {link_url ? <Link href={link_url}>{imgElem}</Link> : imgElem}
+                                    {caption && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #555550)', marginTop: '0.75rem' }}>{caption}</p>}
+                                </div>
+                            );
+                        }
+
+                        case 'icon_box': {
+                            const { icon, title, text, align } = block.data || {};
+                            const IconComponent = getIconComponent(icon);
+                            return (
+                                <div className="container" style={{ textAlign: align || 'center' }}>
+                                    <div className="hover-float" style={{
+                                        background: '#ffffff',
+                                        border: '1px solid #e6e4df',
+                                        borderRadius: '16px',
+                                        padding: '2.2rem 1.8rem',
+                                        display: 'inline-block',
+                                        maxWidth: '480px',
+                                        width: '100%',
+                                        boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)',
+                                        transition: 'all 0.3s ease'
+                                    }}>
+                                        <div style={{
+                                            width: '54px',
+                                            height: '54px',
+                                            borderRadius: '14px',
+                                            background: 'rgba(184,134,11,0.1)',
+                                            border: '1px solid rgba(184,134,11,0.25)',
+                                            color: '#b8860b',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            margin: align === 'left' ? '0 0 1.25rem 0' : '0 auto 1.25rem auto'
+                                        }}>
+                                            <IconComponent size={26} />
+                                        </div>
+                                        {title && <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1a1a18', marginBottom: '0.65rem', fontFamily: 'var(--font-title)' }}>{renderHTML(title)}</h3>}
+                                        {text && <div style={{ color: 'var(--text-secondary, #555550)', fontSize: '0.92rem', lineHeight: 1.65, margin: 0 }}>{renderHTML(text)}</div>}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'divider': {
+                            const { style: lineStyle, color, width, thickness } = block.data || {};
+                            return (
+                                <div className="container" style={{ display: 'flex', justifyContent: 'center' }}>
+                                    <hr style={{
+                                        width: `${width || 100}%`,
+                                        border: 'none',
+                                        borderTop: `${thickness || 1}px ${lineStyle || 'solid'} ${color || '#e6e4df'}`,
+                                        margin: 0
+                                    }} />
+                                </div>
+                            );
+                        }
+
+                        case 'spacer': {
+                            const { height } = block.data || {};
+                            return <div style={{ height: `${height || 60}px` }} />;
+                        }
+
+                        case 'tabs_widget': {
+                            const tabs = block.data.tabs || [];
+                            if (tabs.length === 0) return null;
+                            const activeIdx = slideIndices[block.id] || 0;
+                            const activeTab = tabs[activeIdx] || tabs[0];
+
+                            return (
+                                <div className="container" style={{ maxWidth: '850px' }}>
+                                    <div style={{ display: 'flex', gap: '0.65rem', paddingBottom: '0.5rem', marginBottom: '1.75rem', overflowX: 'auto', borderBottom: '1px solid #e6e4df' }}>
+                                        {tabs.map((tab, tIdx) => (
+                                            <button
+                                                key={tIdx}
+                                                type="button"
+                                                onClick={() => setSlideIndices(prev => ({ ...prev, [block.id]: tIdx }))}
+                                                style={{
+                                                    padding: '0.65rem 1.4rem',
+                                                    borderRadius: '20px',
+                                                    background: tIdx === activeIdx ? 'linear-gradient(135deg, #b8860b, #996e06)' : '#f4f3ef',
+                                                    border: tIdx === activeIdx ? 'none' : '1px solid #e6e4df',
+                                                    color: tIdx === activeIdx ? '#ffffff' : '#555550',
+                                                    fontWeight: 700,
+                                                    fontSize: '0.88rem',
+                                                    cursor: 'pointer',
+                                                    transition: 'all 0.25s ease',
+                                                    whiteSpace: 'nowrap',
+                                                    boxShadow: tIdx === activeIdx ? '0 4px 12px rgba(184,134,11,0.25)' : 'none'
+                                                }}
+                                            >
+                                                {tab.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div className="tab-content-anim" key={activeIdx} style={{ background: '#ffffff', border: '1px solid #e6e4df', borderRadius: '16px', padding: '2.2rem', fontSize: '1rem', lineHeight: 1.8, color: '#333330', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)' }}>
+                                        {renderHTML(activeTab.content)}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'counter': {
+                            const { title, end_number, prefix, suffix, description } = block.data || {};
+                            return (
+                                <div className="container" style={{ textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }}>
+                                    <div className="hover-float" style={{
+                                        background: 'linear-gradient(135deg, #ffffff 0%, #fcfbfa 100%)',
+                                        border: '1px solid rgba(184,134,11,0.25)',
+                                        borderRadius: '16px',
+                                        padding: '1.5rem 1.15rem',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        minHeight: '160px',
+                                        height: '100%',
+                                        width: '100%',
+                                        boxShadow: '0 10px 28px -6px rgba(184,134,11,0.07), 0 2px 5px rgba(0,0,0,0.02)',
+                                        transition: 'all 0.3s ease',
+                                        boxSizing: 'border-box'
+                                    }}>
+                                        <div style={{
+                                            fontSize: 'clamp(2rem, 3.5vw, 2.8rem)',
+                                            fontWeight: 800,
+                                            color: '#b8860b',
+                                            lineHeight: 1,
+                                            marginBottom: '0.4rem',
+                                            fontFamily: 'var(--font-title)',
+                                            letterSpacing: '0.02em'
+                                        }}>
+                                            {prefix || ''}{end_number || 0}{suffix || ''}
+                                        </div>
+                                        {title && <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#1a1a18', marginBottom: '0.25rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{title}</h4>}
+                                        {description && <p style={{ fontSize: '0.78rem', color: '#666660', margin: 0, fontWeight: 500, lineHeight: 1.35 }}>{description}</p>}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'social_links': {
+                            const isDark = isDarkBlockBg;
+                            const textPrimary = isDark ? '#fcfbfa' : '#1a1612';
+                            const textSecond = isDark ? 'rgba(252,251,250,0.65)' : '#4a4540';
+                            const links = block.data.links || [];
+
+                            // Lucide platform icon mapping
+                            const platformIcon = (p) => {
+                                const name = (p || '').toLowerCase();
+                                if (name === 'instagram') return <Share2 size={18} />;
+                                if (name === 'facebook') return <Globe size={18} />;
+                                if (name === 'linkedin') return <Layers size={18} />;
+                                if (name === 'youtube') return <Music size={18} />;
+                                if (name === 'twitter' || name === 'x') return <X size={18} />;
+                                if (name === 'email') return <Mail size={18} />;
+                                return <ExternalLink size={18} />;
+                            };
+
+                            return (
+                                <div className="container" style={{ textAlign: 'center' }}>
+                                    {block.data.title && (
+                                        <div style={{ marginBottom: '0.75rem' }}>
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
+                                                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: '#b16143' }}>CONNECT</span>
+                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
+                                            </div>
+                                            <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(1.8rem, 3vw, 2.4rem)', fontWeight: 400, fontStyle: 'italic', color: textPrimary, margin: '0 0 0.5rem' }}>
+                                                {block.data.title}
+                                            </h2>
+                                            <div style={{ width: '40px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', margin: '0 auto 0.75rem' }} />
+                                        </div>
+                                    )}
+                                    {block.data.subtitle && (
+                                        <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.9rem', color: textSecond, fontWeight: 300, maxWidth: '500px', margin: '0 auto 2.5rem', lineHeight: 1.75 }}>
+                                            {block.data.subtitle}
+                                        </p>
+                                    )}
+                                    <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                                        {links.map((link, lIdx) => (
+                                            <a
+                                                key={lIdx}
+                                                href={link.url || '#'}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="hover-float"
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
+                                                    padding: '0.8rem 1.75rem',
+                                                    borderRadius: '6px',
+                                                    background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(177,97,67,0.07)',
+                                                    border: isDark ? '1px solid rgba(214,194,154,0.2)' : '1px solid rgba(177,97,67,0.2)',
+                                                    color: isDark ? '#D6C29A' : '#b16143',
+                                                    textDecoration: 'none',
+                                                    fontFamily: 'Montserrat, sans-serif',
+                                                    fontWeight: 700,
+                                                    fontSize: '0.72rem',
+                                                    letterSpacing: '0.08em',
+                                                    textTransform: 'uppercase',
+                                                    transition: 'all 0.25s ease',
+                                                    backdropFilter: isDark ? 'blur(8px)' : 'none',
+                                                }}
+                                            >
+                                                {platformIcon(link.platform)}
+                                                <span>{link.platform}</span>
+                                            </a>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'event_schedule_timeline': {
+                            const { title, subtitle, items, layout } = block.data || {};
+                            const timelineItems = items || [
+                                { time: '09:00 AM', title: 'Registration & Welcome Gala', speaker: 'Lumira Host Team', location: 'Main Grand Hall', tag: 'Kickoff' },
+                                { time: '11:00 AM', title: 'Immersive Projection Mapping Keynote', speaker: 'Marcus Delacroix', location: 'Stage Alpha', tag: 'Keynote' },
+                                { time: '02:30 PM', title: 'Spatial Audio & Live Sound Showcase', speaker: 'Dr. Priya Nair', location: 'Dome Theater', tag: 'Workshop' },
+                                { time: '07:00 PM', title: 'VIP Black-Tie Dinner & Award Ceremony', speaker: 'Isabella Fontaine', location: 'Skyline Ballroom', tag: 'Evening Gala' },
+                            ];
+
+                            if (layout === 'grid') {
+                                return (
+                                    <div className="container">
+                                        {title && <h2 className="section-title" style={{ textAlign: 'center' }}>{title}</h2>}
+                                        {subtitle && <p className="section-subtitle" style={{ textAlign: 'center' }}>{subtitle}</p>}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.75rem', marginTop: '2.5rem' }}>
+                                            {timelineItems.map((item, tIdx) => (
+                                                <div key={tIdx} className="hover-float" style={{
+                                                    background: 'var(--bg-card, #ffffff)',
+                                                    border: '1px solid var(--border-color, #e6e4df)',
+                                                    borderRadius: '18px',
+                                                    padding: '1.75rem',
+                                                    boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    justifyContent: 'space-between'
+                                                }}>
+                                                    <div>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'rgba(184,134,11,0.1)', color: '#b8860b', padding: '0.3rem 0.75rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 700 }}>
+                                                                <Clock size={12} />
+                                                                {item.time}
+                                                            </span>
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#b8860b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{item.tag}</span>
+                                                        </div>
+                                                        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.65rem', fontFamily: 'var(--font-title)', lineHeight: 1.35 }}>{item.title}</h3>
+                                                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #666)', marginBottom: '0.4rem' }}>Host: {item.speaker}</div>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#b8860b', fontSize: '0.82rem', fontWeight: 600, marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-color, #e6e4df)' }}>
+                                                        <MapPin size={13} />
+                                                        <span>{item.location}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container" style={{ maxWidth: '900px' }}>
+                                    {title && <h2 className="section-title" style={{ textAlign: 'center' }}>{title}</h2>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center' }}>{subtitle}</p>}
+                                    <div style={{ position: 'relative', marginTop: '3rem', paddingLeft: '1.5rem', borderLeft: '2px solid rgba(184,134,11,0.3)' }}>
+                                        {timelineItems.map((item, tIdx) => (
+                                            <div key={tIdx} className="hover-float" style={{
+                                                position: 'relative',
+                                                marginBottom: '2rem',
+                                                background: 'var(--bg-card, #ffffff)',
+                                                border: '1px solid var(--border-color, #e6e4df)',
+                                                borderRadius: '16px',
+                                                padding: '1.75rem 2rem',
+                                                boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)',
+                                                marginLeft: '1rem'
+                                            }}>
+                                                <div style={{
+                                                    position: 'absolute',
+                                                    left: '-2.25rem',
+                                                    top: '1.75rem',
+                                                    width: '16px',
+                                                    height: '16px',
+                                                    borderRadius: '50%',
+                                                    background: '#b8860b',
+                                                    border: '3px solid var(--bg-card, #ffffff)',
+                                                    boxShadow: '0 0 0 4px rgba(184,134,11,0.2)'
+                                                }} />
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
+                                                    <span
+                                                        onClick={() => {
+                                                            if (item.time) {
+                                                                navigator.clipboard.writeText(item.time);
+                                                            }
+                                                        }}
+                                                        title="Click to copy time chip"
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(184,134,11,0.1)', color: '#b8860b', padding: '0.35rem 0.85rem', borderRadius: '20px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', userSelect: 'all' }}
+                                                    >
+                                                        <Clock size={13} />
+                                                        {item.time}
+                                                    </span>
+                                                    <span style={{ background: 'rgba(184,134,11,0.08)', border: '1px solid rgba(184,134,11,0.25)', color: '#b8860b', padding: '0.25rem 0.7rem', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>
+                                                        {item.tag}
+                                                    </span>
+                                                </div>
+                                                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.4rem', fontFamily: 'var(--font-title)' }}>{item.title}</h3>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.88rem', color: 'var(--text-secondary, #666)' }}>
+                                                    <span>Speaker: <strong style={{ color: 'var(--text-primary, #1a1a18)' }}>{item.speaker}</strong></span>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                        <MapPin size={14} color="#b8860b" />
+                                                        {item.location}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'event_categories': {
+                            const { title, subtitle, categories } = block.data || {};
+                            const catList = categories || [
+                                { name: 'Corporate Galas', count: '14 Events', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80' },
+                                { name: 'Music & Live Shows', count: '28 Events', image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80' },
+                                { name: 'Luxury Weddings', count: '19 Events', image: 'https://images.unsplash.com/photo-1519671282429-b44660ead0a7?w=600&q=80' },
+                                { name: 'Tech Summits', count: '12 Events', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=600&q=80' },
+                            ];
+
+                            return (
+                                <div className="container">
+                                    {title && <h2 className="section-title" style={{ textAlign: 'center' }}>{title}</h2>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center' }}>{subtitle}</p>}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.5rem', marginTop: '2.5rem' }}>
+                                        {catList.map((cat, cIdx) => (
+                                            <Link href="/events" key={cIdx} className="hover-float" style={{
+                                                position: 'relative',
+                                                height: '240px',
+                                                borderRadius: '16px',
+                                                overflow: 'hidden',
+                                                textDecoration: 'none',
+                                                display: 'block',
+                                                boxShadow: '0 10px 30px -5px rgba(0,0,0,0.08)'
+                                            }}>
+                                                <img src={cat.image} alt={cat.name} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s ease' }} />
+                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(18,18,16,0.88) 0%, rgba(18,18,16,0.2) 60%, transparent 100%)' }} />
+                                                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '1.5rem', color: '#ffffff' }}>
+                                                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b8860b', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.25rem' }}>{cat.count}</div>
+                                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)' }}>{cat.name}</h3>
+                                                </div>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'brand_partners': {
+                            const { title, subtitle, partners, layout } = block.data || {};
+                            const brandList = partners || [
+                                { name: 'BMW Group', logo: 'BMW', category: 'Official Automotive Partner' },
+                                { name: 'Rolex Luxury', logo: 'ROLEX', category: 'Official Timekeeper' },
+                                { name: 'Sony Music Global', logo: 'SONY MUSIC', category: 'Audio & Live Broadcast' },
+                                { name: 'Red Bull Media', logo: 'RED BULL', category: 'Experience Sponsor' },
+                            ];
+
+                            if (layout === 'ribbon') {
+                                return (
+                                    <div className="container" style={{ textAlign: 'center' }}>
+                                        {title && <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>{title}</h2>}
+                                        {subtitle && <p className="section-subtitle" style={{ textAlign: 'center', marginBottom: '2rem' }}>{subtitle}</p>}
+                                        <div style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-around',
+                                            flexWrap: 'wrap',
+                                            gap: '2rem',
+                                            background: 'rgba(184,134,11,0.06)',
+                                            border: '1px solid rgba(184,134,11,0.25)',
+                                            borderRadius: '20px',
+                                            padding: '1.5rem 2rem'
+                                        }}>
+                                            {brandList.map((b, bIdx) => (
+                                                <div key={bIdx} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                                                    <div style={{ textAlign: 'center' }}>
+                                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#b8860b', letterSpacing: '0.12em', fontFamily: 'var(--font-title)' }}>
+                                                            {b.logo || b.name}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #666)', fontWeight: 600, marginTop: '0.15rem' }}>{b.category || 'Global Partner'}</div>
+                                                    </div>
+                                                    {bIdx < brandList.length - 1 && (
+                                                        <span style={{ color: 'rgba(184,134,11,0.4)', fontSize: '1.2rem', fontWeight: 300 }}>•</span>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container">
+                                    {title && <h2 className="section-title" style={{ textAlign: 'center' }}>{title}</h2>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center' }}>{subtitle}</p>}
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1.5rem', marginTop: '2.5rem' }}>
+                                        {brandList.map((b, bIdx) => (
+                                            <div key={bIdx} className="hover-float" style={{
+                                                flex: '1 1 200px',
+                                                maxWidth: '250px',
+                                                width: '100%',
+                                                background: isDarkBlockBg ? '#1c1712' : 'var(--bg-card, #ffffff)',
+                                                border: '1px solid ' + (isDarkBlockBg ? 'rgba(197,168,128,0.25)' : 'var(--border-color, #e6e4df)'),
+                                                borderRadius: '16px',
+                                                padding: '1.75rem 1.25rem',
+                                                textAlign: 'center',
+                                                boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)',
+                                                transition: 'all 0.3s ease',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                justifyContent: 'center',
+                                                alignItems: 'center'
+                                            }}>
+                                                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#b8860b', letterSpacing: '0.1em', fontFamily: 'var(--font-title)', marginBottom: '0.4rem' }}>
+                                                    {b.logo || b.name}
+                                                </div>
+                                                <div style={{ fontSize: '0.75rem', color: isDarkBlockBg ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary, #666)', fontWeight: 600 }}>{b.category || 'Global Partner'}</div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'venue_stage_showcase': {
+                            const { title, subtitle, venues, layout, title_color } = block.data || {};
+                            const venueList = venues || [
+                                { name: 'Skyline Grand Ballroom', location: 'Metropolitan Center', capacity: 'Up to 2,500 Guests', spec: '360° Projection & 4K LED', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80' },
+                                { name: 'Dome Sound Theater', location: 'Innovation District', capacity: 'Up to 1,200 Guests', spec: 'Dolby Spatial Audio', image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80' },
+                                { name: 'Outdoor Amphitheater', location: 'Waterfront Park', capacity: 'Up to 8,000 Guests', spec: 'Custom Concert Staging', image: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=800&q=80' },
+                            ];
+
+                            const isDark = isDarkBlockBg;
+                            const defaultCardBg = isDark ? '#1c1712' : 'var(--bg-card, #ffffff)';
+                            const cardBorderColor = isDark ? 'rgba(197,168,128,0.25)' : 'var(--border-color, #e6e4df)';
+                            const cardTitleColor = isDark ? '#ffffff' : 'var(--text-primary, #1a1a18)';
+                            const cardSubColor = isDark ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary, #666660)';
+
+                            if (layout === 'featured_split' && venueList.length > 0) {
+                                const mainVenue = venueList[0];
+                                const sideVenues = venueList.slice(1);
+                                return (
+                                    <div className="container">
+                                        {title && <h2 className="section-title" style={{ textAlign: 'center', color: title_color || primaryColor }}>{title}</h2>}
+                                        {subtitle && <p className="section-subtitle" style={{ textAlign: 'center', color: secondaryColor }}>{subtitle}</p>}
+                                        <div className="venue-showcase-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '2rem', marginTop: '2.5rem', alignItems: 'stretch' }}>
+                                            <div className="hover-float" style={{ position: 'relative', borderRadius: '20px', overflow: 'hidden', minHeight: '380px', boxShadow: '0 12px 35px -8px rgba(0,0,0,0.3)', border: `1px solid ${cardBorderColor}` }}>
+                                                <img src={mainVenue.image} alt={mainVenue.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(18,18,16,0.92) 0%, rgba(18,18,16,0.4) 65%, transparent 100%)' }} />
+                                                <div style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#c5a880', color: '#111110', padding: '0.4rem 0.85rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 800, boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
+                                                    Featured Venue • {mainVenue.capacity}
+                                                </div>
+                                                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '2rem', color: '#ffffff', textAlign: styles.align || 'left' }}>
+                                                    <h3 style={{ fontSize: '1.7rem', fontWeight: 800, fontFamily: 'var(--font-title)', marginBottom: '0.5rem', color: '#ffffff', textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>{mainVenue.name}</h3>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: styles.align === 'center' ? 'center' : (styles.align === 'right' ? 'flex-end' : 'flex-start'), gap: '0.4rem', fontSize: '0.9rem', color: 'rgba(255,255,255,0.9)', marginBottom: '0.85rem', textShadow: '0 1px 5px rgba(0,0,0,0.8)' }}>
+                                                        <MapPin size={15} color="#c5a880" />
+                                                        <span>{mainVenue.location}</span>
+                                                    </div>
+                                                    <div style={{ display: 'inline-block', background: 'rgba(197,168,128,0.25)', border: '1px solid #c5a880', color: '#ffffff', padding: '0.4rem 0.85rem', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
+                                                        {mainVenue.spec}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                                {sideVenues.map((sv, sIdx) => {
+                                                    const cardBg = sv.card_bg || defaultCardBg;
+                                                    const rowDir = sv.img_align === 'right' ? 'row-reverse' : 'row';
+                                                    return (
+                                                        <div key={sIdx} className="hover-float" style={{ display: 'flex', flexDirection: rowDir, gap: '1rem', background: cardBg, border: `1px solid ${cardBorderColor}`, borderRadius: '16px', padding: '1rem', alignItems: 'center', transition: 'all 0.3s ease', boxShadow: '0 8px 25px rgba(0,0,0,0.15)' }}>
+                                                            <img src={sv.image} alt={sv.name} style={{ width: '110px', height: '90px', borderRadius: '12px', objectFit: 'cover' }} />
+                                                            <div style={{ flex: 1, textAlign: sv.img_align === 'right' ? 'right' : 'left' }}>
+                                                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#c5a880', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.2rem' }}>{sv.capacity}</div>
+                                                                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: cardTitleColor, marginBottom: '0.25rem', fontFamily: 'var(--font-title)' }}>{sv.name}</h4>
+                                                                <div style={{ fontSize: '0.78rem', color: cardSubColor }}>{sv.location}</div>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container">
+                                    {title && <h2 className="section-title" style={{ textAlign: 'center', color: title_color || primaryColor }}>{title}</h2>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center', color: secondaryColor }}>{subtitle}</p>}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '2rem', marginTop: '2.5rem' }}>
+                                        {venueList.map((v, vIdx) => {
+                                            const cardBg = v.card_bg || defaultCardBg;
+                                            return (
+                                                <div key={vIdx} className="hover-float" style={{
+                                                    background: cardBg,
+                                                    border: `1px solid ${cardBorderColor}`,
+                                                    borderRadius: '18px',
+                                                    overflow: 'hidden',
+                                                    boxShadow: '0 10px 30px -5px rgba(0,0,0,0.15)'
+                                                }}>
+                                                    <div style={{ position: 'relative', height: '210px' }}>
+                                                        <img src={v.image} alt={v.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'rgba(18,18,16,0.85)', backdropFilter: 'blur(8px)', border: '1px solid rgba(197,168,128,0.4)', padding: '0.35rem 0.75rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, color: '#c5a880' }}>
+                                                            {v.capacity}
+                                                        </div>
+                                                    </div>
+                                                    <div style={{ padding: '1.5rem', textAlign: styles.align || 'left' }}>
+                                                        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: cardTitleColor, marginBottom: '0.4rem', fontFamily: 'var(--font-title)' }}>{v.name}</h3>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: styles.align === 'center' ? 'center' : (styles.align === 'right' ? 'flex-end' : 'flex-start'), gap: '0.4rem', color: cardSubColor, fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+                                                            <MapPin size={14} color="#c5a880" />
+                                                            <span>{v.location}</span>
+                                                        </div>
+                                                        <div style={{ display: 'inline-block', background: 'rgba(197,168,128,0.15)', color: '#c5a880', border: '1px solid rgba(197,168,128,0.3)', padding: '0.3rem 0.7rem', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 700 }}>
+                                                            {v.spec}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'brand_guidelines': {
+                            const { title, subtitle, items } = block.data || {};
+                            const cards = items || [];
+                            return (
+                                <div className="container" style={{ color: primaryColor }}>
+                                    {title && <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '0.5rem', fontFamily: 'var(--font-title)', color: primaryColor }}>{title}</h2>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center', marginBottom: '3rem', fontSize: '1.1rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: 'var(--accent-gold, #b8860b)' }}>{subtitle}</p>}
+
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
+                                        {cards.map((item, cIdx) => (
+                                            <div key={cIdx} className="hover-float" style={{
+                                                background: isDarkBlockBg ? '#221c11' : 'var(--bg-card, #ffffff)',
+                                                border: '1px solid ' + borderColor,
+                                                borderRadius: '16px',
+                                                padding: '2.5rem 2rem',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                justifyContent: 'space-between',
+                                                minHeight: '400px',
+                                                boxShadow: 'var(--shadow-premium)',
+                                                transition: 'var(--transition-smooth)'
+                                            }}>
+                                                <div>
+                                                    {item.number && (
+                                                        <div style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', color: 'var(--accent-gold, #b8860b)', opacity: 0.8, marginBottom: '0.5rem' }}>
+                                                            {item.number}
+                                                        </div>
+                                                    )}
+                                                    {item.title && (
+                                                        <h3 style={{ fontSize: '1.25rem', fontWeight: 600, fontFamily: 'var(--font-title)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem', borderBottom: '1px solid ' + borderColor, paddingBottom: '0.5rem', color: primaryColor }}>
+                                                            {item.title}
+                                                        </h3>
+                                                    )}
+                                                    {item.text && (
+                                                        <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: secondaryColor, marginBottom: '1.5rem' }}>
+                                                            {item.text}
+                                                        </p>
+                                                    )}
+
+                                                    {/* Arched image layout */}
+                                                    {item.image && item.is_arch && (
+                                                        <div style={{ width: '100%', display: 'flex', justifyContent: 'center', margin: '1.5rem 0' }}>
+                                                            <div style={{ width: '170px', height: '230px', borderRadius: '120px 120px 0 0', overflow: 'hidden', border: '2px solid var(--accent-gold, #b8860b)', padding: '4px' }}>
+                                                                <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '116px 116px 0 0' }} />
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Standard image layout */}
+                                                    {item.image && !item.is_arch && (
+                                                        <div style={{ width: '100%', margin: '1rem 0', borderRadius: '8px', overflow: 'hidden' }}>
+                                                            <img src={item.image} alt={item.title} style={{ width: '100%', height: 'auto', maxHeight: '200px', objectFit: 'cover' }} />
+                                                        </div>
+                                                    )}
+
+                                                    {/* Color Palette demo – elegant horizontal swatches */}
+                                                    {item.is_palette && (
+                                                        <div style={{ marginTop: '1.25rem' }}>
+                                                            {[
+                                                                { hex: '#161107', name: 'Eclipse', light: false },
+                                                                { hex: '#3B3520', name: 'Cedar', light: false },
+                                                                { hex: '#656E5A', name: 'Moss', light: false },
+                                                                { hex: '#B16143', name: 'Hearth', light: false },
+                                                                { hex: '#C5BDA8', name: 'Sand', light: true },
+                                                                { hex: '#D6C29A', name: 'Gold', light: true }
+                                                            ].map((col, idx) => (
+                                                                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                                                                    <div style={{ width: '44px', height: '44px', background: col.hex, borderRadius: '10px', flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.06)' }} />
+                                                                    <div>
+                                                                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: primaryColor, lineHeight: 1.2 }}>{col.name}</div>
+                                                                        <div style={{ fontSize: '0.6rem', fontFamily: 'monospace', color: 'var(--accent-gold, #b8860b)', letterSpacing: '0.05em' }}>{col.hex}</div>
+                                                                    </div>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Typography spec demo */}
+                                                    {item.is_typography && (
+                                                        <div style={{ border: '1px dashed var(--accent-gold, #b8860b)', borderRadius: '8px', padding: '0.75rem', marginTop: '1rem', background: 'rgba(177, 97, 67, 0.04)' }}>
+                                                            <div style={{ marginBottom: '0.75rem' }}>
+                                                                <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--accent-gold, #b8860b)', fontWeight: 700 }}>Heading (Serif)</span>
+                                                                <h4 style={{ fontFamily: 'Cormorant Garamond', fontSize: '1.4rem', fontWeight: 700, margin: '2px 0 0', color: primaryColor }}>Cormorant Garamond</h4>
+                                                            </div>
+                                                            <div>
+                                                                <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--accent-gold, #b8860b)', fontWeight: 700 }}>Body (Sans-Serif)</span>
+                                                                <p style={{ fontFamily: 'Montserrat', fontSize: '0.85rem', fontWeight: 500, margin: '2px 0 0', color: primaryColor }}>Montserrat Regular & Bold</p>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Logo Usage demo */}
+                                                    {item.is_logo_demo && (
+                                                        <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'space-around', alignItems: 'center' }}>
+                                                            <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#161107', color: '#ffffff' }}>
+                                                                <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: '#d6c29a', display: 'block', marginBottom: '0.25rem' }}>Primary</span>
+                                                                <div style={{ fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, letterSpacing: '0.1em' }}>LUMÉRA</div>
+                                                            </div>
+                                                            <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#ffffff', color: '#161107' }}>
+                                                                <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: '#b16143', display: 'block', marginBottom: '0.25rem' }}>Alternate</span>
+                                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '2px solid #b16143', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 900 }}>L</div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'brand_identity_showcase': {
+                            const d = block.data || {};
+                            return (
+                                <div className="container" style={{ color: primaryColor, fontFamily: 'var(--font-body)' }}>
+                                    <div className="brand-showcase-grid" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '3rem', minHeight: 'auto', alignItems: 'stretch' }}>
+                                        {/* Left Side: Dark Brand Panel */}
+                                        <div style={{
+                                            background: '#161107',
+                                            border: '1px solid ' + borderColor,
+                                            borderRadius: '16px',
+                                            padding: '3rem 2rem',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            justifyContent: 'space-between',
+                                            color: '#fcfbfa',
+                                            textAlign: 'left'
+                                        }}>
+                                            <div>
+                                                {/* Logo */}
+                                                <div style={{ marginBottom: '2.5rem' }}>
+                                                    {d.left_logo ? (
+                                                        <img src={d.left_logo} alt="Logo" style={{ width: '80px', height: 'auto' }} />
+                                                    ) : (
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                                                            <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2.5px solid var(--accent-gold, #b16143)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', fontWeight: 900, fontFamily: 'var(--font-title)', color: 'var(--accent-gold, #b16143)' }}>L</div>
+                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--accent-gold, #d6c29a)', marginTop: '0.5rem' }}>LUMÉRA MEDIA</div>
+                                                            <div style={{ fontSize: '0.5rem', letterSpacing: '0.2em', color: '#c5bda8', textTransform: 'uppercase' }}>Visuals That Elevate</div>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {/* Title */}
+                                                {d.left_title && (
+                                                    <span style={{ fontSize: '0.68rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #d6c29a)', display: 'block', marginBottom: '1.5rem', fontWeight: 700 }}>
+                                                        {d.left_title}
+                                                    </span>
+                                                )}
+
+                                                {/* Bold Keywords */}
+                                                {d.left_keywords && (
+                                                    <div style={{
+                                                        fontFamily: 'var(--font-title)',
+                                                        fontSize: 'clamp(1.05rem, 1.5vw, 1.35rem)',
+                                                        fontWeight: 400,
+                                                        lineHeight: 1.25,
+                                                        color: '#fcfbfa',
+                                                        marginBottom: '1.75rem',
+                                                        whiteSpace: 'pre-line',
+                                                        letterSpacing: '0.03em',
+                                                        wordBreak: 'break-word',
+                                                        overflowWrap: 'break-word'
+                                                    }}>
+                                                        {d.left_keywords.split('\n').map((kw, kwi) => (
+                                                            <div key={kwi} style={kwi === 3 ? { color: 'var(--accent-gold, #d6c29a)', fontStyle: 'italic', fontWeight: 600 } : {}}>{kw}</div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div>
+                                                {/* Desc */}
+                                                {d.left_desc && (
+                                                    <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: '#c5bda8', marginBottom: '2rem' }}>
+                                                        {d.left_desc}
+                                                    </p>
+                                                )}
+
+                                                {/* Dec Star */}
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                                    <div style={{ flex: 1, height: '1px', background: 'rgba(214,194,154,0.2)' }} />
+                                                    <Sparkles size={16} color="var(--accent-gold, #b16143)" />
+                                                    <div style={{ flex: 1, height: '1px', background: 'rgba(214,194,154,0.2)' }} />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Right Side: Main Guidelines Details */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem', textAlign: 'left' }}>
+
+                                            {/* Section A: The Feeling */}
+                                            {(d.feeling_tags || d.feeling_desc) && (
+                                                <div>
+                                                    <div style={{ fontSize: '0.62rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 800, marginBottom: '0.5rem' }}>
+                                                        {d.feeling_title || 'THE FEELING'}
+                                                    </div>
+                                                    {d.feeling_tags && (
+                                                        <h3 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.4rem, 2.5vw, 1.8rem)', fontWeight: 500, letterSpacing: '0.04em', margin: '0 0 1rem', textTransform: 'uppercase', color: primaryColor }}>
+                                                            {d.feeling_tags}
+                                                        </h3>
+                                                    )}
+                                                    {d.feeling_desc && (
+                                                        <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: secondaryColor }}>
+                                                            {d.feeling_desc}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            {/* Section B: 6 Pillars */}
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1.5rem', borderTop: '1px solid ' + borderColor, borderBottom: '1px solid ' + borderColor, padding: '2rem 0' }}>
+                                                {(d.pillars || []).map((pil, pi) => {
+                                                    const PilIcon = getIconComponent(pil.icon);
+                                                    return (
+                                                        <div key={pi} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                                <PilIcon size={16} color="var(--accent-gold, #b16143)" />
+                                                                <span style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.08em', fontFamily: 'var(--font-title)', color: primaryColor }}>{pil.title}</span>
+                                                            </div>
+                                                            <p style={{ fontSize: '0.78rem', color: secondaryColor, lineHeight: 1.5, margin: 0 }}>{pil.desc}</p>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+
+                                            {/* Section C: Visual Direction */}
+                                            <div>
+                                                <div className="visual-direction-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '2rem', marginBottom: '1.5rem', alignItems: 'center' }}>
+                                                    <div>
+                                                        <div style={{ fontSize: '0.62rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 800, marginBottom: '0.5rem' }}>VISUAL DIRECTION</div>
+                                                        <h4 style={{ fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 600, margin: '0 0 0.5rem', color: primaryColor }}>{d.direction_title || 'Visual Feel'}</h4>
+                                                        <p style={{ fontSize: '0.78rem', color: secondaryColor, lineHeight: 1.6 }}>{d.direction_desc}</p>
+                                                    </div>
+                                                    {/* Arched Portrait Images grid */}
+                                                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'space-between' }}>
+                                                        {(d.direction_images || []).slice(0, 5).map((img, imi) => (
+                                                            <div key={imi} style={{
+                                                                flex: 1,
+                                                                height: '150px',
+                                                                borderRadius: '40px 40px 0 0',
+                                                                overflow: 'hidden',
+                                                                border: '1px solid ' + borderColor,
+                                                                background: isDarkBlockBg ? '#221c11' : 'var(--bg-secondary)'
+                                                            }}>
+                                                                <img src={img} alt="Visual Mood" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Section D: Mood, Textures & Style */}
+                                            <div className="brand-cards-three-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.25rem', alignItems: 'stretch' }}>
+
+                                                {/* Card 1: Excellence & Impact Highlights */}
+                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#221c11' : '#ffffff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                                                    <div>
+                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '1rem' }}>
+                                                            {d.card1_title || 'EXCELLENCE & IMPACT'}
+                                                        </span>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                                            {(d.impact_stats || [
+                                                                { icon: 'Crown', stat: '100+', label: 'Global Productions' },
+                                                                { icon: 'Award', stat: '15+', label: 'Industry Awards' },
+                                                                { icon: 'Star', stat: '99%', label: 'Client Satisfaction' }
+                                                            ]).map((item, idx) => {
+                                                                const ItemIcon = getIconComponent(item.icon);
+                                                                return (
+                                                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '10px', background: isDarkBlockBg ? 'rgba(255,255,255,0.03)' : 'rgba(177,97,67,0.04)', border: '1px solid ' + (isDarkBlockBg ? 'rgba(255,255,255,0.06)' : 'rgba(177,97,67,0.12)') }}>
+                                                                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(177,97,67,0.12)', color: 'var(--accent-gold, #b16143)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                                            <ItemIcon size={16} />
+                                                                        </div>
+                                                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                                                            <span style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent-gold, #b16143)', fontFamily: 'var(--font-title)', display: 'block', lineHeight: 1.1 }}>{item.stat}</span>
+                                                                            <span style={{ fontSize: '0.72rem', color: secondaryColor, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{item.label}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Card 2: Craft & Materiality */}
+                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#221c11' : '#ffffff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                                                    <div>
+                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '1rem' }}>
+                                                            {d.card2_title || 'CRAFT & MATERIALITY'}
+                                                        </span>
+                                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                                                            {(d.materials || [
+                                                                { title: 'Natural Timber', sub: 'Warm Cedar & Mahogany', icon: 'Sparkles' },
+                                                                { title: 'Botanicals', sub: 'Lush Floral Accents', icon: 'Zap' },
+                                                                { title: 'Raw Canvas', sub: 'Woven Linen & Vellum', icon: 'Layers' },
+                                                                { title: 'Fine Metals', sub: 'Polished Brass & Copper', icon: 'Crown' }
+                                                            ]).map((mat, mi) => {
+                                                                const MatIcon = getIconComponent(mat.icon);
+                                                                return (
+                                                                    <div key={mi} style={{ padding: '0.65rem', borderRadius: '10px', background: isDarkBlockBg ? 'rgba(255,255,255,0.03)' : 'rgba(177,97,67,0.04)', border: '1px solid ' + (isDarkBlockBg ? 'rgba(255,255,255,0.06)' : 'rgba(177,97,67,0.12)') }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.25rem' }}>
+                                                                            <MatIcon size={12} color="var(--accent-gold, #b16143)" style={{ flexShrink: 0 }} />
+                                                                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: primaryColor, display: 'block', lineHeight: 1.2 }}>{mat.title}</span>
+                                                                        </div>
+                                                                        <span style={{ fontSize: '0.62rem', color: secondaryColor, display: 'block', lineHeight: 1.2 }}>{mat.sub}</span>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Card 3: Tailored Services */}
+                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#221c11' : '#ffffff', display: 'flex', gap: '1rem', alignItems: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '0.75rem' }}>
+                                                            {d.card3_title || 'SERVICES'}
+                                                        </span>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                                            {(d.services_list || ['Cinematic Storytelling', 'Luxury Branding', 'Commercial Production', 'Social Media Content', 'Editorial Campaigns', 'Event Coverage']).slice(0, 6).map((item, ii) => (
+                                                                <div key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: primaryColor, fontWeight: 500 }}>
+                                                                    <CheckCircle2 size={12} color="var(--accent-gold, #b16143)" style={{ flexShrink: 0 }} />
+                                                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item}</span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                    {d.services_image ? (
+                                                        <img src={d.services_image} alt="Services Showcase" style={{ width: '85px', height: '110px', borderRadius: '10px', objectFit: 'cover', border: '1px solid ' + borderColor, flexShrink: 0 }} />
+                                                    ) : (
+                                                        <div style={{ width: '85px', height: '110px', borderRadius: '10px', background: 'linear-gradient(135deg, #161107, #221c11)', border: '1px solid ' + borderColor, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#d6c29a', fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-title)', gap: '0.3rem', flexShrink: 0 }}>
+                                                            <Sparkles size={16} color="#d6c29a" />
+                                                            <span>LUMÉRA</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Bottom Quote Banner */}
+                                            {d.bottom_quote && (
+                                                <div style={{ borderTop: '1px solid rgba(214,194,154,0.15)', paddingTop: '1.25rem', textAlign: 'center' }}>
+                                                    <p style={{ fontFamily: 'var(--font-title)', fontStyle: 'italic', fontSize: '1rem', color: 'var(--accent-gold, #d6c29a)', margin: 0 }}>
+                                                        {d.bottom_quote}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'brand_voice_showcase': {
+                            const d = block.data || {};
+                            return (
+                                <div className="container" style={{ color: primaryColor, fontFamily: 'var(--font-body)', textAlign: 'left' }}>
+                                    {/* Header */}
+                                    <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
+                                        {d.title && <span style={{ fontSize: '0.72rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', display: 'block', marginBottom: '0.5rem', fontWeight: 800 }}>{d.title}</span>}
+                                        {d.subtitle && <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '2.5rem', fontWeight: 400, margin: '0 0 1rem', color: primaryColor }}>{d.subtitle}</h2>}
+                                        {d.desc && <p style={{ fontSize: '0.95rem', color: secondaryColor, maxWidth: '640px', margin: '0 auto', lineHeight: 1.75 }}>{d.desc}</p>}
+                                    </div>
+
+                                    {/* Row 1: Nutshell, How We Speak, characteristics */}
+                                    <div className="brand-voice-row1" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
+                                        {/* Nutshell */}
+                                        <div style={{ background: '#161107', color: '#fcfbfa', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                            <div>
+                                                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #d6c29a)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                                    {d.nutshell_title}
+                                                </h3>
+                                                <p style={{ fontSize: '0.88rem', lineHeight: 1.7, color: '#c5bda8' }}>{d.nutshell_text}</p>
+                                            </div>
+                                            {d.nutshell_badge && (
+                                                <div style={{ display: 'inline-block', background: 'rgba(214,194,154,0.1)', color: 'var(--accent-gold, #d6c29a)', border: '1px solid rgba(214,194,154,0.25)', padding: '0.35rem 0.75rem', borderRadius: '4px', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: '1rem', width: 'fit-content' }}>
+                                                    {d.nutshell_badge}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* How We Speak */}
+                                        <div style={{ background: isDarkBlockBg ? '#221c11' : '#ffffff', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem' }}>
+                                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                                {d.how_speak_title}
+                                            </h3>
+                                            <p style={{ fontSize: '0.88rem', lineHeight: 1.7, color: secondaryColor }}>{d.how_speak_text}</p>
+                                        </div>
+
+                                        {/* Voice Is */}
+                                        <div style={{ background: isDarkBlockBg ? '#221c11' : '#ffffff', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem' }}>
+                                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                                OUR VOICE IS
+                                            </h3>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                                                {(d.voice_is || []).map((ch, ci) => (
+                                                    <div key={ci} style={{ fontSize: '0.8rem', lineHeight: 1.45 }}>
+                                                        <strong style={{ display: 'block', color: primaryColor, fontWeight: 700, letterSpacing: '0.05em', marginBottom: '0.1rem' }}>{ch.title}</strong>
+                                                        <span style={{ color: secondaryColor }}>{ch.desc}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Row 2: Communicates vs Communicates NOT */}
+                                    <div className="brand-voice-row2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '3rem' }}>
+                                        {/* DOs */}
+                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', background: isDarkBlockBg ? '#221c11' : '#ffffff' }}>
+                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
+                                                {d.communicate_title || 'HOW WE COMMUNICATE'}
+                                            </h3>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                                {(d.communicate_items || []).map((item, ii) => (
+                                                    <div key={ii} style={{ display: 'flex', gap: '1rem' }}>
+                                                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(101,110,90,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#656E5A', flexShrink: 0, fontSize: '0.7rem', fontWeight: 900 }}>✓</div>
+                                                        <div>
+                                                            <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: primaryColor, margin: '0 0 0.2rem' }}>{item.label}</h4>
+                                                            <p style={{ fontSize: '0.78rem', color: secondaryColor, margin: 0 }}>{item.desc}</p>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* DONTs */}
+                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', background: isDarkBlockBg ? '#32251a' : '#f4f3ef' }}>
+                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#b16143', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
+                                                {d.voice_not_title || 'OUR VOICE IS NOT'}
+                                            </h3>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                                {(d.voice_not_items || []).map((item, ii) => (
+                                                    <div key={ii} style={{ display: 'flex', gap: '1rem' }}>
+                                                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(177,97,67,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b16143', flexShrink: 0, fontSize: '0.7rem', fontWeight: 900 }}>✕</div>
+                                                        <div>
+                                                            <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: isDarkBlockBg ? '#fcfbfa' : '#161107', margin: '0 0 0.2rem' }}>{item.label}</h4>
+                                                            <p style={{ fontSize: '0.78rem', color: isDarkBlockBg ? '#c5bda8' : '#5f5a4e', margin: 0 }}>{item.desc}</p>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Row 3: Examples in Action table */}
+                                    <div style={{ marginBottom: '3rem' }}>
+                                        <h3 style={{ fontSize: '1rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                            {d.examples_title || 'EXAMPLES IN ACTION'}
+                                        </h3>
+                                        <div style={{ overflowX: 'auto', border: '1px solid ' + borderColor, borderRadius: '12px' }}>
+                                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                                                <thead>
+                                                    <tr style={{ background: '#161107', color: '#fcfbfa', borderBottom: '1px solid ' + borderColor }}>
+                                                        <th style={{ padding: '1rem', textAlign: 'left', fontWeight: 700 }}>SCENARIO</th>
+                                                        <th style={{ padding: '1rem', textAlign: 'left', fontWeight: 700 }}>OUR VOICE</th>
+                                                        <th style={{ padding: '1rem', textAlign: 'left', fontWeight: 700 }}>EXAMPLE</th>
+                                                        <th style={{ padding: '1rem', textAlign: 'left', fontWeight: 700 }}>WHY IT WORKS</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {(d.examples || []).map((ex, ei) => (
+                                                        <tr key={ei} style={{ borderBottom: ei !== d.examples.length - 1 ? '1px solid ' + borderColor : 'none', background: isDarkBlockBg ? '#221c11' : '#ffffff' }}>
+                                                            <td style={{ padding: '1rem', fontWeight: 700, color: primaryColor }}>{ex.scenario}</td>
+                                                            <td style={{ padding: '1rem', color: secondaryColor }}>{ex.voice}</td>
+                                                            <td style={{ padding: '1rem', fontStyle: 'italic', color: 'var(--accent-gold, #b16143)' }}>{ex.example}</td>
+                                                            <td style={{ padding: '1rem', color: secondaryColor, fontSize: '0.78rem' }}>{ex.why}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    {/* Row 4: Key Principles & Quote Box */}
+                                    <div className="brand-voice-row4" style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '2rem', alignItems: 'stretch' }}>
+                                        {/* Key Principles */}
+                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem', background: isDarkBlockBg ? '#221c11' : '#ffffff' }}>
+                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
+                                                {d.principles_title || 'KEY PRINCIPLES THAT GUIDE OUR VOICE'}
+                                            </h3>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '1.25rem' }}>
+                                                {(d.principles || []).map((pr, pi) => (
+                                                    <div key={pi}>
+                                                        <h4 style={{ fontSize: '0.8rem', fontWeight: 700, color: primaryColor, margin: '0 0 0.25rem', letterSpacing: '0.04em' }}>{pr.title}</h4>
+                                                        <p style={{ fontSize: '0.75rem', color: secondaryColor, margin: 0, lineHeight: 1.5 }}>{pr.desc}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Quote Box */}
+                                        <div style={{ background: '#161107', color: '#fcfbfa', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
+                                            <span style={{ fontSize: '1.6rem', color: 'var(--accent-gold, #d6c29a)', display: 'block', marginBottom: '0.5rem', lineHeight: 1 }}>“</span>
+                                            <p style={{ fontFamily: 'var(--font-title)', fontStyle: 'italic', fontSize: '1.15rem', lineHeight: 1.6, color: '#fcfbfa', margin: '0 0 1.25rem' }}>
+                                                {d.quote_text}
+                                            </p>
+                                            <div style={{ width: '40px', height: '1px', background: 'var(--accent-gold, #b16143)', margin: '0 auto 1rem' }} />
+                                            <span style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #d6c29a)', fontWeight: 700 }}>
+                                                {d.quote_sub}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'brand_mockups_grid': {
+                            const d = block.data || {};
+                            return (
+                                <div className="container" style={{ color: primaryColor, fontFamily: 'var(--font-body)' }}>
+                                    {/* Header */}
+                                    <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
+                                        {d.title && <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '2.2rem', fontWeight: 400, letterSpacing: '0.06em', margin: '0 0 1rem', textTransform: 'uppercase', color: primaryColor }}>{d.title}</h2>}
+                                        {d.subtitle && <p style={{ fontSize: '0.85rem', color: 'var(--accent-gold, #b16143)', letterSpacing: '0.12em', textTransform: 'uppercase', lineHeight: 1.6, whiteSpace: 'pre-line' }}>{d.subtitle}</p>}
+                                    </div>
+
+                                    {/* Grid of Mockups */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                        {(d.items || []).map((item, ii) => (
+                                            <div key={ii} className="hover-float" style={{
+                                                background: isDarkBlockBg ? '#221c11' : '#ffffff',
+                                                border: '1px solid ' + borderColor,
+                                                borderRadius: '12px',
+                                                overflow: 'hidden',
+                                                boxShadow: 'var(--shadow-premium)',
+                                                transition: 'var(--transition-smooth)',
+                                                textAlign: 'left'
+                                            }}>
+                                                <div style={{ height: '220px', overflow: 'hidden', background: '#161107', position: 'relative' }}>
+                                                    {item.image ? (
+                                                        <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s' }} className="zoom-hover" />
+                                                    ) : (
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--accent-gold, #d6c29a)', fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 700 }}>LUMÉRA</div>
+                                                    )}
+                                                </div>
+                                                <div style={{ padding: '1.25rem', borderTop: '1px solid ' + borderColor }}>
+                                                    <span style={{ fontSize: '0.62rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '0.25rem' }}>Touchpoint</span>
+                                                    <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0, color: primaryColor, letterSpacing: '0.04em' }}>{item.title}</h3>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'brand_story_quadrants': {
+                            const d = block.data || {};
+                            return (
+                                <div className="container" style={{ color: primaryColor, fontFamily: 'var(--font-body)', textAlign: 'left' }}>
+                                    {/* Top Section */}
+                                    <div className="brand-story-top" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '3rem', marginBottom: '4rem', alignItems: 'center' }}>
+                                        <div>
+                                            {d.title && <span style={{ fontSize: '0.72rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', display: 'block', marginBottom: '0.5rem', fontWeight: 800 }}>{d.title}</span>}
+                                            {d.subtitle && <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '2.5rem', fontWeight: 400, margin: '0 0 1.25rem', textTransform: 'uppercase', whiteSpace: 'pre-line', color: primaryColor }}>{d.subtitle}</h2>}
+                                            <div style={{ width: '60px', height: '2px', background: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem' }} />
+                                            {d.desc && <p style={{ fontSize: '0.98rem', lineHeight: 1.85, color: secondaryColor }}>{d.desc}</p>}
+                                        </div>
+                                        <div>
+                                            {d.top_image ? (
+                                                <div style={{ borderRadius: '16px', overflow: 'hidden', border: '1px solid ' + borderColor, boxShadow: 'var(--shadow-premium)' }}>
+                                                    <img src={d.top_image} alt="Brand Story" style={{ width: '100%', height: 'auto', display: 'block' }} />
+                                                </div>
+                                            ) : (
+                                                <div style={{ height: '300px', background: '#161107', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid ' + borderColor }}>
+                                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', color: '#d6c29a' }}>LUMÉRA</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* 4 Quadrants Grid */}
+                                    <div className="brand-story-quadrants" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', borderTop: '1px solid ' + borderColor, borderBottom: '1px solid ' + borderColor, padding: '3.5rem 0' }}>
+                                        {/* Q1: Who We Are */}
+                                        <div style={{ paddingRight: '1rem', relative: 'true' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
+                                                <User size={20} color="var(--accent-gold, #b16143)" />
+                                                <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q1_title}</h3>
+                                            </div>
+                                            <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: secondaryColor, whiteSpace: 'pre-line' }}>{d.q1_text}</p>
+                                        </div>
+
+                                        {/* Q2: What We Do */}
+                                        <div style={{ paddingLeft: '1rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
+                                                <Sliders size={20} color="var(--accent-gold, #b16143)" />
+                                                <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q2_title}</h3>
+                                            </div>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                                {(d.q2_items || []).map((item, ii) => (
+                                                    <div key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: secondaryColor }}>
+                                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'var(--accent-gold, #b16143)' }} />
+                                                        <span>{item}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Q3: Mission & Vision */}
+                                        <div style={{ paddingRight: '1rem', borderTop: '1px solid ' + borderColor, paddingTop: '2.5rem' }}>
+                                            <div style={{ marginBottom: '2rem' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                                                    <Sparkles size={18} color="var(--accent-gold, #b16143)" />
+                                                    <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q3_title}</h3>
+                                                </div>
+                                                <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: secondaryColor, margin: 0 }}>{d.q3_text}</p>
+                                            </div>
+                                            <div>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                                                    <Globe size={18} color="var(--accent-gold, #b16143)" />
+                                                    <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q3_sub_title}</h3>
+                                                </div>
+                                                <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: secondaryColor, margin: 0 }}>{d.q3_sub_text}</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Q4: What Makes Us Different */}
+                                        <div style={{ paddingLeft: '1rem', borderTop: '1px solid ' + borderColor, paddingTop: '2.5rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
+                                                <Award size={20} color="var(--accent-gold, #b16143)" />
+                                                <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q4_title}</h3>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                                {(d.q4_items || []).map((diff, ii) => (
+                                                    <div key={ii} style={{ fontSize: '0.8rem' }}>
+                                                        <strong style={{ display: 'block', color: primaryColor, marginBottom: '0.15rem', letterSpacing: '0.04em' }}>{diff.label}</strong>
+                                                        <span style={{ color: secondaryColor, lineHeight: 1.5 }}>{diff.desc}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Bottom Footer Credits */}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '2rem', fontSize: '0.68rem', letterSpacing: '0.15rem', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, flexWrap: 'wrap', gap: '0.5rem' }}>
+                                        <span>{d.footer_left}</span>
+                                        <span>{d.footer_right}</span>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'instagram_grid': {
+                            const d = block.data || {};
+                            const cells = d.cells || [];
+                            // Build mosaic: cells 0-5 used; cell 0 is large hero, cells 1-3 tall column, cells 4-5 wide bottom row
+                            const imgCells = cells.filter(c => c.type === 'image');
+                            const textCells = cells.filter(c => c.type !== 'image');
+                            const heroImg = imgCells[0]?.image || '';
+                            const img2 = imgCells[1]?.image || '';
+                            const img3 = imgCells[2]?.image || '';
+                            const img4 = imgCells[3]?.image || '';
+                            const quoteCell = textCells.find(c => c.type === 'quote') || textCells[0];
+                            const brandCell = textCells.find(c => c.type === 'text' || c.type === 'text_dark') || textCells[1];
+                            return (
+                                <div className="container">
+                                    {d.title && <div style={{ textAlign: 'center', marginBottom: '0.4rem' }}><span style={{ fontFamily: 'var(--font-title)', fontSize: '0.68rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700 }}>{d.title}</span></div>}
+                                    {d.subtitle && <p style={{ textAlign: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1.7rem', fontWeight: 400, color: primaryColor, marginBottom: '2.5rem', fontStyle: 'italic', letterSpacing: '0.02em' }}>{d.subtitle}</p>}
+
+                                    {/* Mosaic editorial layout */}
+                                    <div className="instagram-mosaic-grid" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr 1fr', gridTemplateRows: 'auto', gap: '0.75rem' }}>
+
+                                        {/* Row 1 Cell A: Large hero – spans 2 rows */}
+                                        <div style={{ gridColumn: '1', gridRow: '1 / 3', borderRadius: '12px', overflow: 'hidden', position: 'relative', minHeight: '340px' }} className="hover-float">
+                                            {heroImg ? (
+                                                <img src={heroImg} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                                            ) : <div style={{ width: '100%', height: '100%', background: '#2a231a' }} />}
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(22,17,7,0.75) 0%, transparent 50%)' }} />
+                                            {brandCell && (
+                                                <div style={{ position: 'absolute', bottom: '1.5rem', left: '1.5rem', right: '1.5rem' }}>
+                                                    {brandCell.label && <div style={{ fontSize: '0.58rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.3rem' }}>{brandCell.label}</div>}
+                                                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 700, color: '#fcfbfa', lineHeight: 1.15 }}>{brandCell.text}</div>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Row 1 Cell B: Image */}
+                                        <div style={{ gridColumn: '2', gridRow: '1', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', position: 'relative' }} className="hover-float">
+                                            {img2 ? <img src={img2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', background: '#221c11' }} />}
+                                        </div>
+
+                                        {/* Row 1 Cell C: Quote card */}
+                                        <div style={{ gridColumn: '3', gridRow: '1', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: quoteCell?.bg_color || '#3B3520', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', textAlign: 'center' }}>
+                                            <div style={{ fontSize: '1.8rem', color: 'var(--accent-gold, #D6C29A)', lineHeight: 1, marginBottom: '0.3rem', fontFamily: 'Cormorant Garamond, serif' }}>"</div>
+                                            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 400, color: quoteCell?.text_color || '#D6C29A', lineHeight: 1.4, margin: 0, fontStyle: 'italic' }}>{quoteCell?.text || 'Visuals that elevate.'}</p>
+                                        </div>
+
+                                        {/* Row 2 Cell B: Logo card */}
+                                        <div style={{ gridColumn: '2', gridRow: '2', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: '#161107', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.3rem', border: '1px solid rgba(214,194,154,0.15)', padding: '0.75rem 0.5rem', textAlign: 'center' }}>
+                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', border: '2px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1.3rem', fontWeight: 800, color: '#D6C29A', flexShrink: 0 }}>L</div>
+                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: '#D6C29A' }}>LUMÉRA</div>
+                                            <div style={{ fontSize: '0.48rem', letterSpacing: '0.04em', color: 'rgba(214,194,154,0.65)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>Visuals That Elevate</div>
+                                        </div>
+
+                                        {/* Row 2 Cell C: Image */}
+                                        <div style={{ gridColumn: '3', gridRow: '2', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', position: 'relative' }} className="hover-float">
+                                            {img3 ? <img src={img3} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', background: '#2a231a' }} />}
+                                        </div>
+
+                                        {/* Row 3: Wide bottom image + dark text card */}
+                                        <div style={{ gridColumn: '1 / 3', gridRow: '3', borderRadius: '12px', overflow: 'hidden', position: 'relative', height: '240px' }} className="hover-float">
+                                            {img4 ? <img src={img4} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', background: '#1c160d' }} />}
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(22,17,7,0.7) 0%, transparent 60%)' }} />
+                                            <div style={{ position: 'absolute', top: '50%', left: '2rem', transform: 'translateY(-50%)' }}>
+                                                <div style={{ fontSize: '0.58rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.4rem' }}>ELEVATING YOUR BRAND</div>
+                                                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.1, fontStyle: 'italic' }}>Cinematic.<br />Intentional.<br />Timeless.</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Row 3 last cell: accent stat */}
+                                        <div style={{ gridColumn: '3', gridRow: '3', borderRadius: '12px', background: 'var(--accent-gold, #b16143)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', textAlign: 'center', padding: '1.5rem' }}>
+                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '3rem', fontWeight: 700, color: '#fcfbfa', lineHeight: 1 }}>120+</div>
+                                            <div style={{ fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', fontWeight: 700, color: 'rgba(252,251,250,0.85)', marginTop: '0.4rem' }}>PRODUCTIONS<br />DELIVERED</div>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'presentation_slide': {
+                            const d = block.data || {};
+                            return (
+                                <div className="container">
+                                    {/* 16:9 Slide Card */}
+                                    <div style={{ borderRadius: '16px', overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,0.5)', border: `1px solid ${borderColor}` }}>
+                                        {/* Top header strip */}
+                                        <div style={{ background: isDarkBlockBg ? '#0e0c07' : '#161107', padding: '0.85rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                                <div>
+                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.18em', color: '#D6C29A' }}>{d.brand_name || 'LUMÉRA MEDIA'}</div>
+                                                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.52rem', color: 'rgba(214,194,154,0.6)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'Visuals That Elevate'}</div>
+                                                </div>
+                                            </div>
+                                            {d.website && <span style={{ fontSize: '0.52rem', color: 'rgba(214,194,154,0.5)', letterSpacing: '0.06em' }}>{d.website}</span>}
+                                        </div>
+
+                                        {/* Main content area */}
+                                        <div className="presentation-slide-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: '380px' }}>
+                                            {/* Left panel: slide content */}
+                                            <div style={{ background: isDarkBlockBg ? '#161107' : '#fcfbfa', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                                <div>
+                                                    {d.slide_label && <div style={{ fontSize: '0.6rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.slide_label}</div>}
+                                                    {d.slide_title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2.8rem', fontWeight: 400, lineHeight: 1.1, color: primaryColor, margin: '0 0 0.25rem' }}>{d.slide_title}</h2>}
+                                                    {d.slide_subtitle && <p style={{ fontSize: '0.8rem', color: secondaryColor, letterSpacing: '0.1em', marginBottom: '2rem' }}>{d.slide_subtitle}</p>}
+                                                    <div style={{ width: '40px', height: '1px', background: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem' }} />
+
+                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1.5rem' }}>
+                                                        <div>
+                                                            {d.mission_title && <h4 style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.mission_title}</h4>}
+                                                            {d.mission_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: secondaryColor }}>{d.mission_text}</p>}
+                                                        </div>
+                                                        <div>
+                                                            {d.what_we_do_title && <h4 style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.what_we_do_title}</h4>}
+                                                            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                                                                {(d.what_we_do_items || []).map((item, ii) => (
+                                                                    <li key={ii} style={{ fontSize: '0.72rem', color: secondaryColor, padding: '0.15rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'var(--accent-gold, #b16143)', flexShrink: 0 }} />
+                                                                        {item}
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Stats row */}
+                                                <div style={{ display: 'flex', gap: '1.5rem', paddingTop: '1.5rem', borderTop: `1px solid ${borderColor}`, marginTop: '1.5rem', flexWrap: 'wrap' }}>
+                                                    {(d.stats || []).map((stat, si) => (
+                                                        <div key={si} style={{ textAlign: 'center' }}>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)', lineHeight: 1 }}>{stat.number}</div>
+                                                            <div style={{ fontSize: '0.52rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: secondaryColor, whiteSpace: 'pre-line', marginTop: '0.2rem' }}>{stat.label}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            {/* Right panel: hero image */}
+                                            <div style={{ position: 'relative', overflow: 'hidden', minHeight: '280px' }}>
+                                                {d.hero_image ? (
+                                                    <img src={d.hero_image} alt="slide hero" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                ) : (
+                                                    <div style={{ position: 'absolute', inset: 0, background: '#2a231a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                        <span style={{ color: '#555', fontSize: '0.75rem', letterSpacing: '0.1em' }}>HERO IMAGE</span>
+                                                    </div>
+                                                )}
+                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(22,17,7,0.25), transparent 60%)' }} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'project_proposal': {
+                            const d = block.data || {};
+                            const IconMap2 = { Sparkles: '✦', Star: '★', Zap: '⚡', CheckCircle2: '✓', Award: '◆', Crown: '♛', Globe: '◉', Heart: '♥' };
+                            return (
+                                <div className="container">
+                                    <div className="proposal-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', alignItems: 'stretch' }}>
+                                        {/* Card 1: Cover */}
+                                        <div style={{ borderRadius: '12px', overflow: 'hidden', position: 'relative', minHeight: '340px', boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
+                                            {d.hero_image && <img src={d.hero_image} alt="cover" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(22,17,7,0.55), rgba(22,17,7,0.9))' }} />
+                                            <div style={{ position: 'relative', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                                <div>
+                                                    {d.label && <div style={{ fontSize: '0.55rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '1rem' }}>{d.label}</div>}
+                                                    {d.title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.15, margin: '0 0 0.5rem' }}>{d.title}</h2>}
+                                                    {d.subtitle && <p style={{ fontSize: '0.72rem', color: 'rgba(252,251,250,0.65)', letterSpacing: '0.05em' }}>{d.subtitle}</p>}
+                                                </div>
+                                                <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1.5px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Card 2: Table of Contents */}
+                                        <div style={{ background: isDarkBlockBg ? '#1c160d' : '#fcfbfa', borderRadius: '12px', padding: '2rem', border: `1px solid ${borderColor}`, boxShadow: '0 10px 40px rgba(0,0,0,0.2)' }}>
+                                            {d.toc_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '1.25rem' }}>{d.toc_title}</h3>}
+                                            <ol style={{ listStyle: 'none', padding: 0, margin: 0, counterReset: 'toc' }}>
+                                                {(d.toc_items || []).map((item, ii) => (
+                                                    <li key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0', borderBottom: `1px solid ${borderColor}`, fontSize: '0.8rem', color: primaryColor }}>
+                                                        <span style={{ minWidth: '1.5rem', fontFamily: 'Cormorant Garamond', fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)' }}>{String(ii + 1).padStart(2, '0')}</span>
+                                                        {item}
+                                                    </li>
+                                                ))}
+                                            </ol>
+                                        </div>
+
+                                        {/* Card 3: Our Approach */}
+                                        <div style={{ background: isDarkBlockBg ? '#1a1410' : '#161107', borderRadius: '12px', padding: '2rem', boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}>
+                                            {d.approach_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.approach_title}</h3>}
+                                            {d.approach_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: 'rgba(252,251,250,0.7)', marginBottom: '1.5rem' }}>{d.approach_text}</p>}
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                                {(d.approach_steps || []).map((step, si) => (
+                                                    <div key={si} style={{ textAlign: 'center', padding: '0.75rem', border: '1px solid rgba(214,194,154,0.2)', borderRadius: '8px' }}>
+                                                        <div style={{ fontSize: '1.2rem', marginBottom: '0.4rem', color: 'var(--accent-gold, #D6C29A)' }}>{IconMap2[step.icon] || '✦'}</div>
+                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 700, color: '#D6C29A', marginBottom: '0.3rem' }}>{step.label}</div>
+                                                        <p style={{ fontSize: '0.68rem', color: 'rgba(252,251,250,0.6)', lineHeight: 1.5, margin: 0 }}>{step.desc}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'email_signature': {
+                            const d = block.data || {};
+                            const isDark = isDarkBlockBg;
+                            const cardBg = isDark ? '#1c1610' : '#ffffff';
+                            const brandBg = isDark ? '#0e0b06' : '#161107';
+                            return (
+                                <div className="container" style={{ display: 'flex', justifyContent: 'center' }}>
+                                    <div className="email-signature-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', border: `1px solid ${borderColor}`, maxWidth: '620px', width: '100%' }}>
+                                        {/* Card 1: Cover */}
+                                        <div style={{ borderRadius: '12px', overflow: 'hidden', position: 'relative', minHeight: '380px', boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
+                                            {d.hero_image && <img src={d.hero_image} alt="cover" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(22,17,7,0.55), rgba(22,17,7,0.9))' }} />
+                                            <div style={{ position: 'relative', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                                <div>
+                                                    {d.label && <div style={{ fontSize: '0.55rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '1rem' }}>{d.label}</div>}
+                                                    {d.title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.15, margin: '0 0 0.5rem' }}>{d.title}</h2>}
+                                                    {d.subtitle && <p style={{ fontSize: '0.72rem', color: 'rgba(252,251,250,0.65)', letterSpacing: '0.05em' }}>{d.subtitle}</p>}
+                                                </div>
+                                                <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1.5px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Card 2: Table of Contents */}
+                                        <div style={{ background: isDarkBlockBg ? '#1c160d' : '#fcfbfa', borderRadius: '12px', padding: '2rem', border: `1px solid ${borderColor}`, boxShadow: '0 10px 40px rgba(0,0,0,0.2)' }}>
+                                            {d.toc_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '1.25rem' }}>{d.toc_title}</h3>}
+                                            <ol style={{ listStyle: 'none', padding: 0, margin: 0, counterReset: 'toc' }}>
+                                                {(d.toc_items || []).map((item, ii) => (
+                                                    <li key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0', borderBottom: `1px solid ${borderColor}`, fontSize: '0.8rem', color: primaryColor }}>
+                                                        <span style={{ minWidth: '1.5rem', fontFamily: 'Cormorant Garamond', fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)' }}>{String(ii + 1).padStart(2, '0')}</span>
+                                                        {item}
+                                                    </li>
+                                                ))}
+                                            </ol>
+                                        </div>
+
+                                        {/* Card 3: Our Approach */}
+                                        <div style={{ background: isDarkBlockBg ? '#1a1410' : '#161107', borderRadius: '12px', padding: '2rem', boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}>
+                                            {d.approach_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.approach_title}</h3>}
+                                            {d.approach_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: 'rgba(252,251,250,0.7)', marginBottom: '1.5rem' }}>{d.approach_text}</p>}
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                                {(d.approach_steps || []).map((step, si) => (
+                                                    <div key={si} style={{ textAlign: 'center', padding: '0.75rem', border: '1px solid rgba(214,194,154,0.2)', borderRadius: '8px' }}>
+                                                        <div style={{ fontSize: '1.2rem', marginBottom: '0.4rem', color: 'var(--accent-gold, #D6C29A)' }}>{IconMap2[step.icon] || '✦'}</div>
+                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 700, color: '#D6C29A', marginBottom: '0.3rem' }}>{step.label}</div>
+                                                        <p style={{ fontSize: '0.68rem', color: 'rgba(252,251,250,0.6)', lineHeight: 1.5, margin: 0 }}>{step.desc}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'email_signature': {
+                            const d = block.data || {};
+                            const isDark = isDarkBlockBg;
+                            const cardBg = isDark ? '#1c1610' : '#ffffff';
+                            const brandBg = isDark ? '#0e0b06' : '#161107';
+                            return (
+                                <div className="container" style={{ display: 'flex', justifyContent: 'center' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', border: `1px solid ${borderColor}`, maxWidth: '620px', width: '100%' }}>
+                                        {/* Left: Brand badge */}
+                                        <div style={{ background: brandBg, padding: '2rem 1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem' }}>
+                                            {d.logo_image ? (
+                                                <img src={d.logo_image} alt="logo" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
+                                            ) : (
+                                                <div style={{ width: '56px', height: '56px', borderRadius: '50%', border: '2px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1.6rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                            )}
+                                            <div style={{ textAlign: 'center' }}>
+                                                <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.18em', color: '#D6C29A', marginBottom: '0.2rem' }}>{d.brand_name || 'LUMÉRA MEDIA'}</div>
+                                                <div style={{ fontFamily: 'Cormorant Garamond', fontSize: '0.58rem', color: 'rgba(214,194,154,0.6)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'VISUALS THAT ELEVATE'}</div>
+                                            </div>
+                                            {/* Social icons row */}
+                                            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                                                {(d.social_links || []).map((link, li) => (
+                                                    <a key={li} href={link.url || '#'} target="_blank" rel="noopener" style={{ width: '26px', height: '26px', borderRadius: '50%', border: '1px solid rgba(214,194,154,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', color: '#D6C29A', textDecoration: 'none', letterSpacing: 0 }}>
+                                                        {link.platform ? link.platform[0].toUpperCase() : '◉'}
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Right: Contact details */}
+                                        <div style={{ background: cardBg, padding: '1.75rem 1.5rem' }}>
+                                            <div style={{ marginBottom: '1rem' }}>
+                                                <div style={{ fontFamily: 'Cormorant Garamond', fontSize: '1.35rem', fontWeight: 700, color: primaryColor, lineHeight: 1.1 }}>{d.person_name || 'Your Name'}</div>
+                                                <div style={{ fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginTop: '0.2rem' }}>{d.person_role || 'Creative Director'}</div>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                                                {d.phone && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>📞</span>{d.phone}</div>}
+                                                {d.email && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>✉</span>{d.email}</div>}
+                                                {d.website && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>🌐</span>{d.website}</div>}
+                                                {d.location && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>📍</span>{d.location}</div>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'portfolio_selected_work': {
+                            const d = block.data || {};
+                            const accentGold = '#D6C29A';
+                            const burnGold = '#b16143';
+                            const dark = '#161107';
+                            const mid = '#221c11';
+                            const light = '#fcfbfa';
+                            return (
+                                <div>
+                                    {/* ── Section 1: About Us header ────────────────────────── */}
+                                    <div style={{ position: 'relative', overflow: 'hidden', minHeight: '520px', display: 'flex', alignItems: 'flex-end' }}>
+                                        {/* Full bleed hero image */}
+                                        {d.cover_image && (
+                                            <img
+                                                src={d.cover_image}
+                                                alt="about hero"
+                                                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%' }}
+                                            />
+                                        )}
+                                        {/* Dark overlay gradient */}
+                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(22,17,7,0.92) 40%, rgba(22,17,7,0.3) 100%)' }} />
+
+                                        {/* Content over image */}
+                                        <div className="container" style={{ position: 'relative', zIndex: 1, paddingTop: '5rem', paddingBottom: '4rem' }}>
+                                            <div style={{ maxWidth: '640px' }}>
+                                                {d.cover_label && (
+                                                    <div style={{ fontSize: '0.68rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: accentGold, fontWeight: 700, marginBottom: '1rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                        {d.cover_label}
+                                                    </div>
+                                                )}
+                                                <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 5vw, 4.5rem)', fontWeight: 400, color: light, lineHeight: 1.1, margin: '0 0 1rem', fontStyle: 'italic' }}>
+                                                    {d.cover_title || 'About Us'}
+                                                </h1>
+                                                {d.brand_name && (
+                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', letterSpacing: '0.25em', textTransform: 'uppercase', color: accentGold, fontWeight: 700 }}>
+                                                        {d.brand_name}
+                                                    </div>
+                                                )}
+                                                {/* Gold rule */}
+                                                <div style={{ width: '60px', height: '2px', background: `linear-gradient(to right, ${burnGold}, transparent)`, margin: '1.5rem 0' }} />
+                                                {d.about_text && (
+                                                    <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1.05rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.82)', margin: 0, fontWeight: 300 }}>
+                                                        {d.about_text}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 2: Featured Projects ──────────────────────── */}
+                                    {(d.projects || []).length > 0 && (
+                                        <div style={{ background: dark, paddingTop: '5rem', paddingBottom: '5rem' }}>
+                                            <div className="container">
+                                                {d.featured_title && (
+                                                    <div style={{ marginBottom: '2.5rem' }}>
+                                                        <div style={{ fontSize: '0.68rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: burnGold, fontWeight: 700, marginBottom: '0.5rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                            {d.featured_title}
+                                                        </div>
+                                                        <div style={{ width: '40px', height: '1px', background: burnGold }} />
+                                                    </div>
+                                                )}
+
+                                                {/* Projects: big first + 2 smaller */}
+                                                <div className="portfolio-projects-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', alignItems: 'stretch' }}>
+                                                    {(d.projects || []).map((proj, pi) => (
+                                                        <div
+                                                            key={pi}
+                                                            className="hover-float"
+                                                            style={{
+                                                                borderRadius: '12px',
+                                                                overflow: 'hidden',
+                                                                position: 'relative',
+                                                                minHeight: pi === 0 ? '380px' : '280px',
+                                                                boxShadow: '0 16px 48px rgba(0,0,0,0.45)',
+                                                            }}
+                                                        >
+                                                            {proj.image ? (
+                                                                <img src={proj.image} alt={proj.title} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                            ) : (
+                                                                <div style={{ position: 'absolute', inset: 0, background: mid }} />
+                                                            )}
+                                                            {/* Overlay */}
+                                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(22,17,7,0.95) 0%, rgba(22,17,7,0.2) 60%)' }} />
+                                                            {/* Text */}
+                                                            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: pi === 0 ? '1.75rem' : '1.25rem' }}>
+                                                                <div style={{ fontSize: '0.58rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: accentGold, fontWeight: 700, marginBottom: '0.35rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                                    {proj.category}
+                                                                </div>
+                                                                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: pi === 0 ? '1.6rem' : '1.15rem', fontWeight: 600, color: light, lineHeight: 1.2 }}>
+                                                                    {proj.title}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* ── Section 3: Stats bar ──────────────────────────────── */}
+                                    {(d.highlight_stats || []).length > 0 && (
+                                        <div style={{ background: mid, borderTop: `1px solid rgba(214,194,154,0.12)`, borderBottom: `1px solid rgba(214,194,154,0.12)` }}>
+                                            <div className="container" style={{ paddingTop: '3rem', paddingBottom: '3rem' }}>
+                                                <div className="portfolio-stats-grid" style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(130px, 1fr))`, gap: '1.5rem' }}>
+                                                    {(d.highlight_stats || []).map((stat, si) => (
+                                                        <div key={si} style={{ textAlign: 'center' }}>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 700, color: accentGold, lineHeight: 1 }}>
+                                                                {stat.number}
+                                                            </div>
+                                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(214,194,154,0.65)', marginTop: '0.4rem', fontWeight: 600 }}>
+                                                                {stat.label}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* ── Section 4: Project Highlight ──────────────────────── */}
+                                    {(d.highlight_title || d.highlight_challenge) && (
+                                        <div style={{ background: dark }}>
+                                            <div className="container" style={{ paddingTop: '4rem', paddingBottom: '4rem' }}>
+                                                <div className="portfolio-highlight-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2.5rem', alignItems: 'center' }}>
+                                                    {/* Left: text */}
+                                                    <div>
+                                                        {d.highlight_title && (
+                                                            <div style={{ fontSize: '0.68rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: burnGold, fontWeight: 700, marginBottom: '2rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                                {d.highlight_title}
+                                                            </div>
+                                                        )}
+                                                        {d.highlight_challenge && (
+                                                            <div style={{ marginBottom: '2rem' }}>
+                                                                <div style={{ fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: accentGold, fontWeight: 700, marginBottom: '0.6rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                                    THE CHALLENGE
+                                                                </div>
+                                                                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.25rem', lineHeight: 1.65, color: 'rgba(252,251,250,0.85)', margin: 0, fontWeight: 400, fontStyle: 'italic' }}>
+                                                                    {d.highlight_challenge}
+                                                                </p>
+                                                            </div>
+                                                        )}
+                                                        {d.highlight_approach && (
+                                                            <div style={{ marginBottom: '2rem', paddingLeft: '1.25rem', borderLeft: `2px solid ${burnGold}` }}>
+                                                                <div style={{ fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: accentGold, fontWeight: 700, marginBottom: '0.5rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                                    OUR APPROACH
+                                                                </div>
+                                                                <p style={{ fontSize: '0.92rem', lineHeight: 1.75, color: 'rgba(252,251,250,0.7)', margin: 0 }}>
+                                                                    {d.highlight_approach}
+                                                                </p>
+                                                            </div>
+                                                        )}
+                                                        {d.highlight_result && (
+                                                            <div style={{ background: 'rgba(177,97,67,0.1)', border: `1px solid rgba(177,97,67,0.25)`, borderRadius: '10px', padding: '1.25rem 1.5rem' }}>
+                                                                <div style={{ fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: burnGold, fontWeight: 700, marginBottom: '0.5rem', fontFamily: 'Montserrat, sans-serif' }}>
+                                                                    THE RESULT
+                                                                </div>
+                                                                <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: 'rgba(252,251,250,0.8)', margin: 0 }}>
+                                                                    {d.highlight_result}
+                                                                </p>
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Right: highlight image */}
+                                                    <div>
+                                                        {d.highlight_image && (
+                                                            <div style={{ borderRadius: '16px', overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,0.6)', position: 'relative' }}>
+                                                                <img src={d.highlight_image} alt="project highlight" style={{ width: '100%', height: '420px', objectFit: 'cover', display: 'block' }} />
+                                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(22,17,7,0.15), transparent)' }} />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* ── Section 5: Call to Action ─────────────────────────── */}
+                                    {d.thankyou_title && (
+                                        <div style={{ background: 'linear-gradient(135deg, #221c11 0%, #161107 100%)', borderTop: `1px solid rgba(214,194,154,0.12)`, textAlign: 'center', paddingTop: '5rem', paddingBottom: '5rem' }}>
+                                            <div className="container">
+                                                <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: `2px solid ${accentGold}`, margin: '0 auto 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1.4rem', fontWeight: 800, color: accentGold }}>
+                                                    L
+                                                </div>
+                                                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(1.6rem, 3vw, 2.4rem)', fontWeight: 400, fontStyle: 'italic', color: light, lineHeight: 1.4, margin: '0 auto 0.5rem', maxWidth: '560px' }}>
+                                                    {d.thankyou_title}
+                                                </p>
+                                                {d.brand_name && (
+                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', letterSpacing: '0.25em', textTransform: 'uppercase', color: accentGold, fontWeight: 700, marginTop: '1rem' }}>
+                                                        — {d.brand_name} —
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        }
+
+                        case 'hero_split': {
+                            const d = block.data || {};
+                            const layout = d.layout || 'image_right'; // image_right | image_left | image_overlay | split_tall
+                            const accent = '#D6C29A';
+                            const burn = '#b16143';
+                            const dark = '#161107';
+
+                            // --- Layout: image_right / image_left (content + image side by side) ---
+                            if (layout === 'image_right' || layout === 'image_left') {
+                                const isRight = layout === 'image_right';
+                                return (
+                                    <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: isRight ? '1fr 1fr' : '1fr 1fr', minHeight: '560px', overflow: 'hidden' }}>
+                                        {/* Content side */}
+                                        <div style={{
+                                            order: isRight ? 1 : 2,
+                                            background: d.content_bg || dark,
+                                            display: 'flex', flexDirection: 'column', justifyContent: 'center',
+                                            padding: 'clamp(2.5rem, 5vw, 6rem)',
+                                        }}>
+                                            {d.label && (
+                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.5rem' }}>
+                                                    <div style={{ width: '28px', height: '1px', background: burn }} />
+                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: burn }}>{renderHTML(d.label)}</span>
+                                                </div>
+                                            )}
+                                            {d.title && (
+                                                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2rem, 4vw, 3.6rem)', fontWeight: 400, lineHeight: 1.12, color: d.text_color || '#fcfbfa', margin: '0 0 0.75rem', fontStyle: 'italic', letterSpacing: '-0.01em' }}>
+                                                    {renderHTML(d.title)}
+                                                </h2>
+                                            )}
+                                            <div style={{ width: '48px', height: '2px', background: `linear-gradient(to right, ${burn}, ${accent})`, margin: '0 0 1.5rem' }} />
+                                            {d.text && (
+                                                <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.95rem', lineHeight: 1.8, color: d.text_color ? `${d.text_color}bb` : 'rgba(252,251,250,0.72)', margin: '0 0 2rem', fontWeight: 300 }}>
+                                                    {renderHTML(d.text)}
+                                                </div>
+                                            )}
+                                            {/* Feature bullets */}
+                                            {(d.features || []).length > 0 && (
+                                                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 2rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                                    {(d.features || []).map((feat, fi) => (
+                                                        <li key={fi} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.82rem', color: 'rgba(252,251,250,0.75)', fontFamily: 'Montserrat, sans-serif' }}>
+                                                            <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: burn, flexShrink: 0 }} />
+                                                            {renderHTML(feat)}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                            {/* CTAs */}
+                                            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                                {d.cta_text && (
+                                                    <Link href={d.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.8rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', boxShadow: '0 8px 24px rgba(177,97,67,0.35)' }}>
+                                                        <span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} />
+                                                    </Link>
+                                                )}
+                                                {d.cta2_text && (
+                                                    <Link href={d.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.8rem', background: 'transparent', color: accent, textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', border: `1px solid rgba(214,194,154,0.3)` }}>
+                                                        <span>{renderHTML(d.cta2_text)}</span>
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
+                                        {/* Image side */}
+                                        <div className="hero-split-image-container" style={{ order: isRight ? 2 : 1, position: 'relative', overflow: 'hidden', minHeight: '380px' }}>
+                                            {d.image ? (
+                                                <img src={d.image} alt={d.title || ''} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: d.image_position || 'center' }} />
+                                            ) : (
+                                                <div style={{ position: 'absolute', inset: 0, background: '#221c11', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                    <span style={{ color: 'rgba(214,194,154,0.3)', fontSize: '0.75rem', fontFamily: 'Montserrat, sans-serif', letterSpacing: '0.1em' }}>HERO IMAGE</span>
+                                                </div>
+                                            )}
+                                            {/* Feather edge toward content */}
+                                            <div style={{ position: 'absolute', inset: 0, background: isRight ? 'linear-gradient(to right, rgba(22,17,7,0.35), transparent 40%)' : 'linear-gradient(to left, rgba(22,17,7,0.35), transparent 40%)' }} />
+                                            {/* Image caption / stat badge */}
+                                            {d.image_badge && (
+                                                <div className="hero-split-badge" style={{ position: 'absolute', bottom: '2rem', left: '2rem', background: 'rgba(22,17,7,0.85)', backdropFilter: 'blur(12px)', border: '1px solid rgba(214,194,154,0.2)', borderRadius: '10px', padding: '0.85rem 1.35rem' }}>
+                                                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.8rem', fontWeight: 700, color: accent, lineHeight: 1 }}>{renderHTML(d.image_badge.number)}</div>
+                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(214,194,154,0.65)', marginTop: '0.25rem' }}>{renderHTML(d.image_badge.label)}</div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            // --- Layout: split_tall (tall cinematic left text, right multi-image collage) ---
+                            if (layout === 'split_tall') {
+                                const extraImages = d.images || [];
+                                return (
+                                    <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: '45% 55%', minHeight: '640px', overflow: 'hidden' }}>
+                                        {/* Left dark content */}
+                                        <div style={{ background: d.content_bg || dark, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 'clamp(3rem,6vw,6rem)' }}>
+                                            {d.label && <div style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: burn, fontFamily: 'Montserrat, sans-serif', marginBottom: '1.25rem' }}>{renderHTML(d.label)}</div>}
+                                            {d.title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.2rem, 4vw, 4rem)', fontWeight: 400, lineHeight: 1.1, color: '#fcfbfa', margin: '0 0 0.75rem', fontStyle: 'italic' }}>{renderHTML(d.title)}</h2>}
+                                            <div style={{ width: '48px', height: '2px', background: `linear-gradient(to right, ${burn}, ${accent})`, margin: '0 0 1.5rem' }} />
+                                            {d.text && <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.92rem', lineHeight: 1.82, color: 'rgba(252,251,250,0.7)', fontWeight: 300, margin: '0 0 2rem' }}>{renderHTML(d.text)}</div>}
+                                            {(d.stats || []).length > 0 && (
+                                                <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
+                                                    {(d.stats || []).map((s, si) => (
+                                                        <div key={si}>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 700, color: accent, lineHeight: 1 }}>{renderHTML(s.number)}</div>
+                                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(214,194,154,0.55)', marginTop: '0.25rem' }}>{renderHTML(s.label)}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            {d.cta_text && (
+                                                <Link href={d.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.82rem 1.8rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', boxShadow: '0 8px 24px rgba(177,97,67,0.35)', alignSelf: 'flex-start' }}>
+                                                    <span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} />
+                                                </Link>
+                                            )}
+                                        </div>
+                                        {/* Right: image collage grid */}
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', gap: '4px' }}>
+                                            {[d.image, ...extraImages].slice(0, 4).map((imgSrc, ii) => (
+                                                <div key={ii} style={{ position: 'relative', overflow: 'hidden' }} className="hover-float">
+                                                    {imgSrc ? (
+                                                        <img src={imgSrc} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                    ) : (
+                                                        <div style={{ position: 'absolute', inset: 0, background: ii % 2 === 0 ? '#221c11' : '#1c160d' }} />
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            // --- Layout: image_overlay (full bleed image with text overlay) ---
+                            return (
+                                <div style={{ position: 'relative', minHeight: '580px', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+                                    {d.image && <img src={d.image} alt={d.title || ''} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+                                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(22,17,7,0.92) 40%, rgba(22,17,7,0.4) 100%)' }} />
+                                    <div className="container" style={{ position: 'relative', zIndex: 1 }}>
+                                        <div style={{ maxWidth: '560px' }}>
+                                            {d.label && <div style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: accent, fontFamily: 'Montserrat, sans-serif', marginBottom: '1rem' }}>{renderHTML(d.label)}</div>}
+                                            {d.title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.2rem, 5vw, 4rem)', fontWeight: 400, lineHeight: 1.1, color: '#fcfbfa', margin: '0 0 0.75rem', fontStyle: 'italic' }}>{renderHTML(d.title)}</h2>}
+                                            <div style={{ width: '48px', height: '2px', background: `linear-gradient(to right, ${burn}, ${accent})`, margin: '0 0 1.5rem' }} />
+                                            {d.text && <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.78, color: 'rgba(252,251,250,0.78)', fontWeight: 300, margin: '0 0 2rem' }}>{renderHTML(d.text)}</div>}
+                                            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                                {d.cta_text && (<Link href={d.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.82rem 1.8rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px' }}><span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} /></Link>)}
+                                                {d.cta2_text && (<Link href={d.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', padding: '0.82rem 1.8rem', background: 'transparent', color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', border: '1px solid rgba(252,251,250,0.3)' }}>{renderHTML(d.cta2_text)}</Link>)}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        default:
+                            return null;
+
+                    }
+                };
+
+                const bgVideo = styles.bg_video;
+                const isDirectVideo = bgVideo && (bgVideo.endsWith('.mp4') || bgVideo.endsWith('.webm') || bgVideo.includes('/uploads/'));
+
+                return (
+                    <div
+                        key={block.id}
+                        id={advanced.css_id || undefined}
+                        className={combinedClass || undefined}
+                        style={{ ...wrapperStyle, overflow: 'hidden' }}
+                        onClick={!isPublic && onSelectWidget ? (e) => {
+                            e.stopPropagation();
+                            onSelectWidget(block);
+                        } : undefined}
+                    >
+                        {/* Video Background Layer */}
+                        {bgVideo && (
+                            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}>
+                                {isDirectVideo ? (
+                                    <video
+                                        autoPlay
+                                        loop
+                                        muted
+                                        playsInline
+                                        src={bgVideo}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    />
+                                ) : (
+                                    <iframe
+                                        src={`${getEmbedUrl(bgVideo)}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0`}
+                                        title="Background Video"
+                                        style={{ width: '100vw', height: '100vh', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) scale(1.4)', border: 'none', pointerEvents: 'none' }}
+                                    />
+                                )}
+                                <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
+                            </div>
+                        )}
+                        <div style={{ position: 'relative', zIndex: 1 }}>
+                            {renderInner()}
+                        </div>
+                    </div>
+                );
+
+            })}
+        </>
+    );
+}
