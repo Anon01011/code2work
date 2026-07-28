@@ -82,55 +82,39 @@ export default function AdminLayout({ children }) {
                             )}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <button
-                                type="button"
-                                onClick={toggleAdminTheme}
-                                title={`Switch to ${adminTheme === 'dark' ? 'Light' : 'Dark'} Mode`}
-                                style={{
-                                    background: 'rgba(184, 134, 11, 0.1)',
-                                    border: '1px solid rgba(184, 134, 11, 0.35)',
-                                    color: '#b8860b',
-                                    borderRadius: '50%',
-                                    width: '30px',
-                                    height: '30px',
-                                    padding: 0,
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    outline: 'none',
-                                    flexShrink: 0,
-                                    transition: 'transform 0.2s ease'
-                                }}
-                            >
-                                {adminTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={toggleSidebar}
-                                title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-                                style={{
-                                    background: 'var(--bg-card, rgba(255,255,255,0.05))',
-                                    border: '1px solid var(--border-color, rgba(255,255,255,0.15))',
-                                    color: 'var(--text-primary)',
-                                    borderRadius: '50%',
-                                    width: '30px',
-                                    height: '30px',
-                                    padding: 0,
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    outline: 'none',
-                                    flexShrink: 0,
-                                    transition: 'all 0.2s ease'
-                                }}
-                            >
-                                {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={toggleSidebar}
+                            title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+                            style={{
+                                background: 'rgba(255, 255, 255, 0.06)',
+                                border: '1px solid rgba(255, 255, 255, 0.15)',
+                                color: '#e5e5e0',
+                                borderRadius: '6px',
+                                width: '28px',
+                                height: '28px',
+                                padding: 0,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                outline: 'none',
+                                flexShrink: 0,
+                                transition: 'all 0.2s ease'
+                            }}
+                            onMouseEnter={e => {
+                                e.currentTarget.style.background = 'rgba(197, 168, 128, 0.15)';
+                                e.currentTarget.style.color = '#c5a880';
+                                e.currentTarget.style.borderColor = 'rgba(197, 168, 128, 0.4)';
+                            }}
+                            onMouseLeave={e => {
+                                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
+                                e.currentTarget.style.color = '#e5e5e0';
+                                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.15)';
+                            }}
+                        >
+                            {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+                        </button>
                     </div>
                     
                     {/* Nav Items */}

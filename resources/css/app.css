@@ -1064,16 +1064,16 @@ textarea.form-control {
 }
 
 .admin-nav-link:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
   color: #ffffff !important;
-  border-color: rgba(197, 168, 128, 0.25);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .admin-nav-link.active {
-  background: linear-gradient(135deg, #c5a880 0%, #b8860b 100%) !important;
-  color: #0e0e0d !important;
+  background: #c5a880 !important;
+  color: #111110 !important;
   font-weight: 700 !important;
-  box-shadow: 0 4px 16px rgba(184, 134, 11, 0.35);
+  box-shadow: 0 3px 12px rgba(197, 168, 128, 0.25);
   border-color: transparent !important;
 }
 
