@@ -384,7 +384,7 @@ export default function PublicLayout({ children, page }) {
                                 )}
                             </div>
                             <p style={{ color: '#888885', fontSize: '0.88rem', lineHeight: 1.75, marginBottom: '1.5rem', maxWidth: '270px' }}>
-                                Creating dynamic visual productions and premium experiences that engage, captivate, and elevate your brand.
+                                {settings?.footer_description || 'Creating dynamic visual productions and premium experiences that engage, captivate, and elevate your brand.'}
                             </p>
 
                             {/* Social Links */}
@@ -510,7 +510,7 @@ export default function PublicLayout({ children, page }) {
                     }}>
                         <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
                             <p style={{ color: '#666663', fontSize: '0.8rem', margin: 0 }}>
-                                &copy; {new Date().getFullYear()} {siteName}. All Rights Reserved.
+                                {settings?.footer_text || `© ${new Date().getFullYear()} ${siteName}. All Rights Reserved.`}
                             </p>
                             <p style={{ color: '#666663', fontSize: '0.78rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
 

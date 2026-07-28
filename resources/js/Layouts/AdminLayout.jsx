@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { 
     LayoutDashboard, Layers, Menu as MenuIcon, Calendar, 
     MessageSquare, Settings as SettingsIcon, ShieldCheck, ExternalLink, 
-    Sun, Moon, LogOut 
+    Sun, Moon, LogOut, ChevronLeft, ChevronRight
 } from 'lucide-react';
 
 
@@ -19,7 +19,16 @@ export default function AdminLayout({ children }) {
         }
         return 'dark';
     };
+
+    const initialCollapsed = () => {
+        if (typeof window !== 'undefined') {
+            return localStorage.getItem('lumira_admin_sidebar_collapsed') === 'true';
+        }
+        return false;
+    };
+
     const [adminTheme, setAdminTheme] = useState(initialTheme);
+    const [isCollapsed, setIsCollapsed] = useState(initialCollapsed);
 
     useEffect(() => {
         document.documentElement.setAttribute('data-admin-theme', adminTheme);
@@ -28,6 +37,14 @@ export default function AdminLayout({ children }) {
 
     const toggleAdminTheme = () => {
         setAdminTheme(prev => prev === 'dark' ? 'light' : 'dark');
+    };
+
+    const toggleSidebar = () => {
+        setIsCollapsed(prev => {
+            const next = !prev;
+            localStorage.setItem('lumira_admin_sidebar_collapsed', String(next));
+            return next;
+        });
     };
 
     const siteName = settings?.site_name || 'Lumira Media';
@@ -40,134 +57,132 @@ export default function AdminLayout({ children }) {
         }
     }, [flash]);
 
+    const navItems = [
+        { label: 'Dashboard', url: '/admin', icon: LayoutDashboard, exact: true },
+        { label: 'Pages Manager', url: '/admin/pages', icon: Layers },
+        { label: 'Menus Manager', url: '/admin/menus', icon: MenuIcon },
+        { label: 'Events Manager', url: '/admin/events', icon: Calendar },
+        { label: 'Inquiries', url: '/admin/inquiries', icon: MessageSquare },
+        { label: 'Security & Audit', url: '/admin/security', icon: ShieldCheck },
+        { label: 'Settings', url: '/admin/settings', icon: SettingsIcon },
+    ];
+
     return (
-        <div className="admin-layout">
+        <div className={`admin-layout ${isCollapsed ? 'collapsed' : ''}`}>
             {/* Sidebar */}
-            <aside className="admin-sidebar">
-                <div className="admin-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span>LUMIRA <span style={{ color: 'var(--accent-gold)' }}>CTRL</span></span>
-                    <button
-                        type="button"
-                        onClick={toggleAdminTheme}
-                        title={`Switch to ${adminTheme === 'dark' ? 'Light' : 'Dark'} Mode`}
-                        style={{
-                            background: 'rgba(184, 134, 11, 0.1)',
-                            border: '1px solid rgba(184, 134, 11, 0.35)',
-                            color: '#b8860b',
-                            borderRadius: '50%',
-                            width: '34px',
-                            height: '34px',
-                            padding: 0,
-                            margin: 0,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            outline: 'none',
-                            flexShrink: 0,
-                            lineHeight: 1,
-                            boxSizing: 'border-box',
-                            transition: 'transform 0.2s ease'
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.08)'; }}
-                        onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
-                    >
-                        {adminTheme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                    </button>
-                </div>
-                
-                <ul className="admin-nav">
-                    <li>
-                        <Link 
-                            href="/admin" 
-                            className={`admin-nav-link ${url === '/admin' ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <LayoutDashboard size={17} />
-                            <span>Dashboard</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link 
-                            href="/admin/pages" 
-                            className={`admin-nav-link ${url.startsWith('/admin/pages') ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <Layers size={17} />
-                            <span>Pages Manager</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link 
-                            href="/admin/menus" 
-                            className={`admin-nav-link ${url.startsWith('/admin/menus') ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <MenuIcon size={17} />
-                            <span>Menus Manager</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link 
-                            href="/admin/events" 
-                            className={`admin-nav-link ${url.startsWith('/admin/events') ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <Calendar size={17} />
-                            <span>Events Manager</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link 
-                            href="/admin/inquiries" 
-                            className={`admin-nav-link ${url.startsWith('/admin/inquiries') ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <MessageSquare size={17} />
-                            <span>Inquiries</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link 
-                            href="/admin/security" 
-                            className={`admin-nav-link ${url.startsWith('/admin/security') ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <ShieldCheck size={17} />
-                            <span>Security &amp; Audit</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link 
-                            href="/admin/settings" 
-                            className={`admin-nav-link ${url.startsWith('/admin/settings') ? 'active' : ''}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
-                        >
-                            <SettingsIcon size={17} />
-                            <span>Settings</span>
-                        </Link>
-                    </li>
+            <aside className={`admin-sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+                <div>
+                    {/* Header / Logo bar */}
+                    <div className="admin-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0, overflow: 'hidden' }}>
+                            {isCollapsed ? (
+                                <span style={{ fontWeight: 900, color: 'var(--accent-gold)', fontSize: '1.2rem' }}>L</span>
+                            ) : (
+                                <span>LUMIRA <span style={{ color: 'var(--accent-gold)' }}>CTRL</span></span>
+                            )}
+                        </div>
 
-                    <li style={{ marginTop: '1rem' }}>
-                        <Link href="/" className="admin-nav-link" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#b8860b' }}>
-                            <ExternalLink size={16} />
-                            <span>View Public Site</span>
-                        </Link>
-                    </li>
-                </ul>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <button
+                                type="button"
+                                onClick={toggleAdminTheme}
+                                title={`Switch to ${adminTheme === 'dark' ? 'Light' : 'Dark'} Mode`}
+                                style={{
+                                    background: 'rgba(184, 134, 11, 0.1)',
+                                    border: '1px solid rgba(184, 134, 11, 0.35)',
+                                    color: '#b8860b',
+                                    borderRadius: '50%',
+                                    width: '30px',
+                                    height: '30px',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    outline: 'none',
+                                    flexShrink: 0,
+                                    transition: 'transform 0.2s ease'
+                                }}
+                            >
+                                {adminTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                            </button>
 
-                <div className="admin-sidebar-footer">
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-                        Admin: {auth?.user?.name}
+                            <button
+                                type="button"
+                                onClick={toggleSidebar}
+                                title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+                                style={{
+                                    background: 'var(--bg-card, rgba(255,255,255,0.05))',
+                                    border: '1px solid var(--border-color, rgba(255,255,255,0.15))',
+                                    color: 'var(--text-primary)',
+                                    borderRadius: '50%',
+                                    width: '30px',
+                                    height: '30px',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    outline: 'none',
+                                    flexShrink: 0,
+                                    transition: 'all 0.2s ease'
+                                }}
+                            >
+                                {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+                            </button>
+                        </div>
                     </div>
+                    
+                    {/* Nav Items */}
+                    <ul className="admin-nav">
+                        {navItems.map((item) => {
+                            const isActive = item.exact ? url === item.url : url.startsWith(item.url);
+                            const Icon = item.icon;
+                            return (
+                                <li key={item.url}>
+                                    <Link 
+                                        href={item.url} 
+                                        className={`admin-nav-link ${isActive ? 'active' : ''}`}
+                                        title={isCollapsed ? item.label : undefined}
+                                    >
+                                        <Icon size={17} style={{ flexShrink: 0 }} />
+                                        <span>{item.label}</span>
+                                    </Link>
+                                </li>
+                            );
+                        })}
+
+                        <li style={{ marginTop: '1rem' }}>
+                            <Link 
+                                href="/" 
+                                className="admin-nav-link" 
+                                style={{ color: '#b8860b' }}
+                                title={isCollapsed ? 'View Public Site' : undefined}
+                            >
+                                <ExternalLink size={16} style={{ flexShrink: 0 }} />
+                                <span>View Public Site</span>
+                            </Link>
+                        </li>
+                    </ul>
+                </div>
+
+                {/* Sidebar Footer */}
+                <div className="admin-sidebar-footer">
+                    {!isCollapsed && (
+                        <div className="user-info-text" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Admin: {auth?.user?.name}
+                        </div>
+                    )}
                     <Link 
                         href="/logout" 
                         method="post" 
                         as="button" 
                         className="btn btn-danger btn-small"
-                        style={{ width: '100%', cursor: 'pointer' }}
+                        title={isCollapsed ? 'Logout' : undefined}
+                        style={{ width: '100%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: isCollapsed ? '0.5rem 0' : '0.5rem 0.75rem' }}
                     >
-                        Logout
+                        <LogOut size={14} />
+                        {!isCollapsed && <span>Logout</span>}
                     </Link>
                 </div>
             </aside>

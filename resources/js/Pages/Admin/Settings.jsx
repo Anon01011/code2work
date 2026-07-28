@@ -44,7 +44,10 @@ export default function Settings({ settingsData }) {
         site_tagline: settingsData.site_tagline || '',
         contact_email: settingsData.contact_email || '',
         contact_phone: settingsData.contact_phone || '',
+        address:       settingsData.address       || '',
+        working_hours: settingsData.working_hours || '',
         footer_text:   settingsData.footer_text   || '',
+        footer_description: settingsData.footer_description || '',
         header_logo: null,
         footer_logo:  null,
         header_logo_url: settingsData.header_logo || '',
@@ -158,10 +161,21 @@ export default function Settings({ settingsData }) {
                                 <FL label="Contact Phone" error={errors.contact_phone}>
                                     <input {...inp} type="text" value={data.contact_phone} onChange={e => setData('contact_phone', e.target.value)} required />
                                 </FL>
+                                <FL label="Headquarters / Physical Address" hint="Displayed in the public footer & contact page.">
+                                    <input {...inp} type="text" value={data.address} onChange={e => setData('address', e.target.value)} placeholder="742 Evergreen Terrace, New York, NY 10001" />
+                                </FL>
+                                <FL label="Business / Working Hours" hint="Displayed in contact widgets & footer.">
+                                    <input {...inp} type="text" value={data.working_hours} onChange={e => setData('working_hours', e.target.value)} placeholder="Mon - Sat: 9:00 AM - 7:00 PM" />
+                                </FL>
                             </div>
-                            <FL label="Footer Text" hint="Short copyright or tagline shown in footer.">
-                                <input {...inp} type="text" value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© 2026 Lumira Media. All rights reserved." />
-                            </FL>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                <FL label="Footer About / Description" hint="Brief company introduction shown in footer column 1.">
+                                    <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_description} onChange={e => setData('footer_description', e.target.value)} placeholder="Bespoke event planning, technical production, and visual art installations..." />
+                                </FL>
+                                <FL label="Footer Copyright Text" hint="Copyright line shown at bottom of site.">
+                                    <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© 2026 Lumira Media. All rights reserved." />
+                                </FL>
+                            </div>
                             <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
                             <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary, #1a1a18)', marginBottom: '1rem', fontWeight: 700 }}>Logo & Branding Assets</h4>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
