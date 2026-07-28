@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Home, Search, Calendar, Compass, ArrowRight, Mail, Sparkles, Ticket, Music, Star, PartyPopper } from 'lucide-react';
-
-const ACCENT = '#c5a880';
+import PublicLayout from '@/Layouts/PublicLayout';
 
 export default function Error404({ status, message }) {
+    const { settings } = usePage().props;
     const [searchQuery, setSearchQuery] = useState('');
+
+    const accentColor = settings?.primary_color || '#c5a880';
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -19,18 +21,7 @@ export default function Error404({ status, message }) {
         : message;
 
     return (
-        <div style={{
-            minHeight: '100vh',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            background: '#090908',
-            color: '#fcfbfa',
-            fontFamily: 'var(--font-body, system-ui, -apple-system, sans-serif)',
-            position: 'relative',
-            overflow: 'hidden',
-            boxSizing: 'border-box'
-        }}>
+        <PublicLayout>
             <Head title="404 - Page Not Found | Lumira" />
 
             {/* Keyframe Animation Styles */}
@@ -61,93 +52,8 @@ export default function Error404({ status, message }) {
                 }
             `}</style>
 
-            {/* Ambient Animated Spotlight Beams */}
             <div style={{
-                position: 'absolute',
-                top: '-15%',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: '1100px',
-                height: '750px',
-                background: 'radial-gradient(circle at 50% 30%, rgba(197, 168, 128, 0.22) 0%, rgba(197, 168, 128, 0.04) 55%, rgba(0,0,0,0) 80%)',
-                pointerEvents: 'none',
-                animation: 'pulseSpotlight 8s ease-in-out infinite'
-            }} />
-
-            {/* Event-Themed Floating Background Icons */}
-            <div style={{ position: 'absolute', top: '18%', left: '10%', animation: 'floatSlow 7s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
-                <Ticket size={72} color={ACCENT} />
-            </div>
-            <div style={{ position: 'absolute', top: '25%', right: '12%', animation: 'floatReverse 9s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
-                <Calendar size={68} color={ACCENT} />
-            </div>
-            <div style={{ position: 'absolute', bottom: '20%', left: '14%', animation: 'floatReverse 8s ease-in-out infinite', opacity: 0.12, pointerEvents: 'none' }}>
-                <Music size={60} color={ACCENT} />
-            </div>
-            <div style={{ position: 'absolute', bottom: '25%', right: '15%', animation: 'floatSlow 10s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
-                <PartyPopper size={64} color={ACCENT} />
-            </div>
-            <div style={{ position: 'absolute', top: '45%', left: '6%', animation: 'floatSlow 6s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
-                <Star size={44} color={ACCENT} />
-            </div>
-            <div style={{ position: 'absolute', top: '42%', right: '7%', animation: 'floatReverse 7s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
-                <Sparkles size={48} color={ACCENT} />
-            </div>
-
-            {/* Rising Particle Stars */}
-            <div className="floating-particle" style={{ left: '15%', width: '12px', height: '12px', animationDuration: '12s', animationDelay: '0s' }} />
-            <div className="floating-particle" style={{ left: '35%', width: '8px', height: '8px', animationDuration: '16s', animationDelay: '3s' }} />
-            <div className="floating-particle" style={{ left: '65%', width: '10px', height: '10px', animationDuration: '14s', animationDelay: '1s' }} />
-            <div className="floating-particle" style={{ left: '85%', width: '14px', height: '14px', animationDuration: '18s', animationDelay: '5s' }} />
-
-            {/* Header Navigation */}
-            <header style={{
-                padding: '1.75rem 3rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-                backdropFilter: 'blur(12px)',
-                position: 'relative',
-                zIndex: 20
-            }}>
-                <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <div style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '8px',
-                        background: ACCENT,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#111',
-                        fontWeight: 900,
-                        fontSize: '1.15rem'
-                    }}>
-                        L
-                    </div>
-                    <span style={{
-                        fontSize: '1.25rem',
-                        fontWeight: 800,
-                        letterSpacing: '0.12em',
-                        color: '#ffffff',
-                        fontFamily: 'var(--font-title, "Cormorant Garamond", serif)'
-                    }}>
-                        LUMIRA
-                    </span>
-                </Link>
-
-                <nav style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                    <Link href="/" style={{ color: '#b5b5af', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 500, transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#b5b5af'}>Home</Link>
-                    <Link href="/events" style={{ color: '#b5b5af', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 500, transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#b5b5af'}>Events</Link>
-                    <Link href="/about" style={{ color: '#b5b5af', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 500, transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#b5b5af'}>About</Link>
-                    <Link href="/contact" style={{ color: '#b5b5af', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 500, transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#b5b5af'}>Contact</Link>
-                </nav>
-            </header>
-
-            {/* Main Content Area */}
-            <main style={{
-                flex: 1,
+                minHeight: '75vh',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -155,12 +61,48 @@ export default function Error404({ status, message }) {
                 padding: '4rem 2rem',
                 textAlign: 'center',
                 position: 'relative',
-                zIndex: 10,
-                maxWidth: '920px',
-                margin: '0 auto',
-                width: '100%',
+                overflow: 'hidden',
                 boxSizing: 'border-box'
             }}>
+                {/* Ambient Animated Spotlight Beams */}
+                <div style={{
+                    position: 'absolute',
+                    top: '-15%',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '1100px',
+                    height: '750px',
+                    background: `radial-gradient(circle at 50% 30%, rgba(197, 168, 128, 0.22) 0%, rgba(197, 168, 128, 0.04) 55%, rgba(0,0,0,0) 80%)`,
+                    pointerEvents: 'none',
+                    animation: 'pulseSpotlight 8s ease-in-out infinite'
+                }} />
+
+                {/* Event-Themed Floating Background Icons */}
+                <div style={{ position: 'absolute', top: '12%', left: '8%', animation: 'floatSlow 7s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
+                    <Ticket size={72} color={accentColor} />
+                </div>
+                <div style={{ position: 'absolute', top: '18%', right: '10%', animation: 'floatReverse 9s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
+                    <Calendar size={68} color={accentColor} />
+                </div>
+                <div style={{ position: 'absolute', bottom: '15%', left: '12%', animation: 'floatReverse 8s ease-in-out infinite', opacity: 0.12, pointerEvents: 'none' }}>
+                    <Music size={60} color={accentColor} />
+                </div>
+                <div style={{ position: 'absolute', bottom: '20%', right: '12%', animation: 'floatSlow 10s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
+                    <PartyPopper size={64} color={accentColor} />
+                </div>
+                <div style={{ position: 'absolute', top: '45%', left: '5%', animation: 'floatSlow 6s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
+                    <Star size={44} color={accentColor} />
+                </div>
+                <div style={{ position: 'absolute', top: '40%', right: '6%', animation: 'floatReverse 7s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
+                    <Sparkles size={48} color={accentColor} />
+                </div>
+
+                {/* Rising Particle Stars */}
+                <div className="floating-particle" style={{ left: '15%', width: '12px', height: '12px', animationDuration: '12s', animationDelay: '0s' }} />
+                <div className="floating-particle" style={{ left: '35%', width: '8px', height: '8px', animationDuration: '16s', animationDelay: '3s' }} />
+                <div className="floating-particle" style={{ left: '65%', width: '10px', height: '10px', animationDuration: '14s', animationDelay: '1s' }} />
+                <div className="floating-particle" style={{ left: '85%', width: '14px', height: '14px', animationDuration: '18s', animationDelay: '5s' }} />
+
                 {/* Status Pill Badge */}
                 <div style={{
                     display: 'inline-flex',
@@ -170,7 +112,7 @@ export default function Error404({ status, message }) {
                     borderRadius: '50px',
                     background: 'rgba(197, 168, 128, 0.08)',
                     border: '1px solid rgba(197, 168, 128, 0.25)',
-                    color: ACCENT,
+                    color: accentColor,
                     fontSize: '0.78rem',
                     fontWeight: 700,
                     letterSpacing: '0.12em',
@@ -178,7 +120,7 @@ export default function Error404({ status, message }) {
                     marginBottom: '1.5rem',
                     boxShadow: '0 4px 12px rgba(197, 168, 128, 0.1)'
                 }}>
-                    <Sparkles size={14} color={ACCENT} />
+                    <Sparkles size={14} color={accentColor} />
                     <span>Error Code 404 • Page Not Found</span>
                 </div>
 
@@ -189,7 +131,7 @@ export default function Error404({ status, message }) {
                     lineHeight: 0.85,
                     margin: '0 0 1.25rem 0',
                     fontFamily: 'var(--font-title, "Cormorant Garamond", serif)',
-                    background: `linear-gradient(180deg, #ffffff 20%, ${ACCENT} 100%)`,
+                    background: `linear-gradient(180deg, var(--text-primary, #ffffff) 20%, ${accentColor} 100%)`,
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
                     letterSpacing: '-0.03em',
@@ -202,7 +144,6 @@ export default function Error404({ status, message }) {
                 <h2 style={{
                     fontSize: 'clamp(1.5rem, 4vw, 2.6rem)',
                     fontWeight: 700,
-                    color: '#ffffff',
                     margin: '0 0 1rem 0',
                     letterSpacing: '-0.01em'
                 }}>
@@ -210,7 +151,7 @@ export default function Error404({ status, message }) {
                 </h2>
 
                 <p style={{
-                    color: '#9e9e96',
+                    color: 'var(--text-secondary, #9e9e96)',
                     fontSize: '1.05rem',
                     lineHeight: 1.7,
                     maxWidth: '580px',
@@ -226,13 +167,12 @@ export default function Error404({ status, message }) {
                     maxWidth: '500px',
                     width: '100%',
                     background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    border: '1px solid var(--border-color, rgba(255, 255, 255, 0.15))',
                     borderRadius: '50px',
                     padding: '0.35rem 0.5rem 0.35rem 1.25rem',
                     marginBottom: '3rem',
                     boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
-                    backdropFilter: 'blur(8px)',
-                    transition: 'border-color 0.2s'
+                    backdropFilter: 'blur(8px)'
                 }}>
                     <Search size={18} color="#888" style={{ marginRight: '0.65rem' }} />
                     <input
@@ -245,13 +185,13 @@ export default function Error404({ status, message }) {
                             background: 'transparent',
                             border: 'none',
                             outline: 'none',
-                            color: '#fff',
+                            color: 'inherit',
                             fontSize: '0.9rem'
                         }}
                     />
                     <button type="submit" style={{
                         padding: '0.65rem 1.35rem',
-                        background: ACCENT,
+                        background: accentColor,
                         color: '#111',
                         border: 'none',
                         borderRadius: '50px',
@@ -290,7 +230,7 @@ export default function Error404({ status, message }) {
                                 alignItems: 'flex-start',
                                 padding: '1.25rem 1rem',
                                 background: 'rgba(255, 255, 255, 0.025)',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
                                 borderRadius: '14px',
                                 textDecoration: 'none',
                                 textAlign: 'left',
@@ -299,49 +239,28 @@ export default function Error404({ status, message }) {
                             }}
                             onMouseEnter={e => {
                                 e.currentTarget.style.background = 'rgba(197, 168, 128, 0.08)';
-                                e.currentTarget.style.borderColor = 'rgba(197, 168, 128, 0.4)';
+                                e.currentTarget.style.borderColor = accentColor;
                                 e.currentTarget.style.transform = 'translateY(-4px)';
                                 e.currentTarget.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.3)';
                             }}
                             onMouseLeave={e => {
                                 e.currentTarget.style.background = 'rgba(255, 255, 255, 0.025)';
-                                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
+                                e.currentTarget.style.borderColor = 'var(--border-color, rgba(255, 255, 255, 0.08))';
                                 e.currentTarget.style.transform = 'translateY(0)';
                                 e.currentTarget.style.boxShadow = 'none';
                             }}
                         >
-                            <item.icon size={22} color={ACCENT} style={{ marginBottom: '0.75rem' }} />
-                            <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.25rem' }}>
+                            <item.icon size={22} color={accentColor} style={{ marginBottom: '0.75rem' }} />
+                            <span style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.25rem' }}>
                                 {item.title}
                             </span>
-                            <span style={{ fontSize: '0.75rem', color: '#777' }}>
+                            <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>
                                 {item.desc}
                             </span>
                         </Link>
                     ))}
                 </div>
-            </main>
-
-            {/* Bottom Footer */}
-            <footer style={{
-                padding: '1.5rem 3rem',
-                borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: '0.8rem',
-                color: '#666',
-                position: 'relative',
-                zIndex: 20
-            }}>
-                <div>
-                    FST QATAR • Built with by the Lumira team
-                </div>
-                <div style={{ display: 'flex', gap: '1.5rem' }}>
-                    <Link href="/" style={{ color: '#666', textDecoration: 'none' }}>Privacy Policy</Link>
-                    <Link href="/" style={{ color: '#666', textDecoration: 'none' }}>Terms of Service</Link>
-                </div>
-            </footer>
-        </div>
+            </div>
+        </PublicLayout>
     );
 }
