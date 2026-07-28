@@ -2951,8 +2951,23 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 <FL label="Mission Text"><textarea {...inp} style={{ ...inp.style, minHeight: '60px' }} value={block.data.mission_text || ''} onChange={e => handleBlockChange(idx, 'mission_text', e.target.value)} /></FL>
 
                 <div style={{ padding: '0.5rem 0', borderBottom: '1px solid #333', marginBottom: '1rem', marginTop: '1rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT }}>STATISTICS COUNTERS</span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT }}>STATISTICS COUNTERS & ALIGNMENT</span>
                 </div>
+                <FL label="Stats Strip Alignment">
+                    <select {...inp} value={block.data.stats_align || 'space-between'} onChange={e => handleBlockChange(idx, 'stats_align', e.target.value)}>
+                        <option value="space-between">Space Between (Distributed Across Width)</option>
+                        <option value="left">Left Aligned</option>
+                        <option value="center">Center Aligned</option>
+                        <option value="right">Right Aligned</option>
+                    </select>
+                </FL>
+                <FL label="Stats Text Alignment">
+                    <select {...inp} value={block.data.stats_text_align || 'left'} onChange={e => handleBlockChange(idx, 'stats_text_align', e.target.value)}>
+                        <option value="left">Left Aligned</option>
+                        <option value="center">Center Aligned</option>
+                        <option value="right">Right Aligned</option>
+                    </select>
+                </FL>
                 {(block.data.stats || []).map((stat, si) => (
                     <div key={si} style={{ ...nestedCard, padding: '0.6rem' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.5rem' }}>

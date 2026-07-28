@@ -3029,12 +3029,22 @@ export default function BlockRenderer({
                                                     </div>
                                                 </div>
 
-                                                {/* Stats row */}
-                                                <div style={{ display: 'flex', gap: '1.5rem', paddingTop: '1.5rem', borderTop: `1px solid ${borderColor}`, marginTop: '1.5rem', flexWrap: 'wrap' }}>
+                                                {/* Stats row with configurable alignment */}
+                                                <div style={{
+                                                    display: 'flex',
+                                                    justifyContent: d.stats_align === 'left' ? 'flex-start' : (d.stats_align === 'center' ? 'center' : (d.stats_align === 'right' ? 'flex-end' : 'space-between')),
+                                                    alignItems: 'flex-start',
+                                                    gap: d.stats_align === 'space-between' ? '1rem' : '2.5rem',
+                                                    paddingTop: '1.5rem',
+                                                    borderTop: `1px solid ${borderColor}`,
+                                                    marginTop: '1.75rem',
+                                                    flexWrap: 'wrap',
+                                                    width: '100%'
+                                                }}>
                                                     {(d.stats || []).map((stat, si) => (
-                                                        <div key={si} style={{ textAlign: 'center' }}>
-                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)', lineHeight: 1 }}>{stat.number}</div>
-                                                            <div style={{ fontSize: '0.52rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: secondaryColor, whiteSpace: 'pre-line', marginTop: '0.2rem' }}>{stat.label}</div>
+                                                        <div key={si} style={{ textAlign: d.stats_text_align || 'left', minWidth: '90px' }}>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)', lineHeight: 1, marginBottom: '0.35rem', letterSpacing: '-0.01em' }}>{stat.number}</div>
+                                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: secondaryColor, whiteSpace: 'pre-line', lineHeight: 1.35, fontWeight: 600 }}>{stat.label}</div>
                                                         </div>
                                                     ))}
                                                 </div>
