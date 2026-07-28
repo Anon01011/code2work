@@ -24,7 +24,7 @@ export default function Error404({ status, message }) {
         <PublicLayout>
             <Head title="404 - Page Not Found | Lumira" />
 
-            {/* Keyframe Animation Styles */}
+            {/* Keyframe Animation & Mobile Responsiveness Styles */}
             <style>{`
                 @keyframes floatSlow {
                     0%, 100% { transform: translateY(0px) rotate(0deg); }
@@ -50,9 +50,43 @@ export default function Error404({ status, message }) {
                     pointer-events: none;
                     animation: particleRise linear infinite;
                 }
+                @media (max-width: 768px) {
+                    .floating-bg-icon {
+                        display: none !important;
+                    }
+                    .error-hero-container {
+                        padding: 3rem 1.25rem !important;
+                        min-height: 60vh !important;
+                    }
+                    .error-search-form {
+                        flex-direction: column !important;
+                        border-radius: 16px !important;
+                        padding: 0.75rem !important;
+                        gap: 0.6rem !important;
+                    }
+                    .error-search-form input {
+                        width: 100% !important;
+                        text-align: center !important;
+                        padding: 0.5rem 0 !important;
+                    }
+                    .error-search-form button {
+                        width: 100% !important;
+                        justify-content: center !important;
+                        padding: 0.75rem !important;
+                    }
+                    .error-grid-shortcuts {
+                        grid-template-columns: 1fr 1fr !important;
+                        gap: 0.75rem !important;
+                    }
+                }
+                @media (max-width: 480px) {
+                    .error-grid-shortcuts {
+                        grid-template-columns: 1fr !important;
+                    }
+                }
             `}</style>
 
-            <div style={{
+            <div className="error-hero-container" style={{
                 minHeight: '75vh',
                 display: 'flex',
                 flexDirection: 'column',
@@ -70,7 +104,8 @@ export default function Error404({ status, message }) {
                     top: '-15%',
                     left: '50%',
                     transform: 'translateX(-50%)',
-                    width: '1100px',
+                    width: '100%',
+                    maxWidth: '1100px',
                     height: '750px',
                     background: `radial-gradient(circle at 50% 30%, rgba(197, 168, 128, 0.22) 0%, rgba(197, 168, 128, 0.04) 55%, rgba(0,0,0,0) 80%)`,
                     pointerEvents: 'none',
@@ -78,22 +113,22 @@ export default function Error404({ status, message }) {
                 }} />
 
                 {/* Event-Themed Floating Background Icons */}
-                <div style={{ position: 'absolute', top: '12%', left: '8%', animation: 'floatSlow 7s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '12%', left: '8%', animation: 'floatSlow 7s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
                     <Ticket size={72} color={accentColor} />
                 </div>
-                <div style={{ position: 'absolute', top: '18%', right: '10%', animation: 'floatReverse 9s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '18%', right: '10%', animation: 'floatReverse 9s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
                     <Calendar size={68} color={accentColor} />
                 </div>
-                <div style={{ position: 'absolute', bottom: '15%', left: '12%', animation: 'floatReverse 8s ease-in-out infinite', opacity: 0.12, pointerEvents: 'none' }}>
+                <div className="floating-bg-icon" style={{ position: 'absolute', bottom: '15%', left: '12%', animation: 'floatReverse 8s ease-in-out infinite', opacity: 0.12, pointerEvents: 'none' }}>
                     <Music size={60} color={accentColor} />
                 </div>
-                <div style={{ position: 'absolute', bottom: '20%', right: '12%', animation: 'floatSlow 10s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
+                <div className="floating-bg-icon" style={{ position: 'absolute', bottom: '20%', right: '12%', animation: 'floatSlow 10s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
                     <PartyPopper size={64} color={accentColor} />
                 </div>
-                <div style={{ position: 'absolute', top: '45%', left: '5%', animation: 'floatSlow 6s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '45%', left: '5%', animation: 'floatSlow 6s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
                     <Star size={44} color={accentColor} />
                 </div>
-                <div style={{ position: 'absolute', top: '40%', right: '6%', animation: 'floatReverse 7s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '40%', right: '6%', animation: 'floatReverse 7s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
                     <Sparkles size={48} color={accentColor} />
                 </div>
 
@@ -126,7 +161,7 @@ export default function Error404({ status, message }) {
 
                 {/* Massive 404 Header with Event Light Glow */}
                 <h1 style={{
-                    fontSize: 'clamp(6rem, 16vw, 12rem)',
+                    fontSize: 'clamp(5rem, 15vw, 11rem)',
                     fontWeight: 900,
                     lineHeight: 0.85,
                     margin: '0 0 1.25rem 0',
@@ -142,7 +177,7 @@ export default function Error404({ status, message }) {
 
                 {/* Main Headline */}
                 <h2 style={{
-                    fontSize: 'clamp(1.5rem, 4vw, 2.6rem)',
+                    fontSize: 'clamp(1.4rem, 4vw, 2.5rem)',
                     fontWeight: 700,
                     margin: '0 0 1rem 0',
                     letterSpacing: '-0.01em'
@@ -152,16 +187,16 @@ export default function Error404({ status, message }) {
 
                 <p style={{
                     color: 'var(--text-secondary, #9e9e96)',
-                    fontSize: '1.05rem',
-                    lineHeight: 1.7,
+                    fontSize: 'clamp(0.88rem, 2vw, 1.05rem)',
+                    lineHeight: 1.65,
                     maxWidth: '580px',
-                    margin: '0 auto 2.5rem auto'
+                    margin: '0 auto 2.25rem auto'
                 }}>
                     {formattedMessage}
                 </p>
 
                 {/* Quick Search Form */}
-                <form onSubmit={handleSearch} style={{
+                <form className="error-search-form" onSubmit={handleSearch} style={{
                     display: 'flex',
                     alignItems: 'center',
                     maxWidth: '500px',
@@ -170,11 +205,12 @@ export default function Error404({ status, message }) {
                     border: '1px solid var(--border-color, rgba(255, 255, 255, 0.15))',
                     borderRadius: '50px',
                     padding: '0.35rem 0.5rem 0.35rem 1.25rem',
-                    marginBottom: '3rem',
+                    marginBottom: '2.5rem',
                     boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
-                    backdropFilter: 'blur(8px)'
+                    backdropFilter: 'blur(8px)',
+                    boxSizing: 'border-box'
                 }}>
-                    <Search size={18} color="#888" style={{ marginRight: '0.65rem' }} />
+                    <Search size={18} color="#888" style={{ flexShrink: 0, marginRight: '0.5rem' }} />
                     <input
                         type="text"
                         placeholder="Search events, activities, or pages..."
@@ -201,14 +237,15 @@ export default function Error404({ status, message }) {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '0.35rem',
-                        boxShadow: '0 4px 12px rgba(197, 168, 128, 0.3)'
+                        boxShadow: '0 4px 12px rgba(197, 168, 128, 0.3)',
+                        flexShrink: 0
                     }}>
                         Search <ArrowRight size={14} />
                     </button>
                 </form>
 
-                {/* 4 Feature Shortcut Cards */}
-                <div style={{
+                {/* 4 Feature Shortcut Cards Grid */}
+                <div className="error-grid-shortcuts" style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
                     gap: '1rem',
