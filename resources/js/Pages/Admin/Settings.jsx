@@ -93,6 +93,8 @@ export default function Settings({ settingsData }) {
         max_login_attempts:       settingsData.max_login_attempts       || '5',
         lockout_duration_minutes: settingsData.lockout_duration_minutes || '15',
         enable_honeypot_bot_trap: settingsData.enable_honeypot_bot_trap === '0' ? '0' : '1',
+        custom_admin_slug:         settingsData.custom_admin_slug         || '',
+        admin_login_key:           settingsData.admin_login_key           || '',
     });
 
 
@@ -468,6 +470,18 @@ export default function Settings({ settingsData }) {
 
                             <ToggleSwitch field="enable_honeypot_bot_trap" label="Enable Honeypot Bot Trap"
                                 hint="Injects an invisible form field on login to trick automated brute-force bots." />
+
+                            <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
+                            <h4 style={{ fontSize: '0.85rem', color: ACCENT, marginBottom: '1rem', fontWeight: 700 }}>Custom Admin URL Path & Secret Key Protection</h4>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '1rem' }}>
+                                <FL label="Custom Admin Path Slug" hint="Obscures default /admin route (e.g. portal_admin or secret_panel)." error={errors.custom_admin_slug}>
+                                    <input {...inp} type="text" value={data.custom_admin_slug} onChange={e => setData('custom_admin_slug', e.target.value)} placeholder="admin" />
+                                </FL>
+                                <FL label="Secret URL Access Key" hint="If set, requires ?secret=KEY URL parameter on login (e.g. ?secret=mysecret123)." error={errors.admin_login_key}>
+                                    <input {...inp} type="text" value={data.admin_login_key} onChange={e => setData('admin_login_key', e.target.value)} placeholder="mysecret123" />
+                                </FL>
+                            </div>
 
                             <hr style={{ borderColor: '#2a2a28', margin: '1.5rem 0' }} />
                             <h4 style={{ fontSize: '0.85rem', color: '#ddd', marginBottom: '1rem', fontWeight: 700 }}>Analytics &amp; Tracking</h4>

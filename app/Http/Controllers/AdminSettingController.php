@@ -87,6 +87,8 @@ class AdminSettingController extends Controller
             'max_login_attempts'        => 'nullable|integer|between:1,20',
             'lockout_duration_minutes' => 'nullable|integer|between:1,1440',
             'enable_honeypot_bot_trap'  => 'nullable|in:0,1',
+            'custom_admin_slug'         => 'nullable|string|max:100|alpha_dash',
+            'admin_login_key'           => 'nullable|string|max:100|alpha_dash',
         ]);
 
 

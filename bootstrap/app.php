@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             // Security headers on all web responses
             \App\Http\Middleware\SecurityHeaders::class,
+            // Protect admin URL & secret key access
+            \App\Http\Middleware\ProtectAdminUrl::class,
         ]);
 
         // Admin role middleware alias
@@ -28,4 +30,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        // Custom Inertia rendering for 404 Not Found & 403 Forbidden pages
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $exception, Request $request) {
+            if (in_array($response->getStatusCode(), [404, 403])) {
+                return inertia('Errors/' . $response->getStatusCode(), [
+                    'status' => $response->getStatusCode(),
+                    'message' => $exception->getMessage() ?: null,
+                ])
+                ->toResponse($request)
+                ->setStatusCode($response->getStatusCode());
+            }
+
+            return $response;
+        });
     })->create();
