@@ -164,7 +164,7 @@ class AdminSeoController extends Controller
         $validated = $request->validate([
             'site_url'                 => 'nullable|url|max:255',
             'default_meta_title'       => 'required|string|max:255',
-            'default_meta_description' => 'required|string|max:500',
+            'default_meta_description' => 'required|string|max:1000',
             'default_meta_keywords'    => 'nullable|string|max:500',
             'og_image'                 => 'nullable|string|max:1000',
             'og_type'                  => 'nullable|string|max:50',
@@ -174,14 +174,17 @@ class AdminSeoController extends Controller
             'google_search_console'    => 'nullable|string|max:200',
             'bing_search_console'      => 'nullable|string|max:200',
             'canonical_base_url'       => 'nullable|url|max:255',
-            'noindex_archives'         => 'nullable|in:0,1',
-            'noindex_admin'            => 'nullable|in:0,1',
+            'noindex_archives'         => 'nullable',
+            'noindex_admin'            => 'nullable',
         ]);
+
+        $validated['noindex_archives'] = !empty($validated['noindex_archives']) && $validated['noindex_archives'] !== '0' ? '1' : '0';
+        $validated['noindex_admin']    = !empty($validated['noindex_admin']) && $validated['noindex_admin'] !== '0' ? '1' : '0';
 
         foreach ($validated as $key => $value) {
             Setting::updateOrCreate(
                 ['key' => $key],
-                ['value' => $value ?? '']
+                ['value' => (string) ($value ?? '')]
             );
         }
 

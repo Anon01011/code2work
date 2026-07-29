@@ -10,20 +10,20 @@ import {
 
 const ACCENT = '#c5a880';
 const TABS = [
-    { key: 'general',    label: 'General',    icon: Globe   },
-    { key: 'theme',      label: 'Appearance', icon: Sun     },
-    { key: 'seo',        label: 'SEO',        icon: Search  },
-    { key: 'social',     label: 'Social',     icon: Share2  },
-    { key: 'email',      label: 'Email/SMTP', icon: Mail    },
-    { key: 'reading',    label: 'Reading',    icon: BookOpen },
-    { key: 'security',   label: 'Security',   icon: Shield  },
+    { key: 'general', label: 'General', icon: Globe },
+    { key: 'theme', label: 'Appearance', icon: Sun },
+    { key: 'seo', label: 'SEO', icon: Search },
+    { key: 'social', label: 'Social', icon: Share2 },
+    { key: 'email', label: 'Email/SMTP', icon: Mail },
+    { key: 'reading', label: 'Reading', icon: BookOpen },
+    { key: 'security', label: 'Security', icon: Shield },
 ];
 
 const FL = ({ label, hint, children, error }) => (
     <div style={{ marginBottom: '1.25rem' }}>
         <label style={{ display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.07em', color: '#888', fontWeight: 600, marginBottom: '0.4rem' }}>{label}</label>
         {children}
-        {hint  && <p style={{ fontSize: '0.7rem', color: '#555', marginTop: '0.3rem' }}>{hint}</p>}
+        {hint && <p style={{ fontSize: '0.7rem', color: '#555', marginTop: '0.3rem' }}>{hint}</p>}
         {error && <p style={{ fontSize: '0.72rem', color: '#f87171', marginTop: '0.3rem' }}>{error}</p>}
     </div>
 );
@@ -40,75 +40,75 @@ export default function Settings({ settingsData }) {
     const { data, setData, post, processing, errors } = useForm({
         _method: 'PUT',
         // General
-        site_name:    settingsData.site_name    || '',
+        site_name: settingsData.site_name || '',
         site_tagline: settingsData.site_tagline || '',
         contact_email: settingsData.contact_email || '',
         contact_phone: settingsData.contact_phone || '',
-        address:       settingsData.address       || '',
+        address: settingsData.address || '',
         working_hours: settingsData.working_hours || '',
-        footer_text:   settingsData.footer_text   || '',
+        footer_text: settingsData.footer_text || '',
         footer_description: settingsData.footer_description || '',
         header_logo: null,
-        footer_logo:  null,
+        footer_logo: null,
         site_favicon: null,
         header_logo_url: settingsData.header_logo || '',
         footer_logo_url: settingsData.footer_logo || '',
         site_favicon_url: settingsData.site_favicon || '',
         // Theme & Appearance
-        site_theme:           settingsData.site_theme           || 'light',
-        primary_color:        settingsData.primary_color        || '#b8860b',
-        global_text_color:    settingsData.global_text_color    || '#1a1a18',
+        site_theme: settingsData.site_theme || 'light',
+        primary_color: settingsData.primary_color || '#b8860b',
+        global_text_color: settingsData.global_text_color || '#1a1a18',
         global_heading_color: settingsData.global_heading_color || '#1a1a18',
-        global_button_bg:     settingsData.global_button_bg     || '#b8860b',
-        global_button_text:   settingsData.global_button_text   || '#ffffff',
-        global_bg_color:      settingsData.global_bg_color      || '#fcfbfa',
-        h1_size:              settingsData.h1_size              || '2.5rem',
-        h2_size:              settingsData.h2_size              || '2rem',
-        h3_size:              settingsData.h3_size              || '1.5rem',
-        h4_size:              settingsData.h4_size              || '1.25rem',
-        h5_size:              settingsData.h5_size              || '1.1rem',
-        h6_size:              settingsData.h6_size              || '1rem',
+        global_button_bg: settingsData.global_button_bg || '#b8860b',
+        global_button_text: settingsData.global_button_text || '#ffffff',
+        global_bg_color: settingsData.global_bg_color || '#fcfbfa',
+        h1_size: settingsData.h1_size || '2.5rem',
+        h2_size: settingsData.h2_size || '2rem',
+        h3_size: settingsData.h3_size || '1.5rem',
+        h4_size: settingsData.h4_size || '1.25rem',
+        h5_size: settingsData.h5_size || '1.1rem',
+        h6_size: settingsData.h6_size || '1rem',
         // SEO
-        default_meta_title:        settingsData.default_meta_title        || '',
-        default_meta_description:  settingsData.default_meta_description  || '',
-        default_meta_keywords:     settingsData.default_meta_keywords      || '',
-        google_analytics_id:       settingsData.google_analytics_id       || '',
-        google_search_console:     settingsData.google_search_console      || '',
+        default_meta_title: settingsData.default_meta_title || '',
+        default_meta_description: settingsData.default_meta_description || '',
+        default_meta_keywords: settingsData.default_meta_keywords || '',
+        google_analytics_id: settingsData.google_analytics_id || '',
+        google_search_console: settingsData.google_search_console || '',
         // Social
-        facebook_link:  settingsData.facebook_link  || '',
+        facebook_link: settingsData.facebook_link || '',
         instagram_link: settingsData.instagram_link || '',
-        linkedin_link:  settingsData.linkedin_link  || '',
-        youtube_link:   settingsData.youtube_link   || '',
-        twitter_link:   settingsData.twitter_link   || '',
+        linkedin_link: settingsData.linkedin_link || '',
+        youtube_link: settingsData.youtube_link || '',
+        twitter_link: settingsData.twitter_link || '',
         // SMTP
-        smtp_host:       settingsData.smtp_host       || '',
-        smtp_port:       settingsData.smtp_port       || '587',
-        smtp_username:   settingsData.smtp_username   || '',
-        smtp_password:   '',
+        smtp_host: settingsData.smtp_host || '',
+        smtp_port: settingsData.smtp_port || '587',
+        smtp_username: settingsData.smtp_username || '',
+        smtp_password: '',
         smtp_encryption: settingsData.smtp_encryption || 'tls',
         smtp_from_email: settingsData.smtp_from_email || '',
-        smtp_from_name:  settingsData.smtp_from_name  || '',
+        smtp_from_name: settingsData.smtp_from_name || '',
         // Reading / System & Security Controls
-        items_per_page:           settingsData.items_per_page           || '10',
-        maintenance_mode:         settingsData.maintenance_mode === '1' ? '1' : '0',
-        registration_open:        settingsData.registration_open === '1' ? '1' : '0',
-        max_login_attempts:       settingsData.max_login_attempts       || '5',
+        items_per_page: settingsData.items_per_page || '10',
+        maintenance_mode: settingsData.maintenance_mode === '1' ? '1' : '0',
+        registration_open: settingsData.registration_open === '1' ? '1' : '0',
+        max_login_attempts: settingsData.max_login_attempts || '5',
         lockout_duration_minutes: settingsData.lockout_duration_minutes || '15',
         enable_honeypot_bot_trap: settingsData.enable_honeypot_bot_trap === '0' ? '0' : '1',
-        custom_admin_slug:         settingsData.custom_admin_slug         || '',
-        admin_login_key:           settingsData.admin_login_key           || '',
-        show_footer_social:       settingsData.show_footer_social !== '0' ? '1' : '0',
-        show_contact_social:      settingsData.show_contact_social !== '0' ? '1' : '0',
-        show_facebook_footer:     settingsData.show_facebook_footer !== '0' ? '1' : '0',
-        show_facebook_contact:    settingsData.show_facebook_contact !== '0' ? '1' : '0',
-        show_instagram_footer:    settingsData.show_instagram_footer !== '0' ? '1' : '0',
-        show_instagram_contact:   settingsData.show_instagram_contact !== '0' ? '1' : '0',
-        show_linkedin_footer:     settingsData.show_linkedin_footer !== '0' ? '1' : '0',
-        show_linkedin_contact:    settingsData.show_linkedin_contact !== '0' ? '1' : '0',
-        show_youtube_footer:      settingsData.show_youtube_footer !== '0' ? '1' : '0',
-        show_youtube_contact:     settingsData.show_youtube_contact !== '0' ? '1' : '0',
-        show_twitter_footer:      settingsData.show_twitter_footer !== '0' ? '1' : '0',
-        show_twitter_contact:     settingsData.show_twitter_contact !== '0' ? '1' : '0',
+        custom_admin_slug: settingsData.custom_admin_slug || '',
+        admin_login_key: settingsData.admin_login_key || '',
+        show_footer_social: settingsData.show_footer_social !== '0' ? '1' : '0',
+        show_contact_social: settingsData.show_contact_social !== '0' ? '1' : '0',
+        show_facebook_footer: settingsData.show_facebook_footer !== '0' ? '1' : '0',
+        show_facebook_contact: settingsData.show_facebook_contact !== '0' ? '1' : '0',
+        show_instagram_footer: settingsData.show_instagram_footer !== '0' ? '1' : '0',
+        show_instagram_contact: settingsData.show_instagram_contact !== '0' ? '1' : '0',
+        show_linkedin_footer: settingsData.show_linkedin_footer !== '0' ? '1' : '0',
+        show_linkedin_contact: settingsData.show_linkedin_contact !== '0' ? '1' : '0',
+        show_youtube_footer: settingsData.show_youtube_footer !== '0' ? '1' : '0',
+        show_youtube_contact: settingsData.show_youtube_contact !== '0' ? '1' : '0',
+        show_twitter_footer: settingsData.show_twitter_footer !== '0' ? '1' : '0',
+        show_twitter_contact: settingsData.show_twitter_contact !== '0' ? '1' : '0',
     });
 
 
@@ -242,7 +242,7 @@ export default function Settings({ settingsData }) {
                         <div>
                             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: ACCENT, marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Sun size={16} /> Site Theme &amp; Global Color Scheme</h3>
                             <p style={{ color: '#888', fontSize: '0.8rem', marginBottom: '1.5rem' }}>Configure global color palette, button styling, and heading typography sizes across the entire website.</p>
-                            
+
                             <FL label="Default Public Site Theme" error={errors.site_theme}>
                                 <select {...inp} value={data.site_theme} onChange={e => setData('site_theme', e.target.value)}>
                                     <option value="light">Light Luxury Mode (Champagne / Gold Accent)</option>
@@ -312,6 +312,15 @@ export default function Settings({ settingsData }) {
                     {/* ── SEO ── */}
                     {activeTab === 'seo' && (
                         <div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', padding: '0.85rem 1.1rem', background: 'rgba(197, 168, 128, 0.08)', border: '1px solid rgba(197, 168, 128, 0.25)', borderRadius: '8px' }}>
+                                <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                                    Looking for <strong>Sitemap generation</strong>, <strong>robots.txt editor</strong>, <strong>Open Graph</strong> &amp; <strong>IndexNow</strong>?
+                                </div>
+                                <a href="/admin/seo" className="btn btn-secondary btn-small" style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                    Open SEO &amp; Sitemap Manager &rarr;
+                                </a>
+                            </div>
+
                             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: ACCENT, marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Search size={16} /> Default SEO Meta</h3>
                             <p style={{ color: '#666', fontSize: '0.8rem', marginBottom: '1.5rem' }}>These values are used as fallbacks when a page doesn't have custom SEO settings.</p>
                             <FL label="Default Meta Title" error={errors.default_meta_title}>
@@ -343,11 +352,11 @@ export default function Settings({ settingsData }) {
                         <div>
                             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: ACCENT, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Share2 size={16} /> Social Network Links</h3>
                             {[
-                                ['facebook_link',  'Facebook Profile URL',  'https://facebook.com/yourpage',  'facebook'],
+                                ['facebook_link', 'Facebook Profile URL', 'https://facebook.com/yourpage', 'facebook'],
                                 ['instagram_link', 'Instagram Profile URL', 'https://instagram.com/yourhandle', 'instagram'],
-                                ['linkedin_link',  'LinkedIn Company URL',  'https://linkedin.com/company/yourco',  'linkedin'],
-                                ['youtube_link',   'YouTube Channel URL',   'https://youtube.com/@yourchannel',   'youtube'],
-                                ['twitter_link',   'X / Twitter Profile',   'https://x.com/yourhandle',   'twitter'],
+                                ['linkedin_link', 'LinkedIn Company URL', 'https://linkedin.com/company/yourco', 'linkedin'],
+                                ['youtube_link', 'YouTube Channel URL', 'https://youtube.com/@yourchannel', 'youtube'],
+                                ['twitter_link', 'X / Twitter Profile', 'https://x.com/yourhandle', 'twitter'],
                             ].map(([field, label, placeholder, name]) => {
                                 const footerField = `show_${name}_footer`;
                                 const contactField = `show_${name}_contact`;
@@ -369,7 +378,7 @@ export default function Settings({ settingsData }) {
                                     </div>
                                 );
                             })}
-                            
+
                             <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: ACCENT, marginTop: '2rem', marginBottom: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem' }}>Visibility Controls</h3>
                             <ToggleSwitch field="show_footer_social" label="Show Social Links in Footer" hint="Display configured social media links in the website global footer." />
                             <ToggleSwitch field="show_contact_social" label="Show Social Links in Contact Page" hint="Display social media links in the contact info card on the Contact page." />
@@ -479,10 +488,10 @@ export default function Settings({ settingsData }) {
                             {/* Security check list */}
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.5rem' }}>
                                 {[
-                                    { label: 'Admin URL obscured',      ok: true,  note: '/admin prefix is non-standard — good.' },
-                                    { label: 'No public registration',  ok: data.maintenance_mode !== '1', note: 'Disable open registration to reduce attack surface.' },
-                                    { label: 'HTTPS recommended',       ok: window?.location?.protocol === 'https:', note: 'Serve over HTTPS to protect credentials in transit.' },
-                                    { label: 'Session-based auth',      ok: true,  note: 'Laravel session guards are active.' },
+                                    { label: 'Admin URL obscured', ok: true, note: '/admin prefix is non-standard — good.' },
+                                    { label: 'No public registration', ok: data.maintenance_mode !== '1', note: 'Disable open registration to reduce attack surface.' },
+                                    { label: 'HTTPS recommended', ok: window?.location?.protocol === 'https:', note: 'Serve over HTTPS to protect credentials in transit.' },
+                                    { label: 'Session-based auth', ok: true, note: 'Laravel session guards are active.' },
                                 ].map((item, i) => (
                                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.6rem 0.85rem', background: item.ok ? 'rgba(74,222,128,0.04)' : 'rgba(250,204,21,0.04)', border: `1px solid ${item.ok ? 'rgba(74,222,128,0.15)' : 'rgba(250,204,21,0.15)'}`, borderRadius: '7px' }}>
                                         {item.ok ? <CheckCircle2 size={14} color="#4ade80" /> : <AlertTriangle size={14} color="#facc15" />}

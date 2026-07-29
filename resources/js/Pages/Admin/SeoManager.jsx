@@ -292,19 +292,13 @@ function GlobalSeoTab({ settings }) {
         google_search_console:     settings.google_search_console     ?? '',
         bing_search_console:       settings.bing_search_console       ?? '',
         canonical_base_url:        settings.canonical_base_url        ?? '',
-        noindex_archives:          settings.noindex_archives          === '1' ? true : false,
-        noindex_admin:             settings.noindex_admin             !== '0',
+        noindex_archives:          settings.noindex_archives          === '1' ? '1' : '0',
+        noindex_admin:             settings.noindex_admin             !== '0' ? '1' : '0',
     });
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        put('/admin/seo/global', {
-            data: {
-                ...data,
-                noindex_archives: data.noindex_archives ? '1' : '0',
-                noindex_admin:    data.noindex_admin    ? '1' : '0',
-            }
-        });
+        put('/admin/seo/global');
     };
 
     const inputStyle = { marginTop: '0.35rem' };
@@ -443,13 +437,13 @@ function GlobalSeoTab({ settings }) {
                 <div style={sectionHdr}><AlertCircle size={16} /> Indexing Controls</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <ToggleSwitch
-                        checked={data.noindex_admin}
-                        onChange={val => setData('noindex_admin', val)}
+                        checked={data.noindex_admin === '1'}
+                        onChange={val => setData('noindex_admin', val ? '1' : '0')}
                         label="Block admin panel from search engines (noindex /admin)"
                     />
                     <ToggleSwitch
-                        checked={data.noindex_archives}
-                        onChange={val => setData('noindex_archives', val)}
+                        checked={data.noindex_archives === '1'}
+                        onChange={val => setData('noindex_archives', val ? '1' : '0')}
                         label="Noindex archive / pagination pages"
                     />
                 </div>
