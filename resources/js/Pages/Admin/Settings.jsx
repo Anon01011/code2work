@@ -97,6 +97,16 @@ export default function Settings({ settingsData }) {
         admin_login_key:           settingsData.admin_login_key           || '',
         show_footer_social:       settingsData.show_footer_social !== '0' ? '1' : '0',
         show_contact_social:      settingsData.show_contact_social !== '0' ? '1' : '0',
+        show_facebook_footer:     settingsData.show_facebook_footer !== '0' ? '1' : '0',
+        show_facebook_contact:    settingsData.show_facebook_contact !== '0' ? '1' : '0',
+        show_instagram_footer:    settingsData.show_instagram_footer !== '0' ? '1' : '0',
+        show_instagram_contact:   settingsData.show_instagram_contact !== '0' ? '1' : '0',
+        show_linkedin_footer:     settingsData.show_linkedin_footer !== '0' ? '1' : '0',
+        show_linkedin_contact:    settingsData.show_linkedin_contact !== '0' ? '1' : '0',
+        show_youtube_footer:      settingsData.show_youtube_footer !== '0' ? '1' : '0',
+        show_youtube_contact:     settingsData.show_youtube_contact !== '0' ? '1' : '0',
+        show_twitter_footer:      settingsData.show_twitter_footer !== '0' ? '1' : '0',
+        show_twitter_contact:     settingsData.show_twitter_contact !== '0' ? '1' : '0',
     });
 
 
@@ -327,16 +337,32 @@ export default function Settings({ settingsData }) {
                         <div>
                             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: ACCENT, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Share2 size={16} /> Social Network Links</h3>
                             {[
-                                ['facebook_link',  'Facebook Profile URL',  'https://facebook.com/yourpage'],
-                                ['instagram_link', 'Instagram Profile URL', 'https://instagram.com/yourhandle'],
-                                ['linkedin_link',  'LinkedIn Company URL',  'https://linkedin.com/company/yourco'],
-                                ['youtube_link',   'YouTube Channel URL',   'https://youtube.com/@yourchannel'],
-                                ['twitter_link',   'X / Twitter Profile',   'https://x.com/yourhandle'],
-                            ].map(([field, label, placeholder]) => (
-                                <FL key={field} label={label} error={errors[field]}>
-                                    <input {...inp} type="url" value={data[field]} onChange={e => setData(field, e.target.value)} placeholder={placeholder} />
-                                </FL>
-                            ))}
+                                ['facebook_link',  'Facebook Profile URL',  'https://facebook.com/yourpage',  'facebook'],
+                                ['instagram_link', 'Instagram Profile URL', 'https://instagram.com/yourhandle', 'instagram'],
+                                ['linkedin_link',  'LinkedIn Company URL',  'https://linkedin.com/company/yourco',  'linkedin'],
+                                ['youtube_link',   'YouTube Channel URL',   'https://youtube.com/@yourchannel',   'youtube'],
+                                ['twitter_link',   'X / Twitter Profile',   'https://x.com/yourhandle',   'twitter'],
+                            ].map(([field, label, placeholder, name]) => {
+                                const footerField = `show_${name}_footer`;
+                                const contactField = `show_${name}_contact`;
+                                return (
+                                    <div key={field} style={{ marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1.25rem' }}>
+                                        <FL label={label} error={errors[field]}>
+                                            <input {...inp} type="url" value={data[field]} onChange={e => setData(field, e.target.value)} placeholder={placeholder} />
+                                        </FL>
+                                        <div style={{ display: 'flex', gap: '1.5rem', marginTop: '0.5rem', paddingLeft: '0.25rem' }}>
+                                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 500 }}>
+                                                <input type="checkbox" checked={data[footerField] === '1'} onChange={e => setData(footerField, e.target.checked ? '1' : '0')} style={{ cursor: 'pointer' }} />
+                                                Show in Footer
+                                            </label>
+                                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 500 }}>
+                                                <input type="checkbox" checked={data[contactField] === '1'} onChange={e => setData(contactField, e.target.checked ? '1' : '0')} style={{ cursor: 'pointer' }} />
+                                                Show in Contact Page
+                                            </label>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                             
                             <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: ACCENT, marginTop: '2rem', marginBottom: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem' }}>Visibility Controls</h3>
                             <ToggleSwitch field="show_footer_social" label="Show Social Links in Footer" hint="Display configured social media links in the website global footer." />

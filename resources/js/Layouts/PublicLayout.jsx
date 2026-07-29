@@ -398,6 +398,7 @@ export default function PublicLayout({ children, page }) {
                                                 </svg>
                                             ),
                                             href: settings?.facebook_link || '#',
+                                            show: settings?.show_facebook_footer !== '0',
                                             title: 'Facebook'
                                         },
                                         {
@@ -409,6 +410,7 @@ export default function PublicLayout({ children, page }) {
                                                 </svg>
                                             ),
                                             href: settings?.instagram_link || '#',
+                                            show: settings?.show_instagram_footer !== '0',
                                             title: 'Instagram'
                                         },
                                         {
@@ -419,6 +421,7 @@ export default function PublicLayout({ children, page }) {
                                                 </svg>
                                             ),
                                             href: settings?.youtube_link || '#',
+                                            show: settings?.show_youtube_footer !== '0',
                                             title: 'YouTube'
                                         },
                                         {
@@ -430,6 +433,7 @@ export default function PublicLayout({ children, page }) {
                                                 </svg>
                                             ),
                                             href: settings?.linkedin_link || '#',
+                                            show: settings?.show_linkedin_footer !== '0',
                                             title: 'LinkedIn'
                                         },
                                         ...(settings?.twitter_link ? [
@@ -440,10 +444,11 @@ export default function PublicLayout({ children, page }) {
                                                     </svg>
                                                 ),
                                                 href: settings.twitter_link,
+                                                show: settings?.show_twitter_footer !== '0',
                                                 title: 'Twitter'
                                             }
                                         ] : []),
-                                    ].map(({ icon, href, title }) => (
+                                    ].filter(item => item.show).map(({ icon, href, title }) => (
                                         <a key={title} href={href} target="_blank" rel="noopener noreferrer" aria-label={title} title={title} style={{
                                             width: '36px', height: '36px', borderRadius: '6px',
                                             border: '1px solid rgba(197,168,128,0.2)',
