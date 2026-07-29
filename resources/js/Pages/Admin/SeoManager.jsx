@@ -119,7 +119,7 @@ function SitemapTab({ sitemapExists, sitemapLastMod, sitemapSize, sitemapEntries
                             style={{ cursor: pinging ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
                         >
                             <Zap size={15} />
-                            {pinging ? 'Pinging…' : 'Ping Google & Bing'}
+                            {pinging ? 'Notifying…' : 'Notify Search Engines'}
                         </button>
 
                         <a

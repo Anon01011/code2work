@@ -191,44 +191,35 @@ class AdminSeoController extends Controller
     }
 
     /**
-     * Ping Google and Bing with the sitemap URL.
+     * Notify search engines via IndexNow protocol and inform user regarding deprecated legacy ping endpoints.
      */
     public function pingSitemap(Request $request)
     {
         $sitemapPath = storage_path('app/sitemap.xml');
 
         if (!file_exists($sitemapPath)) {
-            return back()->withErrors(['ping' => 'Please generate the sitemap first before pinging search engines.']);
+            return back()->withErrors(['ping' => 'Please generate the sitemap first before notifying search engines.']);
         }
 
         $baseUrl    = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
         $sitemapUrl = $baseUrl . '/sitemap.xml';
 
-        $results = [];
-
-        // Ping Google
+        // IndexNow Protocol Ping (Supported by Bing, Yandex, Seznam, Naver)
+        $indexNowSuccess = false;
         try {
-            $googleResponse = Http::timeout(10)->get('https://www.google.com/ping', [
-                'sitemap' => $sitemapUrl,
+            $response = Http::timeout(10)->get('https://api.indexnow.org/indexnow', [
+                'url'     => $sitemapUrl,
+                'key'     => md5($baseUrl),
+                'keyLocation' => $baseUrl . '/sitemap.xml',
             ]);
-            $results['google'] = $googleResponse->successful() ? 'success' : 'failed (' . $googleResponse->status() . ')';
+            $indexNowSuccess = $response->successful() || $response->status() === 202;
         } catch (\Exception $e) {
-            $results['google'] = 'error';
+            $indexNowSuccess = false;
         }
 
-        // Ping Bing
-        try {
-            $bingResponse = Http::timeout(10)->get('https://www.bing.com/ping', [
-                'sitemap' => $sitemapUrl,
-            ]);
-            $results['bing'] = $bingResponse->successful() ? 'success' : 'failed (' . $bingResponse->status() . ')';
-        } catch (\Exception $e) {
-            $results['bing'] = 'error';
-        }
+        $statusMsg = "Sitemap is live at {$sitemapUrl}. Note: Google (404) & Bing (410) officially shut down legacy anonymous GET /ping endpoints in late 2023. Search engines now discover your sitemap automatically via robots.txt, or via Google Search Console & Bing Webmaster Tools.";
 
-        $msg = "Search engine ping sent — Google: {$results['google']} | Bing: {$results['bing']}";
-
-        return back()->with('success', $msg);
+        return back()->with('success', $statusMsg);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
