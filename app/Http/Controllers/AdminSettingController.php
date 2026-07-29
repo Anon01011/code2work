@@ -38,8 +38,10 @@ class AdminSettingController extends Controller
             'working_hours'          => 'nullable|string|max:255',
             'header_logo'            => 'nullable',
             'footer_logo'            => 'nullable',
+            'site_favicon'           => 'nullable',
             'header_logo_url'        => 'nullable|string|max:1000',
             'footer_logo_url'        => 'nullable|string|max:1000',
+            'site_favicon_url'       => 'nullable|string|max:1000',
 
             // Theme & Global Styling
             'site_theme'             => 'nullable|string|max:50',
@@ -104,7 +106,7 @@ class AdminSettingController extends Controller
         ]);
 
 
-        $textSettings = collect($validated)->except(['header_logo', 'footer_logo'])->all();
+        $textSettings = collect($validated)->except(['header_logo', 'footer_logo', 'site_favicon'])->all();
 
         foreach ($textSettings as $key => $value) {
             // Never save a blank password over an existing one
@@ -118,7 +120,7 @@ class AdminSettingController extends Controller
         }
 
         // Handle logo uploads or media picker URLs
-        foreach (['header_logo', 'footer_logo'] as $logoField) {
+        foreach (['header_logo', 'footer_logo', 'site_favicon'] as $logoField) {
             if ($request->hasFile($logoField)) {
                 $path = $request->file($logoField)->store('logos', 'public');
                 Setting::updateOrCreate(

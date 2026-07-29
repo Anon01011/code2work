@@ -50,8 +50,10 @@ export default function Settings({ settingsData }) {
         footer_description: settingsData.footer_description || '',
         header_logo: null,
         footer_logo:  null,
+        site_favicon: null,
         header_logo_url: settingsData.header_logo || '',
         footer_logo_url: settingsData.footer_logo || '',
+        site_favicon_url: settingsData.site_favicon || '',
         // Theme & Appearance
         site_theme:           settingsData.site_theme           || 'light',
         primary_color:        settingsData.primary_color        || '#b8860b',
@@ -192,12 +194,14 @@ export default function Settings({ settingsData }) {
                             </div>
                             <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
                             <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary, #1a1a18)', marginBottom: '1rem', fontWeight: 700 }}>Logo & Branding Assets</h4>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
                                 {[
                                     ['header_logo', 'Header Navigation Logo', settingsData.header_logo],
-                                    ['footer_logo', 'Footer Branding Logo', settingsData.footer_logo]
+                                    ['footer_logo', 'Footer Branding Logo', settingsData.footer_logo],
+                                    ['site_favicon', 'Site Favicon (Tab Icon)', settingsData.site_favicon]
                                 ].map(([field, label, current]) => {
                                     const logoUrl = data[field + '_url'] || (typeof data[field] === 'string' ? data[field] : null) || current;
+                                    const isFavicon = field === 'site_favicon';
                                     return (
                                         <FL key={field} label={label} error={errors[field]}>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -205,7 +209,9 @@ export default function Settings({ settingsData }) {
                                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', background: 'var(--bg-secondary, #f8f6f0)', border: '1px solid var(--border-color, #e6e4df)', borderRadius: '8px' }}>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                                             <img src={logoUrl} alt="Logo preview" style={{ maxHeight: '42px', maxWidth: '140px', objectFit: 'contain', background: 'var(--bg-card, #ffffff)', padding: '4px', borderRadius: '4px', border: '1px solid var(--border-color, #e6e4df)' }} />
-                                                            <span style={{ fontSize: '0.72rem', color: 'var(--text-primary, #1a1a18)', fontWeight: 600 }}>Active Logo</span>
+                                                            <span style={{ fontSize: '0.72rem', color: 'var(--text-primary, #1a1a18)', fontWeight: 600 }}>
+                                                                {isFavicon ? 'Active Favicon' : 'Active Logo'}
+                                                            </span>
                                                         </div>
                                                         <button type="button" onClick={() => { setData(field, null); setData(field + '_url', ''); }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', fontSize: '0.7rem', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}>
                                                             <Trash2 size={12} /> Remove

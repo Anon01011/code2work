@@ -22,6 +22,12 @@
         <meta name="description" content="{{ $metaDescription }}">
         <meta name="keywords" content="{{ $metaKeywords }}">
 
+        @if(!empty($page['props']['settings']['site_favicon']))
+            <link rel="icon" href="{{ $page['props']['settings']['site_favicon'] }}">
+        @else
+            <link rel="icon" href="/favicon.ico">
+        @endif
+
         <!-- Scripts -->
         @routes
         @viteReactRefresh
