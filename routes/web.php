@@ -41,6 +41,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/pages/{id}', [AdminPageController::class, 'destroy'])->name('pages.destroy');
     Route::post('/pages/{id}/restore', [AdminPageController::class, 'restore'])->name('pages.restore');
     Route::delete('/pages/{id}/force-delete', [AdminPageController::class, 'forceDelete'])->name('pages.forceDelete');
+    Route::patch('/pages/{id}/seo', [AdminPageController::class, 'updateSeo'])->name('pages.updateSeo');
 
     // Events CRUD Manager
     Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');

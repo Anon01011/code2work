@@ -14,7 +14,7 @@ class AdminPageController extends Controller
      */
     public function index()
     {
-        $pages = Page::select('id', 'title', 'slug', 'updated_at')->get();
+        $pages = Page::select('id', 'title', 'slug', 'meta_title', 'meta_description', 'meta_keywords', 'updated_at')->get();
         $trashedPages = Page::onlyTrashed()->select('id', 'title', 'slug', 'deleted_at')->get();
 
         return Inertia::render('Admin/PagesList', [
@@ -173,5 +173,23 @@ class AdminPageController extends Controller
 
         return redirect()->route('admin.pages.index')
             ->with('success', "Page '{$page->title}' permanently deleted.");
+    }
+
+    /**
+     * Update only SEO meta fields for a page (lightweight, no block changes).
+     */
+    public function updateSeo(Request $request, $id)
+    {
+        $page = Page::findOrFail($id);
+
+        $validated = $request->validate([
+            'meta_title'       => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:1000',
+            'meta_keywords'    => 'nullable|string|max:500',
+        ]);
+
+        $page->update($validated);
+
+        return back()->with('success', "SEO settings for '{$page->title}' updated successfully.");
     }
 }
