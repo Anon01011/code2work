@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Checkbox from '@/Components/Checkbox';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -6,6 +6,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function Login({ status, canResetPassword }) {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -14,6 +15,8 @@ export default function Login({ status, canResetPassword }) {
         remember: false,
         website: '', // Honeypot field for bot detection
     });
+
+    const [showPassword, setShowPassword] = useState(false);
 
 
     useEffect(() => {
@@ -25,16 +28,6 @@ export default function Login({ status, canResetPassword }) {
     const submit = (e) => {
         e.preventDefault();
         post(route('login'));
-    };
-
-    // Autofill helper for demo testing
-    const handleAutofill = () => {
-        setData(prev => ({
-            ...prev,
-            email: 'admin@lumiramedia.com',
-            password: 'password',
-            remember: true
-        }));
     };
 
     return (
@@ -55,33 +48,6 @@ export default function Login({ status, canResetPassword }) {
                     {status}
                 </div>
             )}
-
-            {/* Demo Access Panel */}
-            <div style={{ 
-                backgroundColor: 'rgba(197, 168, 128, 0.04)', 
-                border: '1px solid rgba(197, 168, 128, 0.15)', 
-                padding: '1.25rem', 
-                borderRadius: 'var(--border-radius)', 
-                marginBottom: '2rem' 
-            }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--accent-gold)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                        🔑 QUICK DEMO ACCESS
-                    </span>
-                    <button 
-                        type="button" 
-                        onClick={handleAutofill}
-                        className="btn btn-secondary btn-small"
-                        style={{ padding: '0.2rem 0.5rem', fontSize: '0.65rem', cursor: 'pointer', border: '1px solid var(--accent-gold)' }}
-                    >
-                        ⚡ Autofill
-                    </button>
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                    <strong>Email:</strong> <code style={{ color: 'var(--accent-gold-light)', userSelect: 'all' }}>admin@lumiramedia.com</code><br />
-                    <strong>Password:</strong> <code style={{ color: 'var(--accent-gold-light)', userSelect: 'all' }}>password</code>
-                </div>
-            </div>
 
             <form onSubmit={submit}>
                 {/* Honeypot field - invisible to humans, tricks bots */}
@@ -113,17 +79,54 @@ export default function Login({ status, canResetPassword }) {
                 </div>
 
                 <div className="form-group" style={{ marginTop: '1.25rem' }}>
+                    <style>{`
+                        .password-toggle-btn {
+                            color: var(--text-secondary);
+                            transition: color 0.2s ease-in-out;
+                        }
+                        .password-toggle-btn:hover {
+                            color: var(--accent-gold) !important;
+                        }
+                    `}</style>
                     <InputLabel htmlFor="password" value="Password" />
-                    <TextInput
-                        id="password"
-                        type="password"
-                        name="password"
-                        value={data.password}
-                        className="mt-1 block w-full"
-                        autoComplete="current-password"
-                        onChange={(e) => setData('password', e.target.value)}
-                        required
-                    />
+                    <div style={{ position: 'relative' }}>
+                        <TextInput
+                            id="password"
+                            type={showPassword ? 'text' : 'password'}
+                            name="password"
+                            value={data.password}
+                            className="mt-1 block w-full"
+                            autoComplete="current-password"
+                            onChange={(e) => setData('password', e.target.value)}
+                            required
+                            style={{ paddingRight: '2.5rem' }}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="password-toggle-btn"
+                            style={{
+                                position: 'absolute',
+                                right: '0.75rem',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '0.25rem',
+                            }}
+                            title={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                            {showPassword ? (
+                                <EyeOff size={18} />
+                            ) : (
+                                <Eye size={18} />
+                            )}
+                        </button>
+                    </div>
                     <InputError message={errors.password} />
                 </div>
 
