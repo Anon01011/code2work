@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { 
     LayoutDashboard, Layers, Menu as MenuIcon, Calendar, 
     MessageSquare, Settings as SettingsIcon, ShieldCheck, ExternalLink, 
-    Sun, Moon, LogOut, ChevronLeft, ChevronRight
+    Sun, Moon, LogOut, ChevronLeft, ChevronRight, Search
 } from 'lucide-react';
 
 
@@ -58,13 +58,14 @@ export default function AdminLayout({ children }) {
     }, [flash]);
 
     const navItems = [
-        { label: 'Dashboard', url: '/admin', icon: LayoutDashboard, exact: true },
-        { label: 'Pages Manager', url: '/admin/pages', icon: Layers },
-        { label: 'Menus Manager', url: '/admin/menus', icon: MenuIcon },
-        { label: 'Events Manager', url: '/admin/events', icon: Calendar },
-        { label: 'Inquiries', url: '/admin/inquiries', icon: MessageSquare },
+        { label: 'Dashboard',      url: '/admin',          icon: LayoutDashboard, exact: true },
+        { label: 'Pages Manager',  url: '/admin/pages',    icon: Layers },
+        { label: 'SEO & Sitemap',  url: '/admin/seo',      icon: Search },
+        { label: 'Menus Manager',  url: '/admin/menus',    icon: MenuIcon },
+        { label: 'Events Manager', url: '/admin/events',   icon: Calendar },
+        { label: 'Inquiries',      url: '/admin/inquiries', icon: MessageSquare },
         { label: 'Security & Audit', url: '/admin/security', icon: ShieldCheck },
-        { label: 'Settings', url: '/admin/settings', icon: SettingsIcon },
+        { label: 'Settings',       url: '/admin/settings', icon: SettingsIcon },
     ];
 
     return (

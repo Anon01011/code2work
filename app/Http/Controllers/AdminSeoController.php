@@ -1,0 +1,273 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Event;
+use App\Models\Page;
+use App\Models\Setting;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Inertia\Inertia;
+
+class AdminSeoController extends Controller
+{
+    /**
+     * Display the SEO Manager dashboard.
+     */
+    public function index()
+    {
+        $settings = Setting::pluck('value', 'key')->all();
+
+        // Gather sitemap status
+        $sitemapPath    = public_path('sitemap.xml');
+        $sitemapExists  = file_exists($sitemapPath);
+        $sitemapLastMod = $sitemapExists ? date('Y-m-d H:i:s', filemtime($sitemapPath)) : null;
+        $sitemapSize    = $sitemapExists ? round(filesize($sitemapPath) / 1024, 2) : 0;
+
+        // Count sitemap entries
+        $pageCount  = Page::whereNotIn('slug', ['header', 'footer'])
+                          ->where('status', 'published')
+                          ->count();
+        $eventCount = Event::where('status', 'published')->count();
+
+        // Robots.txt content
+        $robotsPath    = public_path('robots.txt');
+        $robotsContent = file_exists($robotsPath)
+            ? file_get_contents($robotsPath)
+            : "User-agent: *\nDisallow:";
+
+        // Sitemap entries preview (all published pages + events)
+        $sitemapEntries = $this->buildSitemapEntries();
+
+        return Inertia::render('Admin/SeoManager', [
+            'settings'       => $settings,
+            'sitemapExists'  => $sitemapExists,
+            'sitemapLastMod' => $sitemapLastMod,
+            'sitemapSize'    => $sitemapSize,
+            'sitemapEntries' => $sitemapEntries,
+            'pageCount'      => $pageCount,
+            'eventCount'     => $eventCount,
+            'robotsContent'  => $robotsContent,
+        ]);
+    }
+
+    /**
+     * Generate and write public/sitemap.xml from all published content.
+     */
+    public function generateSitemap(Request $request)
+    {
+        $baseUrl = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
+        $entries = $this->buildSitemapEntries($baseUrl);
+
+        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . "\n";
+        $xml .= '        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"' . "\n";
+        $xml .= '        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9' . "\n";
+        $xml .= '          http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">' . "\n";
+
+        foreach ($entries as $entry) {
+            $xml .= "  <url>\n";
+            $xml .= "    <loc>" . htmlspecialchars($entry['loc'], ENT_XML1) . "</loc>\n";
+            $xml .= "    <lastmod>" . $entry['lastmod'] . "</lastmod>\n";
+            $xml .= "    <changefreq>" . $entry['changefreq'] . "</changefreq>\n";
+            $xml .= "    <priority>" . $entry['priority'] . "</priority>\n";
+            $xml .= "  </url>\n";
+        }
+
+        $xml .= '</urlset>';
+
+        file_put_contents(public_path('sitemap.xml'), $xml);
+
+        return back()->with('success', 'Sitemap generated successfully with ' . count($entries) . ' URLs.');
+    }
+
+    /**
+     * Serve sitemap.xml publicly (fallback if static file not found).
+     */
+    public function serveSitemap()
+    {
+        $sitemapPath = public_path('sitemap.xml');
+
+        if (file_exists($sitemapPath)) {
+            return response()->file($sitemapPath, ['Content-Type' => 'application/xml']);
+        }
+
+        // Generate on-the-fly if file doesn't exist yet
+        $baseUrl = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
+        $entries = $this->buildSitemapEntries($baseUrl);
+
+        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+
+        foreach ($entries as $entry) {
+            $xml .= "  <url>\n";
+            $xml .= "    <loc>" . htmlspecialchars($entry['loc'], ENT_XML1) . "</loc>\n";
+            $xml .= "    <lastmod>" . $entry['lastmod'] . "</lastmod>\n";
+            $xml .= "    <changefreq>" . $entry['changefreq'] . "</changefreq>\n";
+            $xml .= "    <priority>" . $entry['priority'] . "</priority>\n";
+            $xml .= "  </url>\n";
+        }
+
+        $xml .= '</urlset>';
+
+        return response($xml, 200)->header('Content-Type', 'application/xml');
+    }
+
+    /**
+     * Update robots.txt content.
+     */
+    public function updateRobots(Request $request)
+    {
+        $validated = $request->validate([
+            'robots_content' => 'required|string|max:10000',
+        ]);
+
+        file_put_contents(public_path('robots.txt'), $validated['robots_content']);
+
+        return back()->with('success', 'robots.txt updated successfully.');
+    }
+
+    /**
+     * Update global SEO settings (stored in settings table).
+     */
+    public function updateGlobalSeo(Request $request)
+    {
+        $validated = $request->validate([
+            'site_url'                 => 'nullable|url|max:255',
+            'default_meta_title'       => 'required|string|max:255',
+            'default_meta_description' => 'required|string|max:500',
+            'default_meta_keywords'    => 'nullable|string|max:500',
+            'og_image'                 => 'nullable|string|max:1000',
+            'og_type'                  => 'nullable|string|max:50',
+            'twitter_card'             => 'nullable|string|in:summary,summary_large_image,app,player',
+            'twitter_site'             => 'nullable|string|max:100',
+            'google_analytics_id'      => 'nullable|string|max:50',
+            'google_search_console'    => 'nullable|string|max:200',
+            'bing_search_console'      => 'nullable|string|max:200',
+            'canonical_base_url'       => 'nullable|url|max:255',
+            'noindex_archives'         => 'nullable|in:0,1',
+            'noindex_admin'            => 'nullable|in:0,1',
+        ]);
+
+        foreach ($validated as $key => $value) {
+            Setting::updateOrCreate(
+                ['key' => $key],
+                ['value' => $value ?? '']
+            );
+        }
+
+        cache()->forget('global_settings');
+
+        return back()->with('success', 'Global SEO settings saved successfully.');
+    }
+
+    /**
+     * Ping Google and Bing with the sitemap URL.
+     */
+    public function pingSitemap(Request $request)
+    {
+        $sitemapPath = public_path('sitemap.xml');
+
+        if (!file_exists($sitemapPath)) {
+            return back()->withErrors(['ping' => 'Please generate the sitemap first before pinging search engines.']);
+        }
+
+        $baseUrl    = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
+        $sitemapUrl = $baseUrl . '/sitemap.xml';
+
+        $results = [];
+
+        // Ping Google
+        try {
+            $googleResponse = Http::timeout(10)->get('https://www.google.com/ping', [
+                'sitemap' => $sitemapUrl,
+            ]);
+            $results['google'] = $googleResponse->successful() ? 'success' : 'failed (' . $googleResponse->status() . ')';
+        } catch (\Exception $e) {
+            $results['google'] = 'error';
+        }
+
+        // Ping Bing
+        try {
+            $bingResponse = Http::timeout(10)->get('https://www.bing.com/ping', [
+                'sitemap' => $sitemapUrl,
+            ]);
+            $results['bing'] = $bingResponse->successful() ? 'success' : 'failed (' . $bingResponse->status() . ')';
+        } catch (\Exception $e) {
+            $results['bing'] = 'error';
+        }
+
+        $msg = "Search engine ping sent — Google: {$results['google']} | Bing: {$results['bing']}";
+
+        return back()->with('success', $msg);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Private Helpers
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Build array of sitemap entries from DB content.
+     */
+    private function buildSitemapEntries(string $baseUrl = ''): array
+    {
+        if ($baseUrl === '') {
+            $baseUrl = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
+        }
+
+        $entries = [];
+
+        // ── Core pages ────────────────────────────────────────────────────────
+        $coreRoutes = [
+            ['path' => '/',        'priority' => '1.0', 'changefreq' => 'weekly'],
+            ['path' => '/about',   'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/events',  'priority' => '0.9', 'changefreq' => 'daily'],
+            ['path' => '/contact', 'priority' => '0.7', 'changefreq' => 'yearly'],
+        ];
+
+        foreach ($coreRoutes as $route) {
+            $entries[] = [
+                'loc'        => $baseUrl . $route['path'],
+                'lastmod'    => now()->toDateString(),
+                'changefreq' => $route['changefreq'],
+                'priority'   => $route['priority'],
+                'type'       => 'page',
+            ];
+        }
+
+        // ── Custom dynamic pages ──────────────────────────────────────────────
+        $coreSlugs = ['home', 'about', 'contact', 'events', 'header', 'footer'];
+        $pages = Page::whereNotIn('slug', $coreSlugs)
+                     ->where('status', 'published')
+                     ->select('slug', 'updated_at')
+                     ->get();
+
+        foreach ($pages as $page) {
+            $entries[] = [
+                'loc'        => $baseUrl . '/' . $page->slug,
+                'lastmod'    => $page->updated_at->toDateString(),
+                'changefreq' => 'monthly',
+                'priority'   => '0.8',
+                'type'       => 'page',
+            ];
+        }
+
+        // ── Published events ──────────────────────────────────────────────────
+        $events = Event::where('status', 'published')
+                       ->select('slug', 'updated_at')
+                       ->orderBy('updated_at', 'desc')
+                       ->get();
+
+        foreach ($events as $event) {
+            $entries[] = [
+                'loc'        => $baseUrl . '/events/' . $event->slug,
+                'lastmod'    => $event->updated_at->toDateString(),
+                'changefreq' => 'weekly',
+                'priority'   => '0.7',
+                'type'       => 'event',
+            ];
+        }
+
+        return $entries;
+    }
+}

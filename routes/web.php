@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminSettingController;
 use App\Http\Controllers\AdminMenuController;
 use App\Http\Controllers\AdminMediaController;
 use App\Http\Controllers\AdminSecurityController;
+use App\Http\Controllers\AdminSeoController;
 use App\Http\Controllers\ProfileController;
 
 
@@ -26,6 +27,9 @@ Route::post('/contact/submit', [PublicController::class, 'submitInquiry'])
 
 Route::get('/events', [PublicController::class, 'events'])->name('events.index');
 Route::get('/events/{slug}', [PublicController::class, 'eventDetail'])->name('events.show');
+
+// Public sitemap.xml (dynamic fallback if static file missing)
+Route::get('/sitemap.xml', [AdminSeoController::class, 'serveSitemap'])->name('sitemap');
 
 // Admin Panel Routes (Protected by Auth + Admin Role Check)
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -75,6 +79,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/security', [AdminSecurityController::class, 'index'])->name('security.index');
     Route::post('/security/block-ip', [AdminSecurityController::class, 'blockIp'])->name('security.blockIp');
     Route::post('/security/unblock-ip', [AdminSecurityController::class, 'unblockIp'])->name('security.unblockIp');
+
+    // SEO & Sitemap Manager
+    Route::get('/seo', [AdminSeoController::class, 'index'])->name('seo.index');
+    Route::post('/seo/sitemap/generate', [AdminSeoController::class, 'generateSitemap'])->name('seo.sitemap.generate');
+    Route::put('/seo/robots', [AdminSeoController::class, 'updateRobots'])->name('seo.robots');
+    Route::put('/seo/global', [AdminSeoController::class, 'updateGlobalSeo'])->name('seo.global');
+    Route::post('/seo/ping', [AdminSeoController::class, 'pingSitemap'])->name('seo.ping');
 
     // Profile Management (Standard Breeze)
 
