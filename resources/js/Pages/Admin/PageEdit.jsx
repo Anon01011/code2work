@@ -904,6 +904,9 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             event_categories: {
                 ...base, styles: { ...base.styles, bg_color: '#ffffff', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
                 title: 'Explore Event Categories', subtitle: 'From stadium concerts to bespoke corporate galas.',
+                card_title_color: '#ffffff',
+                card_badge_color: '#b8860b',
+                card_badge_text_color: '#ffffff',
                 categories: [
                     { name: 'Corporate Galas', count: '14 Events', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80' },
                     { name: 'Music & Live Shows', count: '28 Events', image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80' },
@@ -2551,6 +2554,14 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             case 'event_categories': return (<>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Explore Event Categories" /></FL>
                 <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="From corporate galas to live music festivals." /></FL>
+
+                <FL label="Card Custom Colors">
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                        <ColorInput label="Card Title Color" value={block.data.card_title_color || '#ffffff'} onChange={val => handleBlockChange(idx, 'card_title_color', val)} />
+                        <ColorInput label="Card Badge Color" value={block.data.card_badge_color || '#b8860b'} onChange={val => handleBlockChange(idx, 'card_badge_color', val)} />
+                        <ColorInput label="Card Badge Text Color" value={block.data.card_badge_text_color || '#ffffff'} onChange={val => handleBlockChange(idx, 'card_badge_text_color', val)} />
+                    </div>
+                </FL>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', marginTop: '1rem' }}>
                     <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: TEXT_MUTED, fontWeight: 600 }}>Event Categories</span>

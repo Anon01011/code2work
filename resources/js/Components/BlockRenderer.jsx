@@ -2051,7 +2051,7 @@ export default function BlockRenderer({
                         }
 
                         case 'event_categories': {
-                            const { title, subtitle, categories } = block.data || {};
+                            const { title, subtitle, categories, card_title_color, card_badge_color, card_badge_text_color } = block.data || {};
                             const catList = categories || [
                                 { name: 'Corporate Galas', count: '14 Events', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80' },
                                 { name: 'Music & Live Shows', count: '28 Events', image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80' },
@@ -2076,9 +2076,28 @@ export default function BlockRenderer({
                                             }}>
                                                 <img src={cat.image} alt={cat.name} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s ease' }} />
                                                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(18,18,16,0.88) 0%, rgba(18,18,16,0.2) 60%, transparent 100%)' }} />
-                                                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '1.5rem', color: '#ffffff' }}>
-                                                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b8860b', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.25rem' }}>{cat.count}</div>
-                                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)' }}>{cat.name}</h3>
+                                                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '1.5rem', color: card_title_color || '#ffffff' }}>
+                                                    {cat.count && (
+                                                        <div style={{ marginBottom: '0.35rem' }}>
+                                                            <span style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                padding: '0.2rem 0.65rem',
+                                                                borderRadius: '30px',
+                                                                backgroundColor: card_badge_color || 'rgba(184, 134, 11, 0.15)',
+                                                                border: `1px solid ${card_badge_color || 'rgba(184, 134, 11, 0.35)'}`,
+                                                                color: card_badge_text_color || '#ffffff',
+                                                                fontSize: '0.68rem',
+                                                                fontWeight: 700,
+                                                                textTransform: 'uppercase',
+                                                                letterSpacing: '0.08em',
+                                                                backdropFilter: 'blur(4px)'
+                                                            }}>
+                                                                {cat.count}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)', color: card_title_color || '#ffffff' }}>{cat.name}</h3>
                                                 </div>
                                             </Link>
                                         ))}
