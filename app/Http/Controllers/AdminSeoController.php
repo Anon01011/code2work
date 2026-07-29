@@ -18,8 +18,8 @@ class AdminSeoController extends Controller
     {
         $settings = Setting::pluck('value', 'key')->all();
 
-        // Gather sitemap status
-        $sitemapPath    = public_path('sitemap.xml');
+        // Sitemap stored in storage/app/sitemap.xml (always writable by Laravel)
+        $sitemapPath    = storage_path('app/sitemap.xml');
         $sitemapExists  = file_exists($sitemapPath);
         $sitemapLastMod = $sitemapExists ? date('Y-m-d H:i:s', filemtime($sitemapPath)) : null;
         $sitemapSize    = $sitemapExists ? round(filesize($sitemapPath) / 1024, 2) : 0;
@@ -30,13 +30,13 @@ class AdminSeoController extends Controller
                           ->count();
         $eventCount = Event::where('status', 'published')->count();
 
-        // Robots.txt content
-        $robotsPath    = public_path('robots.txt');
+        // Robots.txt stored in storage/app/robots.txt
+        $robotsPath    = storage_path('app/robots.txt');
         $robotsContent = file_exists($robotsPath)
             ? file_get_contents($robotsPath)
-            : "User-agent: *\nDisallow:";
+            : "User-agent: *\nDisallow: /admin/\nDisallow: /login\nDisallow: /register\nAllow: /\n\nSitemap: " . rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/') . '/sitemap.xml';
 
-        // Sitemap entries preview (all published pages + events)
+        // Sitemap entries preview
         $sitemapEntries = $this->buildSitemapEntries();
 
         return Inertia::render('Admin/SeoManager', [
@@ -52,7 +52,8 @@ class AdminSeoController extends Controller
     }
 
     /**
-     * Generate and write public/sitemap.xml from all published content.
+     * Generate and write sitemap.xml to storage/app/ (always writable).
+     * Served publicly via the GET /sitemap.xml route.
      */
     public function generateSitemap(Request $request)
     {
@@ -76,23 +77,29 @@ class AdminSeoController extends Controller
 
         $xml .= '</urlset>';
 
-        file_put_contents(public_path('sitemap.xml'), $xml);
+        // Write to storage/app/ — Laravel process always has write access here
+        file_put_contents(storage_path('app/sitemap.xml'), $xml);
 
         return back()->with('success', 'Sitemap generated successfully with ' . count($entries) . ' URLs.');
     }
 
     /**
-     * Serve sitemap.xml publicly (fallback if static file not found).
+     * Serve sitemap.xml publicly from storage/app/.
+     * Reads from storage (writable) and streams with correct XML headers.
      */
     public function serveSitemap()
     {
-        $sitemapPath = public_path('sitemap.xml');
+        $sitemapPath = storage_path('app/sitemap.xml');
 
+        // Build XML on-the-fly (from storage cache or freshly generated)
         if (file_exists($sitemapPath)) {
-            return response()->file($sitemapPath, ['Content-Type' => 'application/xml']);
+            $xml = file_get_contents($sitemapPath);
+            return response($xml, 200)
+                ->header('Content-Type', 'application/xml; charset=UTF-8')
+                ->header('Cache-Control', 'public, max-age=3600');
         }
 
-        // Generate on-the-fly if file doesn't exist yet
+        // Generate on-the-fly if not yet produced
         $baseUrl = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
         $entries = $this->buildSitemapEntries($baseUrl);
 
@@ -110,7 +117,28 @@ class AdminSeoController extends Controller
 
         $xml .= '</urlset>';
 
-        return response($xml, 200)->header('Content-Type', 'application/xml');
+        return response($xml, 200)
+            ->header('Content-Type', 'application/xml; charset=UTF-8')
+            ->header('Cache-Control', 'public, max-age=3600');
+    }
+
+    /**
+     * Serve robots.txt publicly from storage/app/.
+     */
+    public function getRobots()
+    {
+        $robotsPath = storage_path('app/robots.txt');
+
+        if (file_exists($robotsPath)) {
+            $content = file_get_contents($robotsPath);
+        } else {
+            $baseUrl = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
+            $content = "User-agent: *\nDisallow: /admin/\nDisallow: /login\nDisallow: /register\nAllow: /\n\nSitemap: {$baseUrl}/sitemap.xml";
+        }
+
+        return response($content, 200)
+            ->header('Content-Type', 'text/plain; charset=UTF-8')
+            ->header('Cache-Control', 'public, max-age=3600');
     }
 
     /**
@@ -122,7 +150,8 @@ class AdminSeoController extends Controller
             'robots_content' => 'required|string|max:10000',
         ]);
 
-        file_put_contents(public_path('robots.txt'), $validated['robots_content']);
+        // Write to storage/app/ — always writable by Laravel process
+        file_put_contents(storage_path('app/robots.txt'), $validated['robots_content']);
 
         return back()->with('success', 'robots.txt updated successfully.');
     }
@@ -166,7 +195,7 @@ class AdminSeoController extends Controller
      */
     public function pingSitemap(Request $request)
     {
-        $sitemapPath = public_path('sitemap.xml');
+        $sitemapPath = storage_path('app/sitemap.xml');
 
         if (!file_exists($sitemapPath)) {
             return back()->withErrors(['ping' => 'Please generate the sitemap first before pinging search engines.']);

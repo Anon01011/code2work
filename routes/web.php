@@ -31,6 +31,9 @@ Route::get('/events/{slug}', [PublicController::class, 'eventDetail'])->name('ev
 // Public sitemap.xml (dynamic fallback if static file missing)
 Route::get('/sitemap.xml', [AdminSeoController::class, 'serveSitemap'])->name('sitemap');
 
+// Public robots.txt served dynamically from storage/app/ (bypasses public/ permission issues)
+Route::get('/robots.txt', [AdminSeoController::class, 'getRobots'])->name('robots');
+
 // Admin Panel Routes (Protected by Auth + Admin Role Check)
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // Dashboard
