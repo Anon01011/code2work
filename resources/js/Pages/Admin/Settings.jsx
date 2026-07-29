@@ -95,6 +95,8 @@ export default function Settings({ settingsData }) {
         enable_honeypot_bot_trap: settingsData.enable_honeypot_bot_trap === '0' ? '0' : '1',
         custom_admin_slug:         settingsData.custom_admin_slug         || '',
         admin_login_key:           settingsData.admin_login_key           || '',
+        show_footer_social:       settingsData.show_footer_social !== '0' ? '1' : '0',
+        show_contact_social:      settingsData.show_contact_social !== '0' ? '1' : '0',
     });
 
 
@@ -335,6 +337,10 @@ export default function Settings({ settingsData }) {
                                     <input {...inp} type="url" value={data[field]} onChange={e => setData(field, e.target.value)} placeholder={placeholder} />
                                 </FL>
                             ))}
+                            
+                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: ACCENT, marginTop: '2rem', marginBottom: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem' }}>Visibility Controls</h3>
+                            <ToggleSwitch field="show_footer_social" label="Show Social Links in Footer" hint="Display configured social media links in the website global footer." />
+                            <ToggleSwitch field="show_contact_social" label="Show Social Links in Contact Page" hint="Display social media links in the contact info card on the Contact page." />
                         </div>
                     )}
 

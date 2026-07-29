@@ -64,11 +64,13 @@ class AdminSettingController extends Controller
             'google_search_console'    => 'nullable|string|max:200',
 
             // Social
-            'facebook_link'   => 'nullable|url|max:255',
-            'instagram_link'  => 'nullable|url|max:255',
-            'linkedin_link'   => 'nullable|url|max:255',
-            'youtube_link'    => 'nullable|url|max:255',
-            'twitter_link'    => 'nullable|url|max:255',
+            'facebook_link'       => 'nullable|url|max:255',
+            'instagram_link'      => 'nullable|url|max:255',
+            'linkedin_link'       => 'nullable|url|max:255',
+            'youtube_link'        => 'nullable|url|max:255',
+            'twitter_link'        => 'nullable|url|max:255',
+            'show_footer_social'  => 'nullable|in:0,1',
+            'show_contact_social' => 'nullable|in:0,1',
 
             // SMTP
             'smtp_host'       => 'nullable|string|max:255',
