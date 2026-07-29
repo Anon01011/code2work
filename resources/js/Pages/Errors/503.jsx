@@ -150,17 +150,19 @@ export default function Error503({ message }) {
             {/* Main Headline */}
             <h2 style={{
                 zIndex: 10,
+                color: '#fcfbfa',
                 fontSize: 'clamp(1.4rem, 4vw, 2.5rem)',
                 fontWeight: 700,
                 margin: '0 0 1rem 0',
-                letterSpacing: '-0.01em'
+                letterSpacing: '-0.01em',
+                fontFamily: 'Cormorant Garamond, serif'
             }}>
                 We'll Be Right Back
             </h2>
 
             <p style={{
                 zIndex: 10,
-                color: 'var(--text-secondary, #9e9e96)',
+                color: '#aaa9a5',
                 fontSize: 'clamp(0.88rem, 2vw, 1.05rem)',
                 lineHeight: 1.65,
                 maxWidth: '580px',
