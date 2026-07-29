@@ -10,6 +10,7 @@ use App\Http\Controllers\AdminMenuController;
 use App\Http\Controllers\AdminMediaController;
 use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\AdminSeoController;
+use App\Http\Controllers\AdminProfileController;
 use App\Http\Controllers\ProfileController;
 
 
@@ -90,11 +91,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::put('/seo/global', [AdminSeoController::class, 'updateGlobalSeo'])->name('seo.global');
     Route::post('/seo/ping', [AdminSeoController::class, 'pingSitemap'])->name('seo.ping');
 
-    // Profile Management (Standard Breeze)
-
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Admin Profile, Password & User Management
+    Route::get('/profile', [AdminProfileController::class, 'index'])->name('profile.index');
+    Route::patch('/profile', [AdminProfileController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile/password', [AdminProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('/profile/users', [AdminProfileController::class, 'storeAdmin'])->name('profile.users.store');
+    Route::put('/profile/users/{id}/password', [AdminProfileController::class, 'updateAdminPassword'])->name('profile.users.password');
+    Route::delete('/profile/users/{id}', [AdminProfileController::class, 'deleteAdmin'])->name('profile.users.destroy');
 });
 
 // Redirect legacy dashboard to new admin panel

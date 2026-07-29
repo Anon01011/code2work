@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { 
     LayoutDashboard, Layers, Menu as MenuIcon, Calendar, 
     MessageSquare, Settings as SettingsIcon, ShieldCheck, ExternalLink, 
-    Sun, Moon, LogOut, ChevronLeft, ChevronRight, Search
+    Sun, Moon, LogOut, ChevronLeft, ChevronRight, Search, User
 } from 'lucide-react';
 
 
@@ -58,14 +58,15 @@ export default function AdminLayout({ children }) {
     }, [flash]);
 
     const navItems = [
-        { label: 'Dashboard',      url: '/admin',          icon: LayoutDashboard, exact: true },
-        { label: 'Pages Manager',  url: '/admin/pages',    icon: Layers },
-        { label: 'SEO & Sitemap',  url: '/admin/seo',      icon: Search },
-        { label: 'Menus Manager',  url: '/admin/menus',    icon: MenuIcon },
-        { label: 'Events Manager', url: '/admin/events',   icon: Calendar },
-        { label: 'Inquiries',      url: '/admin/inquiries', icon: MessageSquare },
+        { label: 'Dashboard',        url: '/admin',          icon: LayoutDashboard, exact: true },
+        { label: 'Pages Manager',    url: '/admin/pages',    icon: Layers },
+        { label: 'SEO & Sitemap',    url: '/admin/seo',      icon: Search },
+        { label: 'Menus Manager',    url: '/admin/menus',    icon: MenuIcon },
+        { label: 'Events Manager',   url: '/admin/events',   icon: Calendar },
+        { label: 'Inquiries',        url: '/admin/inquiries', icon: MessageSquare },
         { label: 'Security & Audit', url: '/admin/security', icon: ShieldCheck },
-        { label: 'Settings',       url: '/admin/settings', icon: SettingsIcon },
+        { label: 'Admin Profile',    url: '/admin/profile',  icon: User },
+        { label: 'Settings',         url: '/admin/settings', icon: SettingsIcon },
     ];
 
     return (
@@ -154,9 +155,18 @@ export default function AdminLayout({ children }) {
                 {/* Sidebar Footer */}
                 <div className="admin-sidebar-footer">
                     {!isCollapsed && (
-                        <div className="user-info-text" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Admin: {auth?.user?.name}
-                        </div>
+                        <Link
+                            href="/admin/profile"
+                            className="user-info-text"
+                            style={{
+                                display: 'block', fontSize: '0.8rem', color: 'var(--accent-gold-light)',
+                                textDecoration: 'none', marginBottom: '0.75rem', whiteSpace: 'nowrap',
+                                overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600,
+                            }}
+                            title="Edit Profile & Security"
+                        >
+                            👤 {auth?.user?.name}
+                        </Link>
                     )}
                     <Link 
                         href="/logout" 
