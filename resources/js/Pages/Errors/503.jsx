@@ -1,32 +1,34 @@
 import React from 'react';
 import { Head, usePage } from '@inertiajs/react';
+import ThemeProvider from '@/Components/ThemeProvider';
 import { Wrench, RefreshCw, Calendar, Clock, Sparkles, Heart } from 'lucide-react';
 
 export default function Error503({ message }) {
     const { settings } = usePage().props;
-    const accentColor = settings?.primary_color || '#c5a880';
-    const siteName = settings?.site_name || 'Lumira Media';
+    const accentColor = settings?.primary_color || '#ff0000';
+    const siteName = settings?.site_name || 'CODE2WORK';
 
-    const formattedMessage = message || 'Our website is currently undergoing scheduled maintenance to upgrade systems and improve performance. We will be back online shortly.';
+    const formattedMessage = message || 'CODE2WORK is currently undergoing scheduled maintenance to upgrade systems and improve performance. We will be back online shortly.';
 
     return (
         <div style={{
             minHeight: '100vh',
             width: '100vw',
-            background: '#0d0b09',
+            background: 'var(--hero-surface, #0f172a)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             position: 'relative',
             overflow: 'hidden',
-            fontFamily: 'Montserrat, sans-serif',
-            color: '#fcfbfa',
+            fontFamily: 'var(--font-body)',
+            color: '#f8fafc',
             boxSizing: 'border-box',
             padding: '4rem 2rem',
             textAlign: 'center'
         }}>
-            <Head title="Scheduled Maintenance | Lumira" />
+            <Head title="Scheduled Maintenance | CODE2WORK" />
+            <ThemeProvider />
 
             {/* Keyframe Animation & Responsiveness Styles */}
             <style>{`
@@ -50,7 +52,7 @@ export default function Error503({ message }) {
                 .floating-particle {
                     position: absolute;
                     border-radius: 50%;
-                    background: radial-gradient(circle, rgba(197, 168, 128, 0.8) 0%, rgba(197, 168, 128, 0) 70%);
+                    background: radial-gradient(circle, var(--accent-gold) 0%, transparent 70%);
                     pointer-events: none;
                     animation: particleRise linear infinite;
                 }
@@ -80,7 +82,7 @@ export default function Error503({ message }) {
                 width: '100%',
                 maxWidth: '1100px',
                 height: '750px',
-                background: `radial-gradient(circle at 50% 30%, rgba(197, 168, 128, 0.22) 0%, rgba(197, 168, 128, 0.04) 55%, rgba(0,0,0,0) 80%)`,
+                background: `radial-gradient(circle at 50% 30%, var(--accent-gold-subtle) 0%, transparent 80%)`,
                 pointerEvents: 'none',
                 animation: 'pulseSpotlight 8s ease-in-out infinite'
             }} />
@@ -116,15 +118,15 @@ export default function Error503({ message }) {
                 gap: '0.5rem',
                 padding: '0.45rem 1.1rem',
                 borderRadius: '50px',
-                background: 'rgba(197, 168, 128, 0.08)',
-                border: '1px solid rgba(197, 168, 128, 0.25)',
+                background: 'var(--accent-gold-subtle)',
+                border: '1px solid var(--accent-soft-border)',
                 color: accentColor,
                 fontSize: '0.78rem',
                 fontWeight: 700,
                 letterSpacing: '0.12em',
                 textTransform: 'uppercase',
                 marginBottom: '1.5rem',
-                boxShadow: '0 4px 12px rgba(197, 168, 128, 0.1)'
+                boxShadow: '0 4px 12px var(--accent-gold-subtle)'
             }}>
                 <Wrench size={14} color={accentColor} />
                 <span>Scheduled Maintenance • Underway</span>
@@ -142,7 +144,7 @@ export default function Error503({ message }) {
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 letterSpacing: '-0.03em',
-                filter: 'drop-shadow(0 15px 35px rgba(197, 168, 128, 0.25))'
+                filter: 'drop-shadow(0 15px 35px var(--accent-soft-border))'
             }}>
                 503
             </h1>
@@ -181,8 +183,8 @@ export default function Error503({ message }) {
                         alignItems: 'center',
                         gap: '0.6rem',
                         padding: '0.9rem 2.2rem',
-                        background: accentColor,
-                        color: '#0d0b09',
+                        background: 'var(--btn-primary-bg, var(--accent-gold))',
+                        color: 'var(--btn-primary-text, #ffffff)',
                         border: 'none',
                         borderRadius: '8px',
                         fontWeight: 700,
@@ -191,16 +193,16 @@ export default function Error503({ message }) {
                         transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
                         letterSpacing: '0.08em',
                         textTransform: 'uppercase',
-                        boxShadow: `0 8px 30px rgba(197, 168, 128, 0.25)`,
+                        boxShadow: '0 8px 30px var(--accent-soft-border)',
                         outline: 'none'
                     }}
                     onMouseEnter={e => {
                         e.currentTarget.style.transform = 'translateY(-3px)';
-                        e.currentTarget.style.boxShadow = `0 12px 35px rgba(197, 168, 128, 0.45)`;
+                        e.currentTarget.style.boxShadow = '0 12px 35px var(--accent-soft-border)';
                     }}
                     onMouseLeave={e => {
                         e.currentTarget.style.transform = 'translateY(0px)';
-                        e.currentTarget.style.boxShadow = `0 8px 30px rgba(197, 168, 128, 0.25)`;
+                        e.currentTarget.style.boxShadow = '0 8px 30px var(--accent-soft-border)';
                     }}
                 >
                     <span className="refresh-icon" style={{ display: 'inline-block' }}>

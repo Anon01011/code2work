@@ -8,7 +8,7 @@ export default function About({ page }) {
         <PublicLayout page={page}>
 
             <Head>
-                <title>{page.meta_title || 'About Us'}</title>
+                <title>{page.meta_title || 'About Us | CODE2WORK'}</title>
                 <meta name="description" content={page.meta_description || ''} />
                 <meta name="keywords" content={page.meta_keywords || ''} />
             </Head>

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Mail, Trash2, Inbox, Search, User, Clock, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Mail, Trash2, Inbox, Search, User, Clock, ArrowLeft, Phone, GraduationCap, ArrowRight } from 'lucide-react';
 
-export default function InquiriesList({ inquiries }) {
+export default function InquiriesList({ inquiries = [], existingStudentsByEmail = {} }) {
     const [selectedId, setSelectedId] = useState(inquiries[0]?.id || null);
     const [search, setSearch] = useState('');
     const [showMobileDetails, setShowMobileDetails] = useState(false);
@@ -23,8 +23,8 @@ export default function InquiriesList({ inquiries }) {
     const handleSelect = (id) => {
         setSelectedId(id);
         const inquiry = inquiries.find(i => i.id === id);
-        
-        if (inquiry && inquiry.status !== 'read') {
+
+        if (inquiry && inquiry.status === 'unread') {
             router.patch(`/admin/inquiries/${id}/read`, {}, { preserveScroll: true });
         }
 
@@ -45,7 +45,7 @@ export default function InquiriesList({ inquiries }) {
         }
     };
 
-    const unreadCount = inquiries.filter(i => i.status !== 'read').length;
+    const unreadCount = inquiries.filter(i => i.status === 'unread').length;
 
     return (
         <AdminLayout>
@@ -123,7 +123,8 @@ export default function InquiriesList({ inquiries }) {
                         <div style={{ flex: 1, overflowY: 'auto' }}>
                             {filteredInquiries.map((inquiry) => {
                                 const isSelected = selectedId === inquiry.id;
-                                const isUnread = inquiry.status !== 'read';
+                                const isUnread = inquiry.status === 'unread';
+                                const isEnrolled = inquiry.status === 'enrolled';
                                 return (
                                     <div 
                                         key={inquiry.id} 
@@ -155,8 +156,9 @@ export default function InquiriesList({ inquiries }) {
                                             {inquiry.subject}
                                         </div>
 
-                                        <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {inquiry.message}
+                                        <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', justifyContent: 'space-between', gap: '0.4rem' }}>
+                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{inquiry.course?.title ? `[${inquiry.course.title}] ` : ''}{inquiry.message}</span>
+                                            {isEnrolled && <span style={{ color: '#10b981', fontWeight: 700, flexShrink: 0 }}>Enrolled</span>}
                                         </div>
                                     </div>
                                 );
@@ -185,7 +187,7 @@ export default function InquiriesList({ inquiries }) {
                                 {/* Header Info Bar */}
                                 <div style={{ 
                                     display: 'flex', 
-                                    justify: 'space-between', 
+                                    justifyContent: 'space-between', 
                                     alignItems: 'flex-start', 
                                     borderBottom: '1px solid var(--border-color)', 
                                     paddingBottom: '1rem', 
@@ -210,11 +212,57 @@ export default function InquiriesList({ inquiries }) {
                                                 <Clock size={12} />
                                                 {new Date(activeInquiry.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                             </span>
+                                            {activeInquiry.phone && (
+                                                <>
+                                                    <span>•</span>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                                        <Phone size={12} /> {activeInquiry.phone}
+                                                    </span>
+                                                </>
+                                            )}
+                                            {activeInquiry.course?.title && (
+                                                <>
+                                                    <span>•</span>
+                                                    <span className="badge badge-info" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                                        <GraduationCap size={12} /> {activeInquiry.course.title}
+                                                    </span>
+                                                </>
+                                            )}
+                                            {activeInquiry.status === 'enrolled' && (
+                                                <span className="badge badge-success">Enrolled</span>
+                                            )}
                                         </div>
                                     </div>
 
                                     {/* Compact Action Buttons */}
-                                    <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
+                                    <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0, flexWrap: 'wrap' }}>
+                                        {(() => {
+                                            if (activeInquiry.converted_user_id) {
+                                                return (
+                                                    <Link
+                                                        href={`/admin/lms/students/${activeInquiry.converted_user_id}`}
+                                                        className="btn btn-primary btn-small"
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
+                                                    >
+                                                        <GraduationCap size={13} /> View Enrolled Student <ArrowRight size={12} />
+                                                    </Link>
+                                                );
+                                            }
+                                            const existingStudent = existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()];
+                                            return (
+                                                <Link
+                                                    href={existingStudent
+                                                        ? `/admin/lms/students/${existingStudent.id}?inquiry_id=${activeInquiry.id}`
+                                                        : `/admin/lms/students/create?inquiry_id=${activeInquiry.id}`}
+                                                    className="btn btn-primary btn-small"
+                                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
+                                                >
+                                                    <GraduationCap size={13} />
+                                                    {existingStudent ? 'Assign Enrollment' : 'Proceed to Enroll'}
+                                                    <ArrowRight size={12} />
+                                                </Link>
+                                            );
+                                        })()}
                                         <a 
                                             href={`mailto:${activeInquiry.email}?subject=RE: ${activeInquiry.subject}`} 
                                             style={{
@@ -339,10 +387,27 @@ export default function InquiriesList({ inquiries }) {
                                 {activeInquiry.message}
                             </div>
 
-                            <div style={{ marginTop: '1.25rem' }}>
+                            <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                {activeInquiry.converted_user_id ? (
+                                    <Link
+                                        href={`/admin/lms/students/${activeInquiry.converted_user_id}`}
+                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.7rem', borderRadius: '8px', background: '#10b981', color: '#fff', fontSize: '0.85rem', fontWeight: 700, textDecoration: 'none' }}
+                                    >
+                                        <GraduationCap size={15} /> View Enrolled Student &rarr;
+                                    </Link>
+                                ) : (
+                                    <Link
+                                        href={existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()]
+                                            ? `/admin/lms/students/${existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()].id}?inquiry_id=${activeInquiry.id}`
+                                            : `/admin/lms/students/create?inquiry_id=${activeInquiry.id}`}
+                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.7rem', borderRadius: '8px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: '#fff', fontSize: '0.85rem', fontWeight: 700, textDecoration: 'none' }}
+                                    >
+                                        <GraduationCap size={15} /> {existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()] ? 'Assign Enrollment' : 'Proceed to Enroll Student'} &rarr;
+                                    </Link>
+                                )}
                                 <a 
                                     href={`mailto:${activeInquiry.email}?subject=RE: ${activeInquiry.subject}`} 
-                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.7rem', borderRadius: '8px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: '#fff', fontSize: '0.85rem', fontWeight: 600, textDecoration: 'none' }}
+                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600, textDecoration: 'none' }}
                                 >
                                     <Mail size={15} /> Reply via Email
                                 </a>

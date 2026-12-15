@@ -6,9 +6,9 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, GraduationCap } from 'lucide-react';
 
-export default function Login({ status, canResetPassword }) {
+export default function Login({ status, canResetPassword, canRegister = true }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -17,7 +17,6 @@ export default function Login({ status, canResetPassword }) {
     });
 
     const [showPassword, setShowPassword] = useState(false);
-
 
     useEffect(() => {
         return () => {
@@ -31,26 +30,34 @@ export default function Login({ status, canResetPassword }) {
     };
 
     return (
-        <GuestLayout>
-            <Head title="Admin Login Gateway" />
+        <GuestLayout portalLabel="Student Learning Portal">
+            <Head title="Student Login | CODE2WORK" />
 
-            <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '1.4rem', color: 'var(--accent-gold)', letterSpacing: '0.15em', marginBottom: '0.5rem' }}>
-                    ADMINISTRATIVE GATEWAY
+            <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+                <div style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                    padding: '0.3rem 0.8rem', borderRadius: '20px',
+                    background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)',
+                    fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em',
+                    marginBottom: '0.75rem',
+                }}>
+                    <GraduationCap size={14} /> Student Portal
+                </div>
+                <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    Student Portal Login
                 </h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', letterSpacing: '0.05em' }}>
-                    Lumira Media SaaS CMS Controller
+                <p style={{ color: 'var(--text-secondary, #475569)', fontSize: '0.84rem' }}>
+                    Access your courses, assignments, live projects, and certificates.
                 </p>
             </div>
 
             {status && (
-                <div style={{ padding: '0.75rem', backgroundColor: 'rgba(50,200,50,0.1)', border: '1px solid rgba(50,200,50,0.3)', color: '#a3eba3', borderRadius: 'var(--border-radius)', marginBottom: '1.5rem', fontSize: '0.85rem', textAlign: 'center' }}>
+                <div style={{ padding: '0.75rem', backgroundColor: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', borderRadius: '8px', marginBottom: '1.25rem', fontSize: '0.85rem', textAlign: 'center' }}>
                     {status}
                 </div>
             )}
 
             <form onSubmit={submit}>
-                {/* Honeypot field - invisible to humans, tricks bots */}
                 <input
                     type="text"
                     name="website"
@@ -62,8 +69,7 @@ export default function Login({ status, canResetPassword }) {
                 />
 
                 <div className="form-group">
-
-                    <InputLabel htmlFor="email" value="Admin Email" />
+                    <InputLabel htmlFor="email" value="Email Address" />
                     <TextInput
                         id="email"
                         type="email"
@@ -72,22 +78,14 @@ export default function Login({ status, canResetPassword }) {
                         className="mt-1 block w-full"
                         autoComplete="username"
                         isFocused={true}
+                        placeholder="you@code2work.io"
                         onChange={(e) => setData('email', e.target.value)}
                         required
                     />
                     <InputError message={errors.email} />
                 </div>
 
-                <div className="form-group" style={{ marginTop: '1.25rem' }}>
-                    <style>{`
-                        .password-toggle-btn {
-                            color: var(--text-secondary);
-                            transition: color 0.2s ease-in-out;
-                        }
-                        .password-toggle-btn:hover {
-                            color: var(--accent-gold) !important;
-                        }
-                    `}</style>
+                <div className="form-group" style={{ marginTop: '1.1rem' }}>
                     <InputLabel htmlFor="password" value="Password" />
                     <div style={{ position: 'relative' }}>
                         <TextInput
@@ -104,42 +102,27 @@ export default function Login({ status, canResetPassword }) {
                         <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
-                            className="password-toggle-btn"
                             style={{
-                                position: 'absolute',
-                                right: '0.75rem',
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                background: 'none',
-                                border: 'none',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '0.25rem',
+                                position: 'absolute', right: '0.75rem', top: '50%',
+                                transform: 'translateY(-50%)', background: 'none', border: 'none',
+                                cursor: 'pointer', color: 'var(--text-secondary)', display: 'flex',
                             }}
                             title={showPassword ? 'Hide password' : 'Show password'}
                         >
-                            {showPassword ? (
-                                <EyeOff size={18} />
-                            ) : (
-                                <Eye size={18} />
-                            )}
+                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                     </div>
                     <InputError message={errors.password} />
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.25rem' }}>
                     <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
                         <Checkbox
                             name="remember"
                             checked={data.remember}
-                            onChange={(e) =>
-                                setData('remember', e.target.checked)
-                            }
+                            onChange={(e) => setData('remember', e.target.checked)}
                         />
-                        <span style={{ marginLeft: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        <span style={{ marginLeft: '0.5rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
                             Remember me
                         </span>
                     </label>
@@ -147,18 +130,27 @@ export default function Login({ status, canResetPassword }) {
                     {canResetPassword && (
                         <Link
                             href={route('password.request')}
-                            style={{ color: 'var(--accent-gold)', fontSize: '0.8rem', textDecoration: 'underline' }}
+                            style={{ color: 'var(--accent-gold)', fontSize: '0.82rem', fontWeight: 600 }}
                         >
                             Forgot password?
                         </Link>
                     )}
                 </div>
 
-                <div style={{ marginTop: '2rem' }}>
+                <div style={{ marginTop: '1.75rem' }}>
                     <PrimaryButton style={{ width: '100%', cursor: 'pointer', display: 'flex', justifyContent: 'center' }} disabled={processing}>
-                        {processing ? 'Verifying Gateway...' : 'Enter Admin Panel'}
+                        {processing ? 'Signing In...' : 'Sign In to Portal'}
                     </PrimaryButton>
                 </div>
+
+                {canRegister && (
+                    <div style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                        New to CODE2WORK?{' '}
+                        <Link href={route('register')} style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>
+                            Create Student Account
+                        </Link>
+                    </div>
+                )}
             </form>
         </GuestLayout>
     );

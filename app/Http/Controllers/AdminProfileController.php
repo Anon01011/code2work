@@ -20,8 +20,9 @@ class AdminProfileController extends Controller
     {
         $user = $request->user();
 
-        // Fetch all admin accounts
-        $adminUsers = User::orderBy('created_at', 'desc')
+        // Fetch all admin accounts strictly
+        $adminUsers = User::where('is_admin', true)
+            ->orderBy('created_at', 'desc')
             ->select('id', 'name', 'email', 'is_admin', 'created_at', 'email_verified_at')
             ->get();
 
@@ -105,7 +106,7 @@ class AdminProfileController extends Controller
      */
     public function updateAdminPassword(Request $request, $id)
     {
-        $targetUser = User::findOrFail($id);
+        $targetUser = User::where('is_admin', true)->findOrFail($id);
 
         $validated = $request->validate([
             'password' => ['required', Password::defaults(), 'confirmed'],
@@ -129,12 +130,13 @@ class AdminProfileController extends Controller
             return back()->withErrors(['user' => 'You cannot delete your own active admin account while logged in.']);
         }
 
+        $targetUser = User::where('is_admin', true)->findOrFail($id);
+
         $totalAdmins = User::where('is_admin', true)->count();
         if ($totalAdmins <= 1) {
             return back()->withErrors(['user' => 'System protection: Cannot delete the primary sole admin account.']);
         }
 
-        $targetUser = User::findOrFail($id);
         $targetUser->delete();
 
         return back()->with('success', "Admin user '{$targetUser->name}' deleted.");

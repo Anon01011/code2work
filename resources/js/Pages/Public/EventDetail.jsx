@@ -20,7 +20,10 @@ export default function EventDetail({ event }) {
 
     const handleBooking = (e) => {
         e.preventDefault();
-        setBookingSuccess(true);
+        post(`/events/${event.slug}/register`, {
+            preserveScroll: true,
+            onSuccess: () => setBookingSuccess(true),
+        });
     };
 
     const handleShare = () => {
@@ -47,7 +50,7 @@ export default function EventDetail({ event }) {
     return (
         <PublicLayout>
             <Head>
-                <title>{event.meta_title || `${event.title} — Lumira Productions`}</title>
+                <title>{event.meta_title || `${event.title} | CODE2WORK`}</title>
                 <meta name="description" content={event.meta_description || event.description || ''} />
                 <meta name="keywords" content={event.meta_keywords || ''} />
                 <meta property="og:title" content={event.title} />
@@ -78,7 +81,7 @@ export default function EventDetail({ event }) {
                 }} />
                 <div style={{
                     position: 'absolute', top: 0, right: 0, width: '60%', height: '100%', zIndex: 1,
-                    background: 'radial-gradient(ellipse at 85% 20%, rgba(184,134,11,0.2) 0%, transparent 65%)',
+                    background: 'radial-gradient(ellipse at 85% 20%, var(--accent-gold-subtle) 0%, transparent 65%)',
                     pointerEvents: 'none',
                 }} />
 
@@ -91,18 +94,18 @@ export default function EventDetail({ event }) {
                             fontSize: '0.85rem', fontWeight: 800, textTransform: 'uppercase',
                             letterSpacing: '0.08em',
                             transition: 'all 0.2s', textShadow: '0 2px 10px rgba(0,0,0,0.9)',
-                            background: 'rgba(18,18,16,0.75)', backdropFilter: 'blur(8px)',
-                            padding: '0.4rem 0.85rem', borderRadius: '30px', border: '1px solid rgba(184,134,11,0.4)',
+                            background: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(8px)',
+                            padding: '0.4rem 0.85rem', borderRadius: '30px', border: '1px solid var(--accent-soft-border)',
                         }}
-                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-gold, #b8860b)'}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(184,134,11,0.4)'}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-gold)'}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--accent-soft-border)'}
                         >
-                            <ArrowLeft size={15} color="var(--accent-gold, #b8860b)" /> Back to Productions
+                            <ArrowLeft size={15} style={{ color: 'var(--accent-gold-bright)' }} /> Back to Workshops
                         </Link>
 
                         {/* Event badge */}
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.4rem 0.9rem', borderRadius: '30px', backgroundColor: 'rgba(197,168,128,0.18)', border: '1px solid rgba(197,168,128,0.4)', color: '#d6c29a', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', backdropFilter: 'blur(6px)' }}>
-                            <Sparkles size={12} color="#d6c29a" /> Lumira Experience
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.4rem 0.9rem', borderRadius: '30px', backgroundColor: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', backdropFilter: 'blur(6px)' }}>
+                            <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> CODE2WORK Live Session
                         </div>
                     </div>
 
@@ -137,14 +140,14 @@ export default function EventDetail({ event }) {
                         <a href="#booking" style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                             padding: '0.75rem 1.75rem',
-                            background: 'var(--accent-gold, #c5a880)',
-                            color: '#161107', borderRadius: '10px', textDecoration: 'none',
+                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                            color: 'var(--btn-primary-text, #ffffff)', borderRadius: '10px', textDecoration: 'none',
                             fontWeight: 700, fontSize: '0.88rem', letterSpacing: '0.06em', textTransform: 'uppercase',
-                            boxShadow: '0 4px 16px rgba(197,168,128,0.35)',
+                            boxShadow: '0 4px 16px var(--accent-soft-border)',
                             transition: 'all 0.2s',
                         }}
-                            onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(197,168,128,0.45)'; }}
-                            onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(197,168,128,0.35)'; }}
+                            onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 24px var(--accent-soft-border)'; }}
+                            onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 16px var(--accent-soft-border)'; }}
                         >
                             <Ticket size={15} /> Reserve My Pass
                         </a>
@@ -174,15 +177,15 @@ export default function EventDetail({ event }) {
                         {/* About section */}
                         <div style={{ marginBottom: '3rem' }}>
                             <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary, #1a1a18)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <Zap size={20} color="var(--accent-gold, #b8860b)" /> About the Production
+                                <Zap size={20} style={{ color: 'var(--accent-gold)' }} /> About This Workshop
                             </h2>
                             <div style={{
-                                color: 'var(--text-secondary, #555550)', fontSize: '1.05rem', lineHeight: 1.85,
+                                color: 'var(--text-secondary, #475569)', fontSize: '1.05rem', lineHeight: 1.85,
                                 whiteSpace: 'pre-line',
-                                borderLeft: '3px solid var(--accent-gold, rgba(184,134,11,0.4))',
+                                borderLeft: '3px solid var(--accent-gold)',
                                 paddingLeft: '1.5rem',
                             }}>
-                                {event.description || 'Join us for an immersive audio-visual journey crafted by Lumira design artists. This production merges cutting-edge technology with artistic vision to create an experience you will not forget.'}
+                                {event.description || 'Join us for a live hands-on engineering session hosted by CODE2WORK mentors.'}
                             </div>
                         </div>
 
@@ -397,22 +400,22 @@ export default function EventDetail({ event }) {
                                                 outline: 'none', resize: 'vertical', fontFamily: 'inherit',
                                                 transition: 'border-color 0.2s',
                                             }}
-                                            onFocus={e => e.currentTarget.style.borderColor = 'rgba(197,168,128,0.5)'}
+                                            onFocus={e => e.currentTarget.style.borderColor = 'var(--accent-gold)'}
                                             onBlur={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'}
                                         />
                                     </div>
 
                                     <button type="submit" style={{
                                         padding: '0.85rem',
-                                        background: 'linear-gradient(135deg, #c5a880, #b3976f)',
-                                        color: '#111', borderRadius: '10px', border: 'none',
+                                        background: 'var(--btn-primary-bg, var(--brand-gradient))',
+                                        color: 'var(--btn-primary-text, #ffffff)', borderRadius: '10px', border: 'none',
                                         fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer',
                                         letterSpacing: '0.06em', textTransform: 'uppercase',
                                         transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
-                                        boxShadow: '0 4px 12px rgba(197,168,128,0.25)',
+                                        boxShadow: '0 4px 12px var(--accent-soft-border)',
                                     }}
-                                        onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 18px rgba(197,168,128,0.35)'; }}
-                                        onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(197,168,128,0.25)'; }}
+                                        onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 18px var(--accent-soft-border)'; }}
+                                        onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 12px var(--accent-soft-border)'; }}
                                     >
                                         <Ticket size={15} /> Confirm VIP Reservation
                                     </button>
@@ -422,9 +425,9 @@ export default function EventDetail({ event }) {
                             {/* Trust badges */}
                             <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                                 {[
-                                    { icon: <ShieldCheck size={14} color="#c5a880" />, text: 'Guaranteed Lumira Entry & Hospitality Pass' },
-                                    { icon: <Sparkles size={14} color="#c5a880" />, text: 'Exclusive VIP concierge support' },
-                                    { icon: <CheckCircle2 size={14} color="#22c55e" />, text: 'Instant confirmation email' },
+                                    { icon: <ShieldCheck size={14} style={{ color: 'var(--accent-gold)' }} />, text: 'Guaranteed CODE2WORK Workshop Seat' },
+                                    { icon: <Sparkles size={14} style={{ color: 'var(--accent-gold)' }} />, text: 'Live Q&A with Senior Engineering Mentors' },
+                                    { icon: <CheckCircle2 size={14} color="#22c55e" />, text: 'Includes post-session code & slides' },
                                 ].map(({ icon, text }) => (
                                     <div key={text} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#888', fontSize: '0.78rem' }}>
                                         {icon} {text}
@@ -440,8 +443,8 @@ export default function EventDetail({ event }) {
             {shareToast && (
                 <div style={{
                     position: 'fixed', bottom: '2rem', right: '2rem', zIndex: 9999,
-                    background: '#1a1a18', border: '1px solid rgba(197,168,128,0.3)',
-                    color: '#c5a880', padding: '0.75rem 1.25rem', borderRadius: '10px',
+                    background: '#1a1a18', border: '1px solid var(--accent-soft-border)',
+                    color: 'var(--accent-gold-bright)', padding: '0.75rem 1.25rem', borderRadius: '10px',
                     fontSize: '0.85rem', fontWeight: 600,
                     boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
                     animation: 'elemSlideUp 0.3s forwards',

@@ -2,11 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Setting;
 use Closure;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Schema;
-use App\Models\Setting;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckMaintenanceMode
 {
@@ -15,16 +15,25 @@ class CheckMaintenanceMode
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $settings = cache()->remember('global_settings', 300, function () {
+        $maintenanceMode = cache()->remember('maintenance_mode_flag', 300, function () {
             if (Schema::hasTable('settings')) {
-                return Setting::pluck('value', 'key')->all();
+                return Setting::where('key', 'maintenance_mode')->value('value') ?? '0';
             }
-            return [];
+
+            return '0';
         });
 
-        if (!empty($settings['maintenance_mode']) && $settings['maintenance_mode'] === '1') {
-            // Exclude admin panel, authentication routes, and system routes
+        if ($maintenanceMode === '1') {
+            $customAdminSlug = Schema::hasTable('settings')
+                ? trim((string) Setting::getValue('custom_admin_slug', ''), '/')
+                : '';
+
+            $isCustomAdmin = $customAdminSlug !== '' && $customAdminSlug !== 'admin'
+                && ($request->is($customAdminSlug) || $request->is($customAdminSlug . '/*'));
+
+            // Exclude admin panel (including custom admin slug), authentication routes, and system routes
             if ($request->is('admin*') ||
+                $isCustomAdmin ||
                 $request->is('login*') ||
                 $request->is('logout*') ||
                 $request->is('register*') ||
@@ -37,7 +46,7 @@ class CheckMaintenanceMode
 
             return inertia('Errors/503', [
                 'status' => 503,
-                'message' => 'Our site is currently undergoing scheduled maintenance to improve services. We will be back online shortly.'
+                'message' => 'CODE2WORK is currently undergoing scheduled maintenance to upgrade our learning platform. We will be back online shortly.',
             ])
             ->toResponse($request)
             ->setStatusCode(503);

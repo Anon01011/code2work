@@ -5,10 +5,11 @@ import {
     LayoutTemplate, Calendar, Mail, Eye, FileText, ShieldCheck, Search,
     Activity, CheckCircle2, AlertTriangle, XCircle, Clock, ArrowRight,
     TrendingUp, Globe, Zap, Star, Users, BarChart3, Settings, Plus,
-    ExternalLink, RefreshCw, Shield, Server, Database, Lock, Wifi
+    ExternalLink, RefreshCw, Shield, Server, Database, Lock, Wifi,
+    GraduationCap, BookOpen, UserCheck
 } from 'lucide-react';
 
-const ACCENT = '#c5a880';
+const ACCENT = 'var(--accent-gold, #ff0000)';
 
 // Health status helpers
 const StatusIcon = ({ status }) => {
@@ -119,20 +120,30 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                     <p style={{ color: 'var(--text-secondary, #666660)', fontSize: '0.78rem', margin: '0.2rem 0 0 0' }}>Welcome back, Administrator · {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <Link href="/admin/events/create" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.85rem', background: ACCENT, color: '#111', borderRadius: '6px', textDecoration: 'none', fontWeight: 700, fontSize: '0.75rem' }}>
-                        <Plus size={13} /> New Event
+                    <Link href="/admin/lms/courses/create" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.85rem', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', borderRadius: '6px', textDecoration: 'none', fontWeight: 700, fontSize: '0.75rem' }}>
+                        <Plus size={13} /> New Course
                     </Link>
-                    <Link href="/admin/pages/create" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.85rem', background: 'transparent', color: ACCENT, border: `1px solid ${ACCENT}`, borderRadius: '6px', textDecoration: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
+                    <Link href="/admin/lms/instructors/create" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.85rem', background: 'transparent', color: ACCENT, border: `1px solid ${ACCENT}`, borderRadius: '6px', textDecoration: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
+                        <Plus size={13} /> New Instructor
+                    </Link>
+                    <Link href="/admin/pages/create" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.85rem', background: 'transparent', color: 'var(--text-primary, #1a1a18)', border: '1px solid var(--border-color, #e6e4df)', borderRadius: '6px', textDecoration: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
                         <Plus size={13} /> New Page
                     </Link>
                 </div>
             </div>
 
             {/* ── Stats Row */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.85rem', marginBottom: '0.9rem' }}>
+                <StatCard icon={GraduationCap} label="LMS Courses"     value={stats.totalCourses ?? 0}     sub={`${stats.publishedCourses ?? 0} published`} accent="var(--accent-gold)" link="/admin/lms/courses" />
+                <StatCard icon={UserCheck}     label="Instructors"     value={stats.totalInstructors ?? 0} sub={`${stats.activeInstructors ?? 0} active`}    accent="#6366f1"    link="/admin/lms/instructors" />
+                <StatCard icon={Users}         label="Students"        value={stats.totalStudents ?? 0}    sub="enrolled learners"                           accent="#0284c7"    link="/admin/lms/students" />
+                <StatCard icon={BookOpen}      label="Grading Queue"   value={stats.pendingSubmissions ?? 0} sub="pending review"                           accent="#f59e0b"    link="/admin/lms/assignments" />
+                <StatCard icon={FileText}      label="Total Pages"     value={stats.totalPages}            sub="CMS pages"                                   accent="#818cf8"    link="/admin/pages" />
+                <StatCard icon={Mail}          label="Inquiries"       value={stats.totalInquiries}        sub={`${stats.unreadInquiries} unread`}            accent="#34d399"    link="/admin/inquiries" />
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
                 <StatCard icon={Calendar} label="Total Events"     value={stats.totalEvents}     sub={`${stats.publishedEvents} active`}     accent={ACCENT}     link="/admin/events" />
-                <StatCard icon={FileText} label="Total Pages"      value={stats.totalPages}      sub="CMS pages"                              accent="#818cf8"    link="/admin/pages" />
-                <StatCard icon={Mail}     label="Inquiries"        value={stats.totalInquiries}  sub={`${stats.unreadInquiries} unread`}      accent="#34d399"    link="/admin/inquiries" />
                 <StatCard icon={Eye}      label="Upcoming Events"  value={stats.upcomingEvents}  sub="scheduled"                              accent="#fb923c"    link="/admin/events" />
                 <StatCard icon={Search}   label="SEO Coverage"     value={`${stats.totalPages > 0 ? Math.round(((stats.totalPublishedPages - stats.pagesMissingMeta) / Math.max(1, stats.totalPublishedPages)) * 100) : 100}%`} sub={stats.pagesMissingMeta > 0 ? `${stats.pagesMissingMeta} missing` : 'Optimal'} accent={stats.pagesMissingMeta > 0 ? '#f87171' : '#4ade80'} link="/admin/pages" />
             </div>
@@ -170,7 +181,7 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                             {recentActivity.map((item, i) => (
                                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.35rem 0' }}>
-                                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: item.type === 'event' ? 'rgba(197,168,128,0.12)' : 'rgba(129,140,248,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: item.type === 'event' ? 'var(--accent-gold-subtle)' : 'rgba(129,140,248,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                         {item.type === 'event' ? <Calendar size={13} color={ACCENT} /> : <FileText size={13} color="#818cf8" />}
                                     </div>
                                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -215,12 +226,12 @@ export default function Dashboard({ stats, siteHealth, recentInquiries, upcoming
                 <Panel title="Quick Actions & Control" icon={Zap}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.75rem' }}>
                         {[
-                            { label: 'New Event',     icon: Calendar,      href: '/admin/events/create',  color: ACCENT   },
-                            { label: 'New Page',      icon: FileText,      href: '/admin/pages/create',   color: '#818cf8' },
-                            { label: 'Inquiries',     icon: Mail,          href: '/admin/inquiries',      color: '#34d399' },
-                            { label: 'Menus',         icon: LayoutTemplate,href: '/admin/menus',          color: '#fb923c' },
-                            { label: 'Settings',      icon: Settings,      href: '/admin/settings',       color: '#94a3b8' },
-                            { label: 'Public Site',   icon: ExternalLink,  href: '/',      color: '#0284c7', target: '_blank' },
+                            { label: 'Courses',       icon: GraduationCap, href: '/admin/lms/courses',     color: ACCENT },
+                            { label: 'Instructors',   icon: UserCheck,     href: '/admin/lms/instructors', color: '#6366f1' },
+                            { label: 'Students',      icon: Users,         href: '/admin/lms/students',    color: '#0284c7' },
+                            { label: 'Inquiries',     icon: Mail,          href: '/admin/inquiries',         color: '#34d399' },
+                            { label: 'Settings',      icon: Settings,      href: '/admin/settings',          color: '#94a3b8' },
+                            { label: 'Public Site',   icon: ExternalLink,  href: '/',                      color: ACCENT, target: '_blank' },
                         ].map(({ label, icon: Icon, href, color, target }) => (
                             <Link key={label} href={href} target={target}
                                 style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.55rem 0.75rem', background: 'var(--bg-secondary, #f8f6f0)', border: '1px solid var(--border-color, #e6e4df)', borderRadius: '6px', textDecoration: 'none', color: 'var(--text-primary, #1a1a18)', fontSize: '0.75rem', fontWeight: 600, transition: 'all 0.18s' }}

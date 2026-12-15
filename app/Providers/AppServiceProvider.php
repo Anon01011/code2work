@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Schema;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,19 +25,21 @@ class AppServiceProvider extends ServiceProvider
         Schema::defaultStringLength(191);
 
         // Bind dynamic SMTP configurations at runtime (safe for console commands)
-        if (!app()->runningInConsole()) {
+        if (! app()->runningInConsole()) {
             try {
                 if (Schema::hasTable('settings')) {
                     $settings = \App\Models\Setting::pluck('value', 'key')->all();
-                    if (!empty($settings['mail_host'])) {
+                    $host = $settings['smtp_host'] ?? $settings['mail_host'] ?? null;
+
+                    if (! empty($host)) {
                         config([
-                            'mail.mailers.smtp.host' => $settings['mail_host'],
-                            'mail.mailers.smtp.port' => $settings['mail_port'] ?? 2525,
-                            'mail.mailers.smtp.username' => $settings['mail_username'] ?? null,
-                            'mail.mailers.smtp.password' => $settings['mail_password'] ?? null,
-                            'mail.mailers.smtp.encryption' => $settings['mail_encryption'] ?? 'tls',
-                            'mail.from.address' => $settings['mail_from_address'] ?? 'no-reply@lumiramedia.com',
-                            'mail.from.name' => $settings['site_name'] ?? 'Lumira Media',
+                            'mail.mailers.smtp.host' => $host,
+                            'mail.mailers.smtp.port' => $settings['smtp_port'] ?? $settings['mail_port'] ?? 587,
+                            'mail.mailers.smtp.username' => $settings['smtp_username'] ?? $settings['mail_username'] ?? null,
+                            'mail.mailers.smtp.password' => $settings['smtp_password'] ?? $settings['mail_password'] ?? null,
+                            'mail.mailers.smtp.encryption' => $settings['smtp_encryption'] ?? $settings['mail_encryption'] ?? 'tls',
+                            'mail.from.address' => $settings['smtp_from_email'] ?? $settings['mail_from_address'] ?? 'no-reply@code2work.io',
+                            'mail.from.name' => $settings['smtp_from_name'] ?? $settings['site_name'] ?? 'CODE2WORK',
                         ]);
                     }
                 }

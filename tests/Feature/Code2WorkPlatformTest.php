@@ -1,0 +1,1245 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Assignment;
+use App\Models\BlogPost;
+use App\Models\ContactInquiry;
+use App\Models\Enrollment;
+use App\Models\LearningMaterial;
+use App\Models\NewsletterSubscriber;
+use App\Models\Page;
+use App\Models\Setting;
+use App\Models\StudentProject;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+class Code2WorkPlatformTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_all_public_sitemap_routes_return_ok_without_lumira_branding(): void
+    {
+        $routes = [
+            '/',
+            '/programs',
+            '/programs/full-stack-development',
+            '/programs/data-science',
+            '/learning-experience',
+            '/learning-experience/how-it-works',
+            '/learning-experience/live-projects',
+            '/learning-experience/hybrid-learning',
+            '/learning-experience/mentors',
+            '/career-support',
+            '/career-support/career-preparation',
+            '/career-support/resume-building',
+            '/career-support/student-success-stories',
+            '/learning-resources',
+            '/learning-resources/python',
+            '/learning-resources/javascript',
+            '/learning-resources/react',
+            '/learning-resources/java',
+            '/learning-resources/sql',
+            '/learning-resources/data-science',
+            '/pricing-scholarships',
+            '/about',
+            '/blog',
+            '/contact',
+            '/events',
+            '/sitemap.xml',
+        ];
+
+        foreach ($routes as $uri) {
+            $response = $this->get($uri);
+            $response->assertStatus(200);
+            $this->assertStringNotContainsStringIgnoringCase('lumira', $response->getContent());
+        }
+    }
+
+    public function test_blog_listing_filter_and_detail_route_work(): void
+    {
+        $post = BlogPost::where('status', 'published')->firstOrFail();
+
+        $this->get('/blog?category=' . urlencode($post->category))
+            ->assertStatus(200)
+            ->assertSee($post->title);
+
+        $this->get('/blog/' . $post->slug)
+            ->assertStatus(200)
+            ->assertSee($post->title);
+    }
+
+    public function test_contact_and_newsletter_forms_persist_data(): void
+    {
+        $contactResponse = $this->post('/contact/submit', [
+            'name' => 'Aarav Patel',
+            'email' => 'aarav@example.com',
+            'subject' => 'Full Stack Development',
+            'message' => 'Interested in the upcoming cohort.',
+        ]);
+
+        $contactResponse->assertRedirect();
+        $this->assertTrue(
+            ContactInquiry::where('email', 'aarav@example.com')
+                ->where('name', 'Aarav Patel')
+                ->exists()
+        );
+
+        $newsletterResponse = $this->post('/newsletter/subscribe', [
+            'email' => 'reader@example.com',
+        ]);
+
+        $newsletterResponse->assertRedirect();
+        $this->assertTrue(
+            NewsletterSubscriber::where('email', 'reader@example.com')->exists()
+        );
+    }
+
+    public function test_sensitive_settings_are_never_exposed_in_public_inertia_props(): void
+    {
+        Setting::updateOrCreate(['key' => 'smtp_password'], ['value' => 'super-secret-smtp-token']);
+        Setting::updateOrCreate(['key' => 'mail_password'], ['value' => 'legacy-secret-mail-token']);
+        Setting::updateOrCreate(['key' => 'admin_login_key'], ['value' => 'secret-admin-key-value']);
+        Setting::updateOrCreate(['key' => 'custom_admin_slug'], ['value' => 'secret-admin-portal-slug']);
+
+        Cache::flush();
+
+        // Hit twice so CheckMaintenanceMode + HandleInertiaRequests cache paths are both exercised
+        $first = $this->get('/');
+        $first->assertStatus(200);
+
+        $second = $this->get('/about');
+        $second->assertStatus(200);
+
+        $content = $second->getContent();
+        $this->assertStringNotContainsString('super-secret-smtp-token', $content);
+        $this->assertStringNotContainsString('legacy-secret-mail-token', $content);
+        $this->assertStringNotContainsString('secret-admin-key-value', $content);
+        $this->assertStringNotContainsString('secret-admin-portal-slug', $content);
+    }
+
+    public function test_dashboard_and_login_redirect_by_user_role(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $student = User::where('email', 'student@code2work.io')->firstOrFail();
+
+        $this->actingAs($admin)->get('/dashboard')->assertRedirect(route('admin.dashboard'));
+        $this->actingAs($student)->get('/dashboard')->assertRedirect(route('student.dashboard'));
+    }
+
+    public function test_all_student_portal_pages_and_workflows_enforce_ownership(): void
+    {
+        $student = User::where('email', 'student@code2work.io')->firstOrFail();
+        $otherStudent = User::factory()->create(['is_admin' => false]);
+
+        // Student cannot access Admin CMS
+        $this->actingAs($student)->get('/admin')->assertStatus(403);
+
+        // All 8 Student Portal views load cleanly
+        $studentPages = [
+            '/student',
+            '/student/courses',
+            '/student/assignments',
+            '/student/projects',
+            '/student/materials',
+            '/student/progress',
+            '/student/certificates',
+            '/student/profile',
+        ];
+        foreach ($studentPages as $uri) {
+            $this->actingAs($student)->get($uri)->assertStatus(200);
+        }
+
+        // Enroll in an un-enrolled published course if available, or test progress update on existing enrollment
+        $enrollment = Enrollment::where('user_id', $student->id)->firstOrFail();
+        $totalLessons = max(1, (int) $enrollment->course->total_lessons);
+
+        // Completing 100% of lessons automatically issues a verified certificate
+        $this->actingAs($student)
+            ->patch("/student/enrollments/{$enrollment->id}/progress", [
+                'completed_lessons' => $totalLessons,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('certificates', [
+            'user_id' => $student->id,
+            'course_id' => $enrollment->course_id,
+        ]);
+
+        // IDOR check: another student cannot mutate this student's enrollment or project
+        $this->actingAs($otherStudent)
+            ->patch("/student/enrollments/{$enrollment->id}/progress", [
+                'completed_lessons' => 1,
+            ])
+            ->assertStatus(404);
+
+        $project = StudentProject::where('user_id', $student->id)->firstOrFail();
+        $this->actingAs($otherStudent)
+            ->put("/student/projects/{$project->id}", [
+                'title' => 'Hijacked',
+                'summary' => 'Attempted hijack',
+                'status' => 'submitted',
+                'progress_percent' => 100,
+            ])
+            ->assertStatus(404);
+
+        // Submit an assignment & toggle a material
+        $assignment = Assignment::where('course_id', $enrollment->course_id)->firstOrFail();
+        $this->actingAs($student)
+            ->post("/student/assignments/{$assignment->id}/submit", [
+                'submission_url' => 'https://github.com/code2work-demo/solution',
+                'notes' => 'Tests passing.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('assignment_submissions', [
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+            'status' => 'submitted',
+        ]);
+
+        $enrolledCourseIds = Enrollment::where('user_id', $student->id)->pluck('course_id')->all();
+        $material = LearningMaterial::whereIn('course_id', $enrolledCourseIds)->firstOrFail();
+        $this->actingAs($student)->post("/student/materials/{$material->id}/toggle")->assertRedirect();
+
+        $unenrolledMaterial = LearningMaterial::whereNotIn('course_id', $enrolledCourseIds)->firstOrFail();
+        $this->actingAs($student)->post("/student/materials/{$unenrolledMaterial->id}/toggle")->assertStatus(403);
+
+        // Update profile
+        $this->actingAs($student)
+            ->patch('/student/profile', [
+                'name' => 'Maya Lin Updated',
+                'email' => $student->email,
+                'target_role' => 'Staff Full Stack Engineer',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Maya Lin Updated', $student->fresh()->name);
+    }
+
+    public function test_saving_draft_on_published_cms_page_preserves_live_blocks(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $page = Page::where('slug', 'about')->where('status', 'published')->firstOrFail();
+        $originalBlocks = $page->blocks;
+
+        $draftBlocks = [
+            ['type' => 'rich_text', 'data' => ['title' => 'Unpublished Draft Title', 'text' => 'Draft body']],
+        ];
+
+        $this->actingAs($admin)
+            ->put("/admin/pages/{$page->id}", [
+                'title' => $page->title,
+                'slug' => $page->slug,
+                'blocks' => $draftBlocks,
+                'is_draft' => true,
+            ])
+            ->assertRedirect();
+
+        $fresh = $page->fresh();
+        $this->assertSame('published', $fresh->status);
+        $this->assertSame($originalBlocks, $fresh->blocks);
+        $this->assertSame($draftBlocks, $fresh->draft_blocks);
+    }
+
+    public function test_new_student_sees_no_materials_until_assigned_and_admin_lms_crud_works(): void
+    {
+        // Self-registered student starts with 0 enrollments and 0 visible materials
+        $this->post('/register', [
+            'name' => 'Priya Student',
+            'email' => 'priya.new@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertRedirect(route('student.dashboard', absolute: false));
+
+        $newStudent = User::where('email', 'priya.new@example.com')->firstOrFail();
+        $this->assertSame(0, Enrollment::where('user_id', $newStudent->id)->count());
+
+        $anyMaterial = LearningMaterial::firstOrFail();
+        $this->actingAs($newStudent)->post("/student/materials/{$anyMaterial->id}/toggle")->assertStatus(403);
+        $this->actingAs($newStudent)->post('/student/courses/' . $anyMaterial->course_id . '/enroll')->assertStatus(403);
+
+        // Admin creates a new course, material, assignment, and assigns course to the new student
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+
+        $this->actingAs($admin)->post('/admin/lms/courses', [
+            'title' => 'AI Systems Engineering',
+            'slug' => 'ai-systems-engineering',
+            'category' => 'Applied AI',
+            'level' => 'Advanced',
+            'duration' => '12 Weeks',
+            'description' => 'Build retrieval systems and monitored ML pipelines.',
+            'instructor_name' => 'Dr. Maya Lin',
+            'total_lessons' => 12,
+            'status' => 'published',
+        ])->assertRedirect();
+
+        $course = \App\Models\Course::where('slug', 'ai-systems-engineering')->firstOrFail();
+
+        $this->actingAs($admin)->post('/admin/lms/materials', [
+            'course_id' => $course->id,
+            'title' => 'Vector Indexing Deep Dive',
+            'topic' => 'Python',
+            'type' => 'guide',
+            'resource_url' => '/learning-resources/python',
+            'duration_minutes' => 30,
+            'description' => 'Embedding chunking and recall benchmarks.',
+        ])->assertRedirect();
+
+        $newMaterial = LearningMaterial::where('course_id', $course->id)->firstOrFail();
+
+        $this->actingAs($admin)->post('/admin/lms/assignments', [
+            'course_id' => $course->id,
+            'title' => 'Implement RAG Evaluator',
+            'description' => 'Build an evaluation harness for citation accuracy.',
+            'max_score' => 100,
+        ])->assertRedirect();
+
+        $newAssignment = Assignment::where('course_id', $course->id)->firstOrFail();
+
+        // Still blocked before assignment
+        $this->actingAs($newStudent)->post("/student/materials/{$newMaterial->id}/toggle")->assertStatus(403);
+
+        // Admin assigns course to student
+        $this->actingAs($admin)->post("/admin/lms/students/{$newStudent->id}/enroll", [
+            'course_id' => $course->id,
+        ])->assertRedirect();
+
+        // Student now sees material & assignment and can toggle/submit
+        $this->actingAs($newStudent)->get('/student/materials')->assertStatus(200)->assertSee('Vector Indexing Deep Dive');
+        $this->actingAs($newStudent)->post("/student/materials/{$newMaterial->id}/toggle")->assertRedirect();
+        $this->actingAs($newStudent)->post("/student/assignments/{$newAssignment->id}/submit", [
+            'submission_url' => 'https://github.com/example/rag-eval',
+            'notes' => 'Ready for review.',
+        ])->assertRedirect();
+
+        $submission = \App\Models\AssignmentSubmission::where('assignment_id', $newAssignment->id)
+            ->where('user_id', $newStudent->id)
+            ->firstOrFail();
+
+        // Admin grades submission
+        $this->actingAs($admin)->patch("/admin/lms/submissions/{$submission->id}/grade", [
+            'score' => 96,
+            'feedback' => 'Strong recall metrics and clean tests.',
+        ])->assertRedirect();
+
+        $this->assertSame(96, $submission->fresh()->score);
+        $this->assertSame('graded', $submission->fresh()->status);
+    }
+
+    public function test_admin_theme_settings_render_dynamically_without_hardcoded_blue_override(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+
+        $this->actingAs($admin)->put('/admin/settings', [
+            'site_name' => 'CODE2WORK',
+            'site_tagline' => 'From Code to Career',
+            'contact_email' => 'admissions@code2work.io',
+            'contact_phone' => '+1 (800) 555-0248',
+            'default_meta_title' => 'CODE2WORK',
+            'default_meta_description' => 'Tech career accelerator',
+            'default_meta_keywords' => 'code2work, engineering',
+            'site_theme' => 'dark',
+            'primary_color' => '#be123c',
+            'global_button_bg' => '#be123c',
+            'global_button_text' => '#ffffff',
+            'allow_student_self_enroll' => '0',
+        ])->assertRedirect();
+
+        $response = $this->get('/');
+        $response->assertStatus(200);
+        $html = $response->getContent();
+        $this->assertStringContainsString('data-theme="dark"', $html);
+        $this->assertStringContainsString('--accent-gold: #be123c', $html);
+    }
+
+    public function test_admin_menu_manager_updates_nested_drag_and_drop_order(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $headerMenu = \App\Models\Menu::where('location', 'header')->firstOrFail();
+
+        $reorderedItems = [
+            [
+                'label' => 'Programs',
+                'url' => '/programs',
+                'children' => [
+                    ['label' => 'Data Science', 'url' => '/programs/data-science', 'description' => 'ML track'],
+                    ['label' => 'Full Stack Development', 'url' => '/programs/full-stack-development', 'description' => 'Full stack track'],
+                ],
+            ],
+            ['label' => 'Home', 'url' => '/', 'children' => []],
+        ];
+
+        $this->actingAs($admin)
+            ->put("/admin/menus/{$headerMenu->id}", ['items' => $reorderedItems])
+            ->assertRedirect();
+
+        $updated = $headerMenu->fresh()->items;
+        $this->assertSame('Programs', $updated[0]['label']);
+        $this->assertSame('Data Science', $updated[0]['children'][0]['label']);
+    }
+
+    public function test_every_seeded_public_cms_page_contains_at_least_five_blocks(): void
+    {
+        $contentPages = Page::whereNotIn('slug', ['header', 'footer'])->get();
+        $this->assertGreaterThanOrEqual(25, $contentPages->count());
+
+        foreach ($contentPages as $page) {
+            $count = is_array($page->blocks) ? count($page->blocks) : 0;
+            $this->assertGreaterThanOrEqual(
+                5,
+                $count,
+                "Expected page '{$page->slug}' to have at least 5 Page Builder blocks, found {$count}."
+            );
+        }
+    }
+
+    public function test_private_lms_downloads_delivery_modes_and_security_controls(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $student = User::where('email', 'student@code2work.io')->firstOrFail();
+        $otherStudent = User::factory()->create(['is_admin' => false]);
+        $fsCourse = \App\Models\Course::where('slug', 'full-stack-development')->firstOrFail();
+
+        // 1. Reject dangerous file upload (.php) cleanly
+        $maliciousUpload = \Illuminate\Http\UploadedFile::fake()->create('exploit.php', 10, 'application/x-php');
+        $this->actingAs($admin)
+            ->post('/admin/lms/materials', [
+                'course_id' => $fsCourse->id,
+                'title' => 'Blocked Script',
+                'topic' => 'React',
+                'type' => 'guide',
+                'delivery_mode' => 'downloadable',
+                'file' => $maliciousUpload,
+                'duration_minutes' => 15,
+                'description' => 'Should be rejected.',
+            ])
+            ->assertSessionHasErrors('file');
+
+        // 2. Upload valid private PDF course material & verify enrollment-scoped download
+        $pdfUpload = \Illuminate\Http\UploadedFile::fake()->create('architecture-handbook.pdf', 120, 'application/pdf');
+        $this->actingAs($admin)
+            ->post('/admin/lms/materials', [
+                'course_id' => $fsCourse->id,
+                'title' => 'Architecture Handbook PDF',
+                'topic' => 'React',
+                'type' => 'guide',
+                'delivery_mode' => 'downloadable',
+                'file' => $pdfUpload,
+                'duration_minutes' => 30,
+                'description' => 'Private enrolled guide.',
+            ])
+            ->assertRedirect();
+
+        $material = LearningMaterial::where('title', 'Architecture Handbook PDF')->firstOrFail();
+        $this->assertSame('downloadable', $material->delivery_mode);
+
+        // Un-enrolled student gets 403; enrolled student gets 200 attachment + nosniff
+        $this->actingAs($otherStudent)->get("/student/materials/{$material->id}/download")->assertStatus(403);
+        $dlResp = $this->actingAs($student)->get("/student/materials/{$material->id}/download");
+        $dlResp->assertStatus(200);
+        $dlResp->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // 3. Student file submission & IDOR protection between students
+        $assignment = Assignment::where('course_id', $fsCourse->id)->firstOrFail();
+        $solutionZip = \Illuminate\Http\UploadedFile::fake()->create('solution.zip', 200, 'application/zip');
+        $this->actingAs($student)
+            ->post("/student/assignments/{$assignment->id}/submit", [
+                'submission_file' => $solutionZip,
+                'notes' => 'Uploaded zip solution.',
+            ])
+            ->assertRedirect();
+
+        $submission = \App\Models\AssignmentSubmission::where('assignment_id', $assignment->id)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
+
+        $this->actingAs($otherStudent)->get("/student/submissions/{$submission->id}/download")->assertStatus(403);
+        $this->actingAs($student)->get("/student/submissions/{$submission->id}/download")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/submissions/{$submission->id}/download")->assertStatus(200);
+
+        // 4. Verify Menu URL XSS/javascript: guard & AdminProfile student boundary
+        $headerMenu = \App\Models\Menu::where('location', 'header')->firstOrFail();
+        $this->actingAs($admin)
+            ->put("/admin/menus/{$headerMenu->id}", [
+                'items' => [['label' => 'XSS', 'url' => 'javascript:alert(1)']],
+            ])
+            ->assertSessionHasErrors('items.0.url');
+
+        $this->actingAs($admin)
+            ->delete("/admin/profile/users/{$student->id}")
+            ->assertStatus(404);
+    }
+
+    public function test_inquiry_to_student_enrollment_crud_progress_and_security(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $fsCourse = \App\Models\Course::where('slug', 'full-stack-development')->firstOrFail();
+        $dsCourse = \App\Models\Course::where('slug', 'data-science')->firstOrFail();
+
+        // 1. Prospective student submits public inquiry with phone & interested course
+        $this->post('/contact/submit', [
+            'name' => 'Rohan Mehta',
+            'email' => 'rohan.mehta@example.com',
+            'phone' => '+1 555 234 9988',
+            'course_id' => $fsCourse->id,
+            'subject' => 'Full Stack Cohort Enrollment Inquiry',
+            'message' => 'Looking to join the evening cohort starting next month.',
+        ])->assertRedirect();
+
+        $inquiry = ContactInquiry::where('email', 'rohan.mehta@example.com')->firstOrFail();
+        $this->assertSame($fsCourse->id, $inquiry->course_id);
+        $this->assertSame('unread', $inquiry->status);
+        $this->assertNull(User::where('email', 'rohan.mehta@example.com')->first());
+
+        // 2. Non-admin student cannot access admin student management routes
+        $existingStudent = User::where('email', 'student@code2work.io')->firstOrFail();
+        $this->actingAs($existingStudent)->get('/admin/lms/students/create')->assertStatus(403);
+        $this->actingAs($existingStudent)->get("/admin/lms/students/{$existingStudent->id}")->assertStatus(403);
+
+        // 3. Admin creates & enrolls student from inquiry; admin URL validation rejects javascript: URL
+        $this->actingAs($admin)
+            ->get("/admin/lms/students/create?inquiry_id={$inquiry->id}")
+            ->assertStatus(200)
+            ->assertSee('rohan.mehta@example.com');
+
+        $this->actingAs($admin)
+            ->post('/admin/lms/students', [
+                'name' => 'Rohan Mehta',
+                'email' => 'rohan.mehta@example.com',
+                'password' => 'StrongPass!2026',
+                'github_url' => 'javascript:alert(1)',
+            ])
+            ->assertSessionHasErrors('github_url');
+
+        $this->actingAs($admin)
+            ->post('/admin/lms/students', [
+                'name' => 'Rohan Mehta',
+                'email' => 'rohan.mehta@example.com',
+                'phone' => '+1 555 234 9988',
+                'password' => 'StrongPass!2026',
+                'cohort' => 'Cohort Dec 2026',
+                'target_role' => 'Full Stack Engineer',
+                'github_url' => 'https://github.com/rohan-mehta',
+                'course_ids' => [$fsCourse->id],
+                'inquiry_id' => $inquiry->id,
+            ])
+            ->assertRedirect();
+
+        $createdStudent = User::where('email', 'rohan.mehta@example.com')->firstOrFail();
+        $this->assertFalse((bool) $createdStudent->is_admin);
+        $this->assertTrue(Enrollment::where('user_id', $createdStudent->id)->where('course_id', $fsCourse->id)->exists());
+
+        $freshInquiry = $inquiry->fresh();
+        $this->assertSame('enrolled', $freshInquiry->status);
+        $this->assertSame($createdStudent->id, $freshInquiry->converted_user_id);
+
+        // Selecting an enrolled inquiry in Inquiries Inbox does not overwrite 'enrolled' status back to 'read'
+        $this->actingAs($admin)->patch("/admin/inquiries/{$freshInquiry->id}/read")->assertRedirect();
+        $this->assertSame('enrolled', $freshInquiry->fresh()->status);
+
+        // 4. Admin Show & Progress Update + Edit (sync enrollments)
+        $this->actingAs($admin)->get("/admin/lms/students/{$createdStudent->id}")
+            ->assertStatus(200)
+            ->assertSee('Rohan Mehta')
+            ->assertSee($fsCourse->title);
+
+        $enrollment = Enrollment::where('user_id', $createdStudent->id)->where('course_id', $fsCourse->id)->firstOrFail();
+        $targetLessons = min(4, max(1, (int) $fsCourse->total_lessons));
+        $this->actingAs($admin)->patch("/admin/lms/enrollments/{$enrollment->id}", [
+            'completed_lessons' => $targetLessons,
+            'status' => 'active',
+        ])->assertRedirect();
+        $this->assertSame($targetLessons, $enrollment->fresh()->completed_lessons);
+
+        $this->actingAs($admin)->get("/admin/lms/students/{$createdStudent->id}/edit")->assertStatus(200);
+
+        $this->actingAs($admin)->put("/admin/lms/students/{$createdStudent->id}", [
+            'name' => 'Rohan Mehta Updated',
+            'email' => 'rohan.mehta@example.com',
+            'cohort' => 'Cohort Jan 2027',
+            'target_role' => 'Data Scientist',
+            'sync_enrollments' => true,
+            'course_ids' => [$fsCourse->id, $dsCourse->id],
+        ])->assertRedirect();
+
+        $this->assertSame('Rohan Mehta Updated', $createdStudent->fresh()->name);
+        $this->assertTrue(Enrollment::where('user_id', $createdStudent->id)->where('course_id', $dsCourse->id)->exists());
+        // Preserved progress on retained course enrollment
+        $this->assertSame($targetLessons, $enrollment->fresh()->completed_lessons);
+
+        // 5. Security: Admin user cannot be viewed/edited/deleted via LMS student routes (must 404)
+        $this->actingAs($admin)->get("/admin/lms/students/{$admin->id}")->assertStatus(404);
+        $this->actingAs($admin)->get("/admin/lms/students/{$admin->id}/edit")->assertStatus(404);
+        $this->actingAs($admin)->delete("/admin/lms/students/{$admin->id}")->assertStatus(404);
+
+        // 6. Clean student delete
+        $this->actingAs($admin)->delete("/admin/lms/students/{$createdStudent->id}")->assertRedirect('/admin/lms/students');
+        $this->assertNull(User::find($createdStudent->id));
+    }
+
+    public function test_certificate_templates_library_customization_course_mapping_and_student_viewing(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $student = User::where('email', 'student@code2work.io')->firstOrFail();
+        $otherStudent = User::factory()->create(['is_admin' => false]);
+        $dsCourse = \App\Models\Course::where('slug', 'data-science')->firstOrFail();
+
+        // 1. 100 templates seeded across course types
+        $this->assertSame(100, \App\Models\CertificateTemplate::count());
+
+        // Non-admin cannot access certificate templates studio
+        $this->actingAs($student)->get('/admin/lms/certificates')->assertStatus(403);
+        $this->actingAs($admin)->get('/admin/lms/certificates')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/lms/certificates/create')->assertStatus(200);
+
+        // 2. Reject invalid CSS / non-hex color injection
+        $baseSettings = \App\Models\CertificateTemplate::firstOrFail()->settings;
+        $badSettings = array_merge($baseSettings, ['bg_color' => 'red; background-image: url(evil)']);
+        $this->actingAs($admin)
+            ->post('/admin/lms/certificates/templates', [
+                'name' => 'Malicious Theme',
+                'course_type' => 'Data Science',
+                'layout_style' => 'neural_mesh',
+                'settings' => $badSettings,
+            ])
+            ->assertSessionHasErrors('settings.bg_color');
+
+        // 3. Create custom template & customize it
+        $customSettings = array_merge($baseSettings, [
+            'bg_color' => '#0f172a',
+            'primary_color' => '#38bdf8',
+            'heading_text' => 'Custom AI Honors Credential',
+        ]);
+
+        $this->actingAs($admin)
+            ->post('/admin/lms/certificates/templates', [
+                'name' => 'Custom Data Science Honors',
+                'course_type' => 'Data Science',
+                'layout_style' => 'neural_mesh',
+                'description' => 'Customized for Data Science graduates.',
+                'is_default' => false,
+                'is_active' => true,
+                'settings' => $customSettings,
+            ])
+            ->assertRedirect();
+
+        $customTpl = \App\Models\CertificateTemplate::where('name', 'Custom Data Science Honors')->firstOrFail();
+        $this->assertSame(101, \App\Models\CertificateTemplate::count());
+
+        // Update template customization
+        $updatedSettings = array_merge($customSettings, ['heading_text' => 'Updated AI Honors Citation']);
+        $this->actingAs($admin)
+            ->put("/admin/lms/certificates/templates/{$customTpl->id}", [
+                'name' => 'Custom Data Science Honors',
+                'course_type' => 'Data Science',
+                'layout_style' => 'neural_mesh',
+                'is_default' => false,
+                'is_active' => true,
+                'settings' => $updatedSettings,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Updated AI Honors Citation', $customTpl->fresh()->settings['heading_text']);
+
+        // 4. Issue certificate with explicit custom template & custom overrides
+        $this->actingAs($admin)
+            ->post("/admin/lms/students/{$student->id}/certificate", [
+                'course_id' => $dsCourse->id,
+                'certificate_template_id' => $customTpl->id,
+                'title' => 'Data Science Fellowship Honors',
+                'custom_data' => [
+                    'badge_label' => 'COHORT TOP 5%',
+                ],
+            ])
+            ->assertRedirect();
+
+        $issuedCert = \App\Models\Certificate::where('user_id', $student->id)
+            ->where('course_id', $dsCourse->id)
+            ->firstOrFail();
+
+        $this->assertSame($customTpl->id, $issuedCert->certificate_template_id);
+        $this->assertSame('COHORT TOP 5%', $issuedCert->custom_data['badge_label']);
+
+        // 5. Admin & Owner Student can view full certificate; another student gets 403 (IDOR check)
+        $this->actingAs($admin)->get("/admin/lms/certificates/{$issuedCert->id}/view")->assertStatus(200);
+        $this->actingAs($student)->get('/student/certificates')->assertStatus(200)->assertSee($issuedCert->certificate_code);
+        $this->actingAs($student)->get("/student/certificates/{$issuedCert->id}")
+            ->assertStatus(200)
+            ->assertSee($issuedCert->certificate_code)
+            ->assertSee('Updated AI Honors Citation');
+
+        $this->actingAs($otherStudent)->get("/student/certificates/{$issuedCert->id}")->assertStatus(403);
+    }
+
+    public function test_header_footer_editor_course_enroll_inquiry_email_and_dynamic_pages(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+        $fsCourse = \App\Models\Course::where('slug', 'full-stack-development')->firstOrFail();
+
+        // 1. Course Enroll modal / inquiry sends email notification to Admin contact_email & saves to inbox
+        $this->post('/contact/submit', [
+            'name' => 'Kiran Verma',
+            'email' => 'kiran.verma@example.com',
+            'phone' => '+1 555 889 4411',
+            'course_id' => $fsCourse->id,
+            'subject' => 'Course Enrollment & Details Inquiry — Full Stack Software Development',
+            'message' => 'Please share full syllabus and fee schedule.',
+        ])->assertRedirect();
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\CourseInquiryAdminMail::class, function ($mail) {
+            return $mail->hasTo('admissions@code2work.io')
+                && $mail->inquiry->email === 'kiran.verma@example.com';
+        });
+
+        $this->actingAs($admin)->get('/admin/inquiries')
+            ->assertStatus(200)
+            ->assertSee('kiran.verma@example.com')
+            ->assertSee($fsCourse->title);
+
+        // 2. Dynamic page creation + Enroll Button block renders cleanly publicly
+        $this->actingAs($admin)->post('/admin/pages', [
+            'title' => 'Cloud Bootcamp Info',
+            'slug' => 'cloud-bootcamp-info',
+        ])->assertRedirect();
+
+        $dynamicPage = Page::where('slug', 'cloud-bootcamp-info')->firstOrFail();
+        $this->actingAs($admin)->put("/admin/pages/{$dynamicPage->id}", [
+            'title' => 'Cloud Bootcamp Info',
+            'slug' => 'cloud-bootcamp-info',
+            'blocks' => [
+                [
+                    'id' => 'enroll-cta-1',
+                    'type' => 'button',
+                    'data' => [
+                        'label' => 'Enroll / Call Advisor Now',
+                        'action_type' => 'enroll_modal',
+                        'course_id' => $fsCourse->id,
+                    ],
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->get('/cloud-bootcamp-info')
+            ->assertStatus(200)
+            ->assertSee('Advisor Now')
+            ->assertSee('enroll_modal');
+
+        // 3. Global Header & Footer Page Editor templates render cleanly & compact footer menu is seeded
+        $footerMenu = \App\Models\Menu::where('location', 'footer')->firstOrFail();
+        $this->assertLessThanOrEqual(6, count($footerMenu->items));
+        $this->get('/')->assertStatus(200);
+        $headerPage = Page::where('slug', 'header')->firstOrFail();
+        $footerPage = Page::where('slug', 'footer')->firstOrFail();
+
+        $this->actingAs($admin)->put("/admin/pages/{$footerPage->id}", [
+            'title' => 'Global Footer Template',
+            'blocks' => [
+                [
+                    'id' => 'footer-copy-1',
+                    'type' => 'footer_copyright',
+                    'data' => [
+                        'copyright' => '© {year} CODE2WORK Academy. All Rights Reserved.',
+                    ],
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('All Rights Reserved');
+
+        $this->assertNotEmpty(Cache::get('footer_blocks'));
+        $this->assertSame($headerPage->id, Cache::get('header_page_id'));
+    }
+
+    public function test_admin_instructor_crud_course_editor_and_dynamic_lms_flow(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+        $student = User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
+
+        // 1. Authorization & XSS URL validation on Instructor routes
+        $this->actingAs($student)->get('/admin/lms/instructors')->assertStatus(403);
+        $this->actingAs($student)->get('/admin/lms/courses/create')->assertStatus(403);
+        $this->actingAs($student)->post('/admin/lms/instructors', [
+            'name' => 'Unauthorized',
+            'title' => 'Mentor',
+        ])->assertStatus(403);
+
+        $this->actingAs($admin)->post('/admin/lms/instructors', [
+            'name' => 'Bad Url Instructor',
+            'title' => 'Architect',
+            'linkedin_url' => 'javascript:alert(1)',
+            'avatar_url' => 'javascript:alert(2)',
+        ])->assertSessionHasErrors(['linkedin_url', 'avatar_url']);
+
+        // 2. Admin creates an Instructor and views Instructors directory
+        $this->actingAs($admin)->get('/admin/lms/instructors/create')->assertStatus(200);
+        $this->actingAs($admin)->post('/admin/lms/instructors', [
+            'name' => 'Elena Rostova',
+            'email' => 'elena.private@code2work.io',
+            'phone' => '+1-555-999-8888',
+            'title' => 'Staff Distributed Systems Instructor',
+            'company' => 'CloudCore Inc',
+            'specialties' => 'Go, Kubernetes, Distributed Storage',
+            'bio' => 'Mentors backend scaling and fault tolerance cohorts.',
+            'linkedin_url' => 'https://linkedin.com/in/elena-rostova',
+            'github_url' => 'https://github.com/elena-rostova',
+            'is_active' => true,
+        ])->assertRedirect('/admin/lms/instructors');
+
+        $instructor = \App\Models\Instructor::where('email', 'elena.private@code2work.io')->firstOrFail();
+
+        // 3. Admin creates a Course via new Course Editor, assigns Instructor + structured modules
+        $this->actingAs($admin)->get('/admin/lms/courses/create')->assertStatus(200);
+        $this->actingAs($admin)->post('/admin/lms/courses', [
+            'title' => 'Distributed Systems & Go',
+            'category' => 'Backend Engineering',
+            'level' => 'Advanced',
+            'duration' => '12 Weeks',
+            'description' => 'Build Raft consensus nodes, gRPC microservices, and observable production backends.',
+            'instructor_id' => $instructor->id,
+            'total_lessons' => 24,
+            'modules' => ['Go Concurrency', 'gRPC Services', 'Raft & Replication'],
+            'status' => 'published',
+        ])->assertRedirect();
+
+        $course = \App\Models\Course::where('slug', 'distributed-systems-go')->firstOrFail();
+        $this->assertSame($instructor->id, $course->instructor_id);
+        $this->assertSame('Elena Rostova', $course->instructor_name);
+
+        // 4. Admin opens Course Hub (Show), Course Edit, and filtered Materials/Assignments prefill
+        $this->actingAs($admin)->get("/admin/lms/courses/{$course->id}")
+            ->assertStatus(200)
+            ->assertSee('distributed-systems-go')
+            ->assertSee('Elena Rostova');
+
+        $this->actingAs($admin)->get("/admin/lms/courses/{$course->id}/edit")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/materials?course_id={$course->id}")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/assignments?course_id={$course->id}")->assertStatus(200);
+
+        // 5. Updating Instructor syncs course instructor_name automatically
+        $this->actingAs($admin)->put("/admin/lms/instructors/{$instructor->id}", [
+            'name' => 'Dr. Elena Rostova',
+            'email' => 'elena.private@code2work.io',
+            'phone' => '+1-555-999-8888',
+            'title' => 'Staff Distributed Systems Instructor',
+            'company' => 'CloudCore Inc',
+            'is_active' => true,
+        ])->assertRedirect('/admin/lms/instructors');
+
+        $this->assertSame('Dr. Elena Rostova', $course->fresh()->instructor_name);
+
+        // 6. Admin Dashboard exposes live LMS KPI metrics
+        $this->actingAs($admin)->get('/admin')
+            ->assertStatus(200)
+            ->assertSee('totalCourses')
+            ->assertSee('totalInstructors')
+            ->assertSee('totalStudents')
+            ->assertSee('pendingSubmissions');
+
+        // 7. Public pages receive active instructors cleanly without private email/phone leakage
+        $publicHome = $this->get('/')->assertStatus(200);
+        $publicHome->assertSee('Dr. Elena Rostova');
+        $publicHome->assertDontSee('elena.private@code2work.io');
+        $publicHome->assertDontSee('+1-555-999-8888');
+
+        // 8. Deleting Instructor nulls course.instructor_id without deleting the Course
+        $this->actingAs($admin)->delete("/admin/lms/instructors/{$instructor->id}")
+            ->assertRedirect('/admin/lms/instructors');
+
+        $this->assertDatabaseHas('courses', ['id' => $course->id, 'instructor_id' => null]);
+    }
+
+    public function test_course_categories_and_meta_options_crud_and_dropdowns(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+        $student = User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
+
+        // 1. Authorization guard
+        $this->actingAs($student)->get('/admin/lms/categories')->assertStatus(403);
+        $this->actingAs($student)->postJson('/admin/lms/categories', ['name' => 'Unauthorized'])->assertStatus(403);
+        $this->actingAs($student)->postJson('/admin/lms/course-meta-options', ['type' => 'level', 'value' => 'VIP'])->assertStatus(403);
+
+        // 2. Quick-create category via JSON modal endpoint & duplicate rejection
+        $res = $this->actingAs($admin)->postJson('/admin/lms/categories', [
+            'name' => 'Cloud & DevOps',
+            'description' => 'Terraform, Kubernetes & CI/CD automation',
+        ])->assertStatus(201)
+          ->assertJsonPath('category.name', 'Cloud & DevOps');
+
+        $catId = $res->json('category.id');
+
+        $this->actingAs($admin)->postJson('/admin/lms/categories', [
+            'name' => 'cloud & devops',
+        ])->assertStatus(422);
+
+        // 3. Quick-create Difficulty Level & Duration meta options via JSON modal endpoint
+        $this->actingAs($admin)->postJson('/admin/lms/course-meta-options', [
+            'type' => 'level',
+            'value' => 'Executive Bootcamp',
+        ])->assertStatus(201)
+          ->assertJsonPath('value', 'Executive Bootcamp');
+
+        $this->actingAs($admin)->postJson('/admin/lms/course-meta-options', [
+            'type' => 'duration',
+            'value' => '10 Weeks',
+        ])->assertStatus(201)
+          ->assertJsonPath('value', '10 Weeks');
+
+        // 4. Course create endpoint receives categories, levels & durations dropdown options
+        $this->actingAs($admin)->get('/admin/lms/courses/create')
+            ->assertStatus(200)
+            ->assertSee('cloud-devops')
+            ->assertSee('Executive Bootcamp')
+            ->assertSee('10 Weeks');
+
+        // 5. Creating a course via course_category_id syncs string category cleanly
+        $this->actingAs($admin)->post('/admin/lms/courses', [
+            'title' => 'Terraform & Kubernetes Track',
+            'course_category_id' => $catId,
+            'level' => 'Executive Bootcamp',
+            'duration' => '10 Weeks',
+            'description' => 'Provision cloud clusters safely.',
+            'instructor_name' => 'CODE2WORK Faculty',
+            'total_lessons' => 18,
+            'status' => 'published',
+        ])->assertRedirect();
+
+        $course = \App\Models\Course::where('slug', 'terraform-kubernetes-track')->firstOrFail();
+        $this->assertSame($catId, $course->course_category_id);
+        $this->assertSame('Cloud & DevOps', $course->category);
+
+        // 6. Updating category updates linked course category & deleting category preserves course
+        $this->actingAs($admin)->put("/admin/lms/categories/{$catId}", [
+            'name' => 'Cloud Infrastructure & DevOps',
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $this->assertSame('Cloud Infrastructure & DevOps', $course->fresh()->category);
+
+        $this->actingAs($admin)->delete("/admin/lms/categories/{$catId}")->assertRedirect();
+        $this->assertDatabaseHas('courses', [
+            'id' => $course->id,
+            'course_category_id' => null,
+            'category' => 'Cloud Infrastructure & DevOps',
+        ]);
+    }
+
+    public function test_course_lessons_player_and_real_progress_tracking_workflow(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+        $student = User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
+
+        // 1. Admin creates course & structured lessons (rejecting XSS URLs)
+        $course = \App\Models\Course::create([
+            'slug' => 'security-engineering-track',
+            'title' => 'Security Engineering Bootcamp',
+            'category' => 'Backend Architecture',
+            'level' => 'Intermediate',
+            'duration' => '12 Weeks',
+            'description' => 'OWASP defense & authentication design.',
+            'instructor_name' => 'Priya Nair',
+            'total_lessons' => 1,
+            'modules' => ['OWASP Fundamentals'],
+            'status' => 'published',
+        ]);
+
+        $this->actingAs($admin)->post("/admin/lms/courses/{$course->id}/lessons", [
+            'module_name' => 'OWASP Fundamentals',
+            'title' => 'Bad URL Lesson',
+            'lesson_type' => 'video',
+            'video_url' => 'javascript:alert(1)',
+        ])->assertSessionHasErrors('video_url');
+
+        $this->actingAs($admin)->post("/admin/lms/courses/{$course->id}/lessons", [
+            'module_name' => 'OWASP Fundamentals',
+            'title' => 'Input Validation & Parameterized Queries',
+            'lesson_type' => 'reading',
+            'duration_minutes' => 25,
+            'summary' => 'Protect boundaries cleanly.',
+            'content' => 'Always use prepared statements and server-side validation rules.',
+            'is_published' => true,
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post("/admin/lms/courses/{$course->id}/lessons", [
+            'module_name' => 'Access Control Labs',
+            'title' => 'Preventing IDOR & Broken Authorization',
+            'lesson_type' => 'video',
+            'duration_minutes' => 30,
+            'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            'content' => 'Enforce ownership checks scoped to auth()->id().',
+            'is_published' => true,
+        ])->assertRedirect();
+
+        $this->assertSame(2, $course->fresh()->total_lessons);
+        $lessons = \App\Models\CourseLesson::where('course_id', $course->id)->orderBy('sort_order')->get();
+        $lesson1 = $lessons[0];
+        $lesson2 = $lessons[1];
+
+        // 2. Unenrolled student cannot open Classroom or toggle lessons (IDOR blocked)
+        $this->actingAs($student)->get("/student/courses/{$course->id}")->assertStatus(404);
+        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson1->id}/toggle")->assertStatus(404);
+
+        // 3. Enroll student & verify Classroom opens at Lesson 1
+        $enrollment = \App\Models\Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'progress_percent' => 0,
+            'completed_lessons' => 0,
+            'status' => 'active',
+            'enrolled_at' => now(),
+        ]);
+
+        $this->actingAs($student)->get("/student/courses/{$course->id}")
+            ->assertStatus(200)
+            ->assertSee('Input Validation')
+            ->assertSee('Preventing IDOR');
+
+        $this->assertSame($lesson1->id, $enrollment->fresh()->current_lesson_id);
+
+        // 4. Completing Lesson 1 with advance=true updates real progress (50%) and advances to Lesson 2
+        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson1->id}/toggle", [
+            'completed' => true,
+            'advance' => true,
+        ])->assertRedirect(route('student.courses.show', ['courseId' => $course->id, 'lesson' => $lesson2->id]));
+
+        $enrollment->refresh();
+        $this->assertSame(1, $enrollment->completed_lessons);
+        $this->assertSame(50, $enrollment->progress_percent);
+        $this->assertSame('active', $enrollment->status);
+        $this->assertDatabaseMissing('certificates', ['user_id' => $student->id, 'course_id' => $course->id]);
+
+        // 5. Completing Lesson 2 reaches 100% & issues verified Certificate
+        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson2->id}/toggle", [
+            'completed' => true,
+        ])->assertRedirect();
+
+        $enrollment->refresh();
+        $this->assertSame(2, $enrollment->completed_lessons);
+        $this->assertSame(100, $enrollment->progress_percent);
+        $this->assertSame('completed', $enrollment->status);
+        $this->assertDatabaseHas('certificates', ['user_id' => $student->id, 'course_id' => $course->id]);
+
+        // 6. Unchecking Lesson 1 recalculates progress accurately back to 50%
+        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson1->id}/toggle", [
+            'completed' => false,
+        ])->assertRedirect();
+
+        $enrollment->refresh();
+        $this->assertSame(1, $enrollment->completed_lessons);
+        $this->assertSame(50, $enrollment->progress_percent);
+    }
+
+    public function test_settings_logo_upload_red_black_theme_defaults_and_unique_email_registration(): void
+    {
+        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
+
+        // 1. Default Red (#ff0000) & Black (#000000) theme with White button text + CSRF meta tag on HTML
+        $this->assertSame('#ff0000', \App\Models\Setting::getValue('primary_color'));
+        $this->assertSame('#000000', \App\Models\Setting::getValue('global_text_color'));
+        $this->assertSame('#ff0000', \App\Models\Setting::getValue('global_button_bg'));
+        $this->assertSame('#ffffff', \App\Models\Setting::getValue('global_button_text'));
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('<meta name="csrf-token"', false)
+            ->assertSee('--accent-gold: #ff0000;', false)
+            ->assertSee('--btn-primary-bg: #ff0000;', false)
+            ->assertSee('--btn-primary-text: #ffffff;', false)
+            ->assertSee('--text-primary: #000000;', false);
+
+        // 2. Admin uploads a brand logo via /admin/media/upload and saves it in Settings cleanly
+        $fakeLogo = \Illuminate\Http\UploadedFile::fake()->image('brand-logo.png', 200, 60);
+        $uploadRes = $this->actingAs($admin)
+            ->postJson('/admin/media/upload', ['file' => $fakeLogo])
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $uploadedUrl = $uploadRes->json('url');
+        $uploadedFilename = $uploadRes->json('filename');
+        $this->assertStringStartsWith('/uploads/media/', $uploadedUrl);
+
+        try {
+            $this->actingAs($admin)->put('/admin/settings', [
+                'site_name' => 'CODE2WORK',
+                'site_tagline' => 'From Code to Career',
+                'contact_email' => 'admissions@code2work.io',
+                'contact_phone' => '+1 (800) 555-0248',
+                'header_logo' => $uploadedUrl,
+                'header_logo_url' => $uploadedUrl,
+                'default_meta_title' => 'CODE2WORK Academy',
+                'default_meta_description' => 'Coding & Career Launchpad',
+                'default_meta_keywords' => 'code2work, coding',
+            ])->assertRedirect();
+
+            $this->assertSame($uploadedUrl, \App\Models\Setting::getValue('header_logo'));
+
+            // Removing the logo clears it properly in Settings
+            $this->actingAs($admin)->put('/admin/settings', [
+                'site_name' => 'CODE2WORK',
+                'site_tagline' => 'From Code to Career',
+                'contact_email' => 'admissions@code2work.io',
+                'contact_phone' => '+1 (800) 555-0248',
+                'header_logo_url' => '',
+                'default_meta_title' => 'CODE2WORK Academy',
+                'default_meta_description' => 'Coding & Career Launchpad',
+                'default_meta_keywords' => 'code2work, coding',
+            ])->assertRedirect();
+
+            $this->assertSame('', \App\Models\Setting::getValue('header_logo'));
+        } finally {
+            if ($uploadedFilename) {
+                @unlink(public_path('uploads/media/' . basename($uploadedFilename)));
+            }
+        }
+
+        // 3. Student Registration rejects duplicate emails regardless of uppercase/whitespace
+        auth()->logout();
+        \App\Models\Setting::setValue('registration_open', '1');
+        cache()->forget('public_settings');
+
+        $this->post('/register', [
+            'name' => 'Unique Learner',
+            'email' => '  Unique.Learner@Example.com  ',
+            'password' => 'StrongPass!2026',
+            'password_confirmation' => 'StrongPass!2026',
+        ])->assertRedirect(route('student.dashboard', absolute: false));
+
+        $this->assertDatabaseHas('users', ['email' => 'unique.learner@example.com']);
+        auth()->logout();
+
+        // Duplicate lowercase, uppercase, or existing admin email all fail cleanly on email
+        $this->post('/register', [
+            'name' => 'Duplicate One',
+            'email' => 'unique.learner@example.com',
+            'password' => 'StrongPass!2026',
+            'password_confirmation' => 'StrongPass!2026',
+        ])->assertSessionHasErrors('email');
+
+        $this->post('/register', [
+            'name' => 'Duplicate Caps',
+            'email' => 'UNIQUE.LEARNER@EXAMPLE.COM',
+            'password' => 'StrongPass!2026',
+            'password_confirmation' => 'StrongPass!2026',
+        ])->assertSessionHasErrors('email');
+
+        $this->post('/register', [
+            'name' => 'Admin Impersonator',
+            'email' => 'ADMIN@CODE2WORK.IO',
+            'password' => 'StrongPass!2026',
+            'password_confirmation' => 'StrongPass!2026',
+        ])->assertSessionHasErrors('email');
+    }
+
+    public function test_blog_categories_cover_upload_and_enhanced_public_views(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $student = User::where('is_admin', false)->firstOrFail();
+
+        // Non-admin cannot access blog category management
+        $this->actingAs($student)->get('/admin/blog/categories')->assertStatus(403);
+        $this->actingAs($student)->postJson('/admin/blog/categories', ['name' => 'Hacked Category'])->assertStatus(403);
+
+        // Quick-create blog category via JSON modal endpoint
+        $createCatRes = $this->actingAs($admin)->postJson('/admin/blog/categories', [
+            'name' => 'Cloud & DevOps',
+            'description' => 'Containers, CI/CD, and cloud deployments.',
+            'is_active' => true,
+        ])->assertStatus(201);
+
+        $categoryId = (int) $createCatRes->json('category.id');
+        $this->assertDatabaseHas('blog_categories', [
+            'id' => $categoryId,
+            'name' => 'Cloud & DevOps',
+        ]);
+
+        // Duplicate category name (case-insensitive) is rejected cleanly
+        $this->actingAs($admin)->postJson('/admin/blog/categories', [
+            'name' => '  cloud & devops ',
+        ])->assertStatus(422)->assertJsonValidationErrors('name');
+
+        // Create blog post with category FK, tags, featured flag, and fake uploaded cover image
+        $uploadedCoverPath = null;
+        try {
+            $fakeCover = \Illuminate\Http\UploadedFile::fake()->image('devops-cover.png', 1200, 630);
+            $this->actingAs($admin)->post('/admin/blog', [
+                'title' => 'Zero-Downtime Laravel & React Deployments',
+                'slug' => 'zero-downtime-laravel-react-deployments',
+                'blog_category_id' => $categoryId,
+                'tags' => 'Docker, Nginx, Zero Downtime, Docker',
+                'excerpt' => 'Deploy production builds reliably with health checks and atomic symlinks.',
+                'content' => "## Deployment Checklist\n\n- Build Vite assets deterministically\n- Run idempotent migrations",
+                'author_name' => 'Priya Nair',
+                'author_role' => 'Staff Cloud Architect',
+                'cover_image_file' => $fakeCover,
+                'read_time' => 7,
+                'is_featured' => true,
+                'status' => 'published',
+            ])->assertRedirect(route('admin.blog.index'));
+
+            $post = \App\Models\BlogPost::where('slug', 'zero-downtime-laravel-react-deployments')->firstOrFail();
+            $uploadedCoverPath = $post->cover_image;
+            $this->assertStringStartsWith('/uploads/blog/', (string) $uploadedCoverPath);
+            $this->assertFileExists(public_path(ltrim($uploadedCoverPath, '/')));
+            $this->assertSame($categoryId, $post->blog_category_id);
+            $this->assertSame('Cloud & DevOps', $post->category);
+            $this->assertSame('Docker, Nginx, Zero Downtime', $post->tags);
+            $this->assertTrue($post->is_featured);
+
+            // Admin BlogList, BlogForm, and BlogCategories render cleanly
+            $this->actingAs($admin)->get('/admin/blog')->assertStatus(200);
+            $this->actingAs($admin)->get("/admin/blog/{$post->id}/edit")->assertStatus(200);
+            $this->actingAs($admin)->get('/admin/blog/categories')->assertStatus(200);
+
+            // Public /blog filter and /blog/{slug} detail render cleanly
+            $this->get('/blog?category=' . urlencode('Cloud & DevOps'))
+                ->assertStatus(200)
+                ->assertInertia(fn ($page) => $page
+                    ->component('Public/Blog')
+                    ->where('posts.data.0.title', 'Zero-Downtime Laravel & React Deployments')
+                );
+
+            $this->get('/blog/' . $post->slug)
+                ->assertStatus(200)
+                ->assertInertia(fn ($page) => $page
+                    ->component('Public/BlogDetail')
+                    ->where('post.title', 'Zero-Downtime Laravel & React Deployments')
+                    ->where('post.category', 'Cloud & DevOps')
+                );
+
+            // Rename category syncs BlogPost.category text
+            $this->actingAs($admin)->put("/admin/blog/categories/{$categoryId}", [
+                'name' => 'DevOps & Cloud',
+                'is_active' => true,
+            ])->assertRedirect();
+
+            $this->assertSame('DevOps & Cloud', $post->fresh()->category);
+
+            // Deleting category nulls FK while keeping post intact
+            $this->actingAs($admin)->delete("/admin/blog/categories/{$categoryId}")
+                ->assertRedirect();
+
+            $this->assertNull($post->fresh()->blog_category_id);
+            $this->assertSame('DevOps & Cloud', $post->fresh()->category);
+        } finally {
+            if ($uploadedCoverPath && str_starts_with($uploadedCoverPath, '/uploads/blog/')) {
+                @unlink(public_path(ltrim($uploadedCoverPath, '/')));
+            }
+        }
+    }
+}

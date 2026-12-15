@@ -14,6 +14,15 @@ class ProfileUpdateRequest extends FormRequest
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge([
+                'email' => strtolower(trim((string) $this->input('email'))),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -21,10 +30,14 @@ class ProfileUpdateRequest extends FormRequest
             'email' => [
                 'required',
                 'string',
-                'lowercase',
                 'email',
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (User::where('id', '!=', $this->user()->id)->whereRaw('LOWER(TRIM(email)) = ?', [strtolower(trim((string) $value))])->exists()) {
+                        $fail('An account with this email address already exists.');
+                    }
+                },
             ],
         ];
     }

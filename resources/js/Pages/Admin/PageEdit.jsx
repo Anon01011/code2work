@@ -4,6 +4,7 @@ import { Head, useForm, Link, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
 import MediaPickerModal from '@/Components/MediaPickerModal';
+import ThemeProvider from '@/Components/ThemeProvider';
 
 import {
     // UI / layout
@@ -22,8 +23,9 @@ import {
     Layers, Hash, Share2, PlaySquare, Menu,
     // Brand icon selection support
     Crown, Sliders, Award, Star, Heart, Globe, User,
-    // New brand presentation icons
-    Briefcase, Mail, Folder, Phone, MapPin, AtSign
+    // New brand presentation & LMS icons
+    Briefcase, Mail, Folder, Phone, MapPin, AtSign,
+    GraduationCap, BookOpen, Code2, ShieldCheck
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -76,10 +78,30 @@ const WIDGET_ICONS = {
     email_signature: Mail,
     portfolio_selected_work: Folder,
     hero_split: LayoutDashboard,
+    // LMS & CODE2WORK Academy widgets
+    lms_courses_grid: GraduationCap,
+    lms_learning_tracks: Code2,
+    mentor_team_grid: User,
+    curriculum_modules: Layers,
+    scholarship_plans: DollarSign,
+    blog_posts_feed: BookOpen,
+    program_spotlight: ShieldCheck,
+    learning_resource_lab: Code2,
+    course_enroll_button: GraduationCap,
 };
 
 // Widget catalog
 const WIDGET_CATALOG = [
+    // LMS & Academy
+    { type: 'course_enroll_button', label: 'Course Enroll / Call Button', category: 'LMS' },
+    { type: 'lms_courses_grid', label: 'LMS Courses Grid (Live)', category: 'LMS' },
+    { type: 'program_spotlight', label: 'Program Syllabus Spotlight', category: 'LMS' },
+    { type: 'learning_resource_lab', label: 'Interactive Code & Material Lab', category: 'LMS' },
+    { type: 'lms_learning_tracks', label: 'Learning Resource Tracks', category: 'LMS' },
+    { type: 'curriculum_modules', label: 'Curriculum Syllabus', category: 'LMS' },
+    { type: 'mentor_team_grid', label: 'Mentors & Faculty Grid', category: 'LMS' },
+    { type: 'scholarship_plans', label: 'Tuition & Scholarships', category: 'LMS' },
+    { type: 'blog_posts_feed', label: 'Blog Articles Feed (Live)', category: 'LMS' },
     // Layout
     { type: 'section_container', label: 'Section Container', category: 'Layout' },
     { type: 'hero', label: 'Hero Banner', category: 'Layout' },
@@ -87,11 +109,11 @@ const WIDGET_CATALOG = [
     { type: 'rich_text', label: 'Rich Text', category: 'Layout' },
     { type: 'features', label: 'Features Grid', category: 'Layout' },
     { type: 'cta_banner', label: 'CTA Banner', category: 'Layout' },
-    // Event Management Specialized
-    { type: 'event_schedule_timeline', label: 'Agenda Timeline', category: 'Event' },
-    { type: 'event_categories', label: 'Event Categories', category: 'Event' },
-    { type: 'brand_partners', label: 'Brand Partners', category: 'Event' },
-    { type: 'venue_stage_showcase', label: 'Venues & Stages', category: 'Event' },
+    // Academy & Cohort Specialized
+    { type: 'event_schedule_timeline', label: 'Cohort Agenda Timeline', category: 'Academy' },
+    { type: 'event_categories', label: 'Program Tracks Grid', category: 'Academy' },
+    { type: 'brand_partners', label: 'Hiring Partners', category: 'Academy' },
+    { type: 'venue_stage_showcase', label: 'Campus & Labs Showcase', category: 'Academy' },
     // Basic
     { type: 'slider', label: 'Slider', category: 'Basic' },
     { type: 'button', label: 'Button', category: 'Basic' },
@@ -138,7 +160,7 @@ const getWidgetIcon = (type) => WIDGET_ICONS[type] || Box;
 
 const MediaPickerContext = React.createContext(null);
 
-const ACCENT = '#c5a880';
+const ACCENT = 'var(--accent-gold, #ff0000)';
 const PANEL_BG = '#1a1a18';
 const PANEL_BORDER = '#2e2e2a';
 const TEXT_MUTED = '#888';
@@ -182,7 +204,7 @@ const ImagePickerInput = ({ value, onChange, label = "Image", openMediaPicker: c
                             padding: '0.3rem 0.65rem',
                             fontSize: '0.7rem',
                             fontWeight: 600,
-                            backgroundColor: 'rgba(197,168,128,0.12)',
+                            backgroundColor: 'var(--accent-gold-subtle)',
                             border: `1px solid ${ACCENT}`,
                             color: ACCENT,
                             borderRadius: '4px',
@@ -323,7 +345,7 @@ const ColorInput = ({ label, value, defaultValue = '#121210', onChange }) => {
                 <div style={{ position: 'relative', width: '26px', height: '26px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, border: '1px solid rgba(255,255,255,0.2)' }}>
                     <input
                         type="color"
-                        value={color || defaultValue}
+                        value={/^#[0-9a-fA-F]{6}$/.test(color || '') ? color : (/^#[0-9a-fA-F]{6}$/.test(defaultValue) ? defaultValue : '#ff0000')}
                         onInput={e => {
                             e.stopPropagation();
                             setColor(e.target.value);
@@ -355,13 +377,23 @@ const ColorInput = ({ label, value, defaultValue = '#121210', onChange }) => {
                     placeholder={defaultValue}
                     style={{ flex: 1, background: 'transparent', border: 'none', color: '#fff', fontSize: '0.75rem', fontFamily: 'monospace', outline: 'none', width: '100%' }}
                 />
+                {color && color !== defaultValue && (
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); commitColor(defaultValue); }}
+                        title={`Reset to ${defaultValue}`}
+                        style={{ background: 'rgba(255,255,255,0.08)', border: 'none', color: '#aaa', fontSize: '0.62rem', padding: '0.15rem 0.4rem', borderRadius: '3px', cursor: 'pointer', flexShrink: 0 }}
+                    >
+                        Theme
+                    </button>
+                )}
             </div>
         </div>
     );
 };
 
 
-export default function PageEdit({ page, headerPageId, footerPageId }) {
+export default function PageEdit({ page, headerPageId, footerPageId, courses = [] }) {
     const { headerBlocks, footerBlocks } = usePage().props;
     const [hoveringHeader, setHoveringHeader] = useState(false);
     const [hoveringFooter, setHoveringFooter] = useState(false);
@@ -403,7 +435,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
         hide_header: page.hide_header || false,
         hide_footer: page.hide_footer || false,
         layout_mode: page.layout_mode || 'default',
-        theme_accent: page.theme_accent || '#c5a880',
+        theme_accent: page.theme_accent || '#ff0000',
         theme_text_color: page.theme_text_color || '#ffffff',
         wrapper_styles: page.wrapper_styles || {},
         blocks: page.blocks || [],
@@ -851,7 +883,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
     };
 
     const getDefaultBlockData = (type) => {
-        const base = { styles: { align: 'left', bg_color: '#121210', text_color: '#ffffff', padding_top: 80, padding_bottom: 80 }, advanced: { animation: 'none', css_id: '', css_class: '' } };
+        const base = { styles: { align: 'left', bg_color: 'transparent', text_color: 'inherit', padding_top: 72, padding_bottom: 72 }, advanced: { animation: 'none', css_id: '', css_class: '' } };
         const map = {
             section_container: {
                 ...base,
@@ -863,12 +895,96 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 col4_blocks: [],
             },
 
-            hero: { ...base, title: 'Spectacular Visuals', subtitle: 'Event designs that elevate storytelling.', cta_text: 'Explore Productions', cta_url: '/events' },
+            hero: { ...base, styles: { ...base.styles, bg_color: '#0f172a', text_color: '#ffffff', padding_top: 100, padding_bottom: 100, align: 'center' }, title: 'Launch Your Engineering Career', subtitle: 'Master Full Stack Development & Data Science through live mentored projects.', cta_text: 'Explore Programs', cta_url: '/programs' },
 
-            rich_text: { ...base, title: 'Our Core Concept', text: 'This text content block can be edited dynamically from the admin panel.' },
+            lms_courses_grid: {
+                ...base,
+                badge: 'LIVE COHORT TRACKS',
+                title: 'Explore CODE2WORK Programs',
+                subtitle: 'Published courses from the LMS catalog rendered dynamically with live lesson counts and syllabi.',
+                limit: 4,
+                category_filter: '',
+            },
+            lms_learning_tracks: {
+                ...base,
+                title: 'Core Languages & Technical Foundations',
+                subtitle: 'Click any track to explore curated guides, cheat sheets, and hands-on coding exercises.',
+                tracks: [
+                    { name: 'Python', slug: 'python', tag: 'Automation, FastAPI & ML', lessons: '18 Labs' },
+                    { name: 'JavaScript', slug: 'javascript', tag: 'ES2024, Async & Node.js', lessons: '22 Labs' },
+                    { name: 'React', slug: 'react', tag: 'Components, Hooks & UI', lessons: '20 Labs' },
+                    { name: 'Java', slug: 'java', tag: 'OOP & Spring Boot 3', lessons: '16 Labs' },
+                    { name: 'SQL', slug: 'sql', tag: 'CTEs, Indexes & Tuning', lessons: '14 Labs' },
+                    { name: 'Data Science', slug: 'data-science', tag: 'Pandas, ML & MLOps', lessons: '24 Labs' },
+                ],
+            },
+            mentor_team_grid: {
+                ...base,
+                title: 'Learn From Senior Industry Mentors',
+                subtitle: 'Every week includes live code reviews, architecture clinics, and 1-on-1 career coaching.',
+                mentors: [
+                    { name: 'Rohan Kulkarni', role: 'Principal Full Stack Architect', company: 'Ex-Stripe • 11 Yrs Exp', specialties: 'React, Node.js, System Design', bio: 'Leads live architecture clinics and production code reviews for Full Stack cohorts.' },
+                    { name: 'Dr. Maya Lin', role: 'Lead Data Scientist & AI Mentor', company: 'Ex-Spotify ML • PhD CS', specialties: 'Python, Scikit-Learn, LLMs', bio: 'Mentors predictive modeling capstones, feature pipelines, and ML inference serving.' },
+                    { name: 'Daniel Okafor', role: 'Staff Backend & SQL Engineer', company: 'Ex-Shopify • Distributed Data', specialties: 'Java, SQL, PostgreSQL, Docker', bio: 'Coaches database modeling, indexing strategy, and high-throughput API engineering.' },
+                    { name: 'Sofia Alvarez', role: 'Director of Career Outcomes', company: '10+ Yrs Tech Recruiting', specialties: 'ATS Resumes, Mock Interviews', bio: 'Guides portfolio storytelling, recruiter referrals, and offer negotiations.' },
+                ],
+            },
+            curriculum_modules: {
+                ...base,
+                title: 'Structured Cohort Syllabus',
+                subtitle: 'From foundational problem-solving to deployed production capstones.',
+                modules: [
+                    { week: 'Weeks 1–4', title: 'Foundations & Clean Problem Solving', topics: 'Git workflows, CLI tooling, clean JavaScript/Python syntax, data structures', deliverable: 'CLI Automation Utility & Unit Test Suite' },
+                    { week: 'Weeks 5–10', title: 'Frontend Architecture with React & TypeScript', topics: 'Component patterns, hooks, form validation, accessibility, state machines', deliverable: 'Interactive Sprint & Analytics Dashboard' },
+                    { week: 'Weeks 11–18', title: 'Backend APIs, SQL & Security Engineering', topics: 'REST API design, PostgreSQL/SQL indexing, auth guards, OWASP defense', deliverable: 'Multi-Tenant SaaS Backend API' },
+                    { week: 'Weeks 19–24', title: 'Production Capstone, Cloud & Hiring Prep', topics: 'Docker deployment, CI/CD, mock system design interviews, Demo Day', deliverable: 'Deployed Team Capstone & Technical Defense' },
+                ],
+            },
+            scholarship_plans: {
+                ...base,
+                title: 'Transparent Tuition & Scholarship Options',
+                subtitle: 'Flexible payment schedules and merit scholarships up to 40% tuition coverage.',
+                tiers: [
+                    { name: 'Standard Tuition Plan', badge: 'Flexible Installments', price: '$3,900', period: 'or $650/mo for 6 months', highlighted: false, features: 'Full live curriculum + LMS portal, Weekly mentor code reviews, Portfolio & GitHub polish, Certificate of completion', cta_text: 'Apply Now', cta_url: '/contact' },
+                    { name: 'Merit & Career-Switcher Scholarship', badge: 'Up to 40% Tuition Support', price: '$2,340', period: 'after 40% scholarship grant', highlighted: true, features: 'Everything in Standard Plan, Priority 1-on-1 career coaching, Dedicated hiring partner referrals, Mock system design & DSA rounds', cta_text: 'Check Eligibility', cta_url: '/contact' },
+                    { name: 'Employer-Sponsored Seat', badge: 'Team Upskilling', price: 'Custom', period: 'company L&D invoice billing', highlighted: false, features: 'Progress reporting for managers, Custom team capstone tracks, Verified skill assessments, Multi-seat cohort discounts', cta_text: 'Request Team Quote', cta_url: '/contact' },
+                ],
+            },
+            blog_posts_feed: {
+                ...base,
+                title: 'Latest From the CODE2WORK Journal',
+                subtitle: 'Technical articles, system design breakdowns, and career prep guides.',
+                limit: 3,
+                category_filter: '',
+            },
+            program_spotlight: {
+                ...base,
+                badge: 'CURRICULUM SYLLABUS',
+                title: '',
+                subtitle: '',
+                course_slug: '',
+                cta_text: 'Apply & Create Student Account',
+                cta_url: '/register',
+                secondary_cta_text: 'View Tuition & 40% Scholarships',
+                secondary_cta_url: '/pricing-scholarships',
+            },
+            learning_resource_lab: {
+                ...base,
+                badge: 'RESOURCE SPOTLIGHT',
+                title: '',
+                subtitle: '',
+                topic_slug: 'python',
+                topic_filter: '',
+                code_snippet: '',
+                cta_text: 'Open Interactive Labs in Student Portal',
+                cta_url: '/login',
+                materials_heading: 'Curated Guides, Cheat Sheets & Labs',
+            },
+
+            rich_text: { ...base, title: 'Engineering Excellence', text: 'Edit this section from the CODE2WORK Page Builder. Colors inherit your Admin Theme automatically.' },
             features: { ...base, title: 'Why Choose Us', subtitle: 'Key factors that set our event management apart.', features: [{ title: 'Creative Innovation', desc: 'Crafting unique themes.' }] },
             recent_events: { ...base, title: 'Featured Productions', limit: 2 },
-            contact_info: { ...base, title: 'Plan Your Event', subtitle: 'Get a free consultation.', phone: '+1 (800) 555-0199', email: 'inquiries@lumira.com', address: '742 Evergreen Terrace', working_hours: 'Mon-Fri: 9am6pm' },
+            contact_info: { ...base, title: 'Speak With Admissions', subtitle: 'Schedule a 1:1 curriculum walkthrough or cohort info session.', phone: '+1 (415) 555-0192', email: 'admissions@code2work.io', address: '548 Market St, San Francisco, CA', working_hours: 'Mon-Fri: 9am - 6pm PT' },
             events_list: { ...base },
             gallery: { ...base, title: 'Production Gallery', layout: 'grid', images: [{ url: '', caption: 'Stage projection mapping' }] },
             cta_banner: { ...base, title: 'Design Your Custom Stage', text: 'Collaborate with our visual media artists.', cta_text: 'Inquire Now', cta_url: '/contact' },
@@ -877,7 +993,8 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             faqs: { ...base, title: 'Frequently Asked Questions', items: [{ question: 'Which projection resolutions are supported?', answer: 'We output in 4K resolution across all layers.' }] },
             video_embed: { ...base, title: 'Watch Our Showreel', desc: 'A sample of dynamic event productions.', embed_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
             // New widgets
-            button: { ...base, styles: { ...base.styles, padding_top: 40, padding_bottom: 40 }, label: 'Click Here', url: '/contact', size: 'medium', variant: 'primary', align: 'center' },
+            button: { ...base, styles: { ...base.styles, padding_top: 32, padding_bottom: 32 }, label: 'Enroll / Request Course Details', action_type: 'enroll_modal', url: '/contact', course_id: '', course_slug: '', phone: '', modal_title: '', modal_subtitle: '', icon: 'GraduationCap', size: 'medium', variant: 'primary', align: 'center' },
+            course_enroll_button: { ...base, styles: { ...base.styles, padding_top: 28, padding_bottom: 28 }, label: 'Enroll / Request Call & Course Details', action_type: 'enroll_modal', url: '/contact', course_id: '', course_slug: '', phone: '', modal_title: 'Enroll & Request Course Details', modal_subtitle: 'Submit your contact details to receive course syllabus info and schedule advisor enrollment.', icon: 'GraduationCap', size: 'large', variant: 'primary', align: 'center' },
             image: { ...base, styles: { ...base.styles, padding_top: 40, padding_bottom: 40 }, url: '', alt: '', caption: '', border_radius: '8', link_url: '' },
             icon_box: { ...base, styles: { ...base.styles, padding_top: 60, padding_bottom: 60 }, icon: 'Star', title: 'Feature Title', text: 'Describe this feature or benefit here.', align: 'center' },
             divider: { ...base, styles: { ...base.styles, padding_top: 20, padding_bottom: 20 }, style: 'solid', color: '#2a2a28', width: '100', thickness: '1' },
@@ -887,15 +1004,15 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             social_links: { ...base, styles: { ...base.styles, padding_top: 40, padding_bottom: 40 }, links: [{ platform: 'Facebook', url: 'https://facebook.com' }, { platform: 'Instagram', url: 'https://instagram.com' }, { platform: 'LinkedIn', url: 'https://linkedin.com' }] },
             slider: {
                 ...base, styles: { ...base.styles, padding_top: 0, padding_bottom: 0, bg_color: '#000' }, autoplay: 5, show_arrows: true, show_dots: true, slides: [
-                    { title: 'Welcome to Lumira', subtitle: 'Crafting spectacular visual experiences', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(0,0,0,0.5)', cta_text: 'Explore Our Work', cta_url: '/events' },
-                    { title: 'Unforgettable Events', subtitle: 'World-class production design for every occasion', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(0,0,0,0.45)', cta_text: 'Get In Touch', cta_url: '/contact' },
+                    { title: 'Welcome to CODE2WORK', subtitle: 'Engineer Real Software. Launch Your Tech Career.', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(11,17,32,0.6)', cta_text: 'Explore Programs', cta_url: '/programs' },
+                    { title: 'Live Mentored Projects', subtitle: 'Build production Full Stack & Data Science applications with senior engineers', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(11,17,32,0.5)', cta_text: 'Talk to Admissions', cta_url: '/contact' },
                 ]
             },
             event_schedule_timeline: {
                 ...base, styles: { ...base.styles, bg_color: '#fcfbfa', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
                 title: 'Event Schedule & Agenda', subtitle: 'Plan your experience across our key keynote stages and workshops.',
                 items: [
-                    { time: '09:00 AM', title: 'Registration & Welcome Gala', speaker: 'Lumira Host Team', location: 'Main Grand Hall', tag: 'Kickoff' },
+                    { time: '09:00 AM', title: 'Cohort Onboarding & Kickoff', speaker: 'CODE2WORK Mentor Team', location: 'Main Virtual Campus', tag: 'Kickoff' },
                     { time: '11:00 AM', title: 'Immersive Projection Mapping Keynote', speaker: 'Marcus Delacroix', location: 'Stage Alpha', tag: 'Keynote' },
                     { time: '02:30 PM', title: 'Spatial Audio & Live Sound Showcase', speaker: 'Dr. Priya Nair', location: 'Dome Theater', tag: 'Workshop' },
                     { time: '07:00 PM', title: 'VIP Black-Tie Dinner & Award Ceremony', speaker: 'Isabella Fontaine', location: 'Skyline Ballroom', tag: 'Evening Gala' },
@@ -916,7 +1033,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             },
             brand_partners: {
                 ...base, styles: { ...base.styles, bg_color: '#fcfbfa', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
-                title: 'Trusted by Global Brands', subtitle: 'World-renowned enterprises that partner with Lumira for production excellence.',
+                title: 'Trusted by Hiring Partners', subtitle: 'Engineering teams where CODE2WORK graduates ship production code.',
                 partners: [
                     { name: 'BMW Group', logo: 'BMW', category: 'Official Automotive Partner' },
                     { name: 'Rolex Luxury', logo: 'ROLEX', category: 'Official Timekeeper' },
@@ -939,8 +1056,8 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 title: 'Brand Guidelines',
                 subtitle: 'Visuals That Elevate • Version 1.0',
                 items: [
-                    { number: '01', title: 'INTRODUCTION', text: 'This brand guideline is here to help us present Luméra Media consistently and confidently across all platforms. Following these guidelines ensures our brand remains strong, recognizable and aligned with our values.', image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80', is_arch: true },
-                    { number: '02', title: 'LOGO USAGE', text: 'Our logo is the face of Luméra Media. Use it with care and consistency. Use the primary logo in most applications. Use the alternate logo in social media profile pictures, stamps, watermarks, and small spaces.', image: '', is_logo_demo: true },
+                    { number: '01', title: 'INTRODUCTION', text: 'This brand guideline ensures CODE2WORK is presented consistently and confidently across every curriculum, student portal, and employer touchpoint.', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80', is_arch: true },
+                    { number: '02', title: 'LOGO USAGE', text: 'Our logo represents CODE2WORK across web, documentation, and student certificates. Keep clear contrast and consistent spacing in all applications.', image: '', is_logo_demo: true },
                     { number: '03', title: 'CLEAR SPACE', text: 'To ensure legibility and impact, always keep a minimum clear space around the logo. This space should be kept clear of any text, graphics or other elements.', image: '', is_clear_space: true },
                     { number: '04', title: 'COLOR PALETTE', text: 'Our colors reflect our identity. Use them consistently to create a strong, recognizable brand. ECLIPSE SHADOW (#161107), CEDARWOOD EMBRACE (#3B3520), MOONLIT MOSS (#656E5A), GOLDEN HEARTH (#B16143), SANDSTONE GLOW (#C5BDA8), and SOFT CHAMPAGNE GOLD (#D6C29A).', is_palette: true },
                     { number: '05', title: 'TYPOGRAPHY', text: 'Our typography balances elegance and clarity. Heading Font: Cormorant Garamond (timeless serif with high contrast). Body Font: Montserrat (clean, modern and versatile).', is_typography: true },
@@ -953,7 +1070,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 left_logo: '',
                 left_title: 'BRAND STYLE / IDENTITY',
                 left_keywords: 'Modern.\nLuxury.\nMinimal.\nTimeless.',
-                left_desc: 'Luméra Media is a creative media studio that delivers cinematic visuals and strategic storytelling for luxury brands. Our identity reflects sophistication, clarity and a commitment to elevating every story we tell.',
+                left_desc: 'CODE2WORK is an outcome-driven engineering academy combining live mentorship, hybrid learning, and production projects to turn learners into job-ready engineers.',
                 feeling_title: 'THE FEELING',
                 feeling_tags: 'CINEMATIC • SOPHISTICATED • CONFIDENT • REFINED • TIMELESS',
                 feeling_desc: 'We create with intention. Every frame, every detail and every story is crafted to inspire, connect and leave a lasting impact.',
@@ -992,7 +1109,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 ...base,
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 title: 'TONE OF VOICE',
-                subtitle: 'How Luméra Media Speaks & Connects',
+                subtitle: 'How CODE2WORK Speaks & Connects',
                 desc: 'Our tone of voice is an extension of our brand. It reflects who we are, what we stand for and how we build meaningful connections with our audience.',
                 nutshell_title: 'OUR TONE IN A NUTSHELL',
                 nutshell_text: 'We speak with clarity, purpose and refinement. Our words inspire confidence, reflect sophistication and leave a lasting impression.',
@@ -1035,7 +1152,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                     { title: 'HUMAN', desc: 'We\'re real people connecting with real people.' },
                     { title: 'ELEVATED', desc: 'We use refined language that reflects our premium quality.' },
                     { title: 'TIMELESS', desc: 'We avoid trends in language. We stay classic.' },
-                    { title: 'CONSISTENT', desc: 'We sound like Luméra everywhere, every time.' }
+                    { title: 'CONSISTENT', desc: 'We sound like CODE2WORK everywhere, every time.' }
                 ],
                 quote_text: 'Our words shape perception. Our voice builds connection. Our message leaves impact.',
                 quote_sub: 'WE DON\'T JUST CREATE CONTENT. WE TELL STORIES THAT ELEVATE BRANDS.'
@@ -1044,7 +1161,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 ...base,
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 title: 'APPLICATIONS / MOCKUPS',
-                subtitle: 'Bringing the brand to life across every touchpoint.\nConsistent. Elevated. Unmistakably Luméra.',
+                subtitle: 'Bringing our engineering identity across every touchpoint.\nConsistent. Practical. Unmistakably CODE2WORK.',
                 items: [
                     { title: 'BUSINESS CARDS', image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=800&q=80' },
                     { title: 'LETTERHEAD', image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80' },
@@ -1062,10 +1179,10 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 title: 'BRAND STORY',
                 subtitle: 'Every brand has a story.\nWe exist to tell it beautifully.',
-                desc: 'At Luméra Media, we turn ideas into cinematic experiences that connect, inspire and elevate. We don\'t just create content — we craft emotion, purpose and legacy.',
+                desc: 'At CODE2WORK, we turn aspiring developers and analysts into confident engineers who build real systems and pass real technical interviews.',
                 top_image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=800&q=80',
                 q1_title: 'WHO WE ARE',
-                q1_text: 'Luméra Media is a creative media studio built for the modern world. We are storytellers, filmmakers, designers and strategists who believe in the power of visuals to shape perception and create lasting impact.\n\nWe combine cinematic artistry with strategic thinking to deliver content that is not only beautiful — but meaningful.',
+                q1_text: 'CODE2WORK is a career-focused engineering academy built for modern software and data teams. Our mentors, curriculum engineers, and career coaches partner with students from first commit to signed offer.\n\nWe combine live code reviews with production architecture to build lasting technical capability.',
                 q2_title: 'WHAT WE DO',
                 q2_items: [
                     'Cinematic Video Production',
@@ -1099,7 +1216,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                     { type: 'image', image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=600&q=80', caption: '' },
                     { type: 'quote', text: 'Good food just looks back at you.', bg_color: '#3B3520', text_color: '#D6C29A' },
                     { type: 'image', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80', caption: '' },
-                    { type: 'text', label: 'BEHIND THE BRAND', text: 'LUMÉRA MEDIA', bg_color: '#C5BDA8', text_color: '#161107' },
+                    { type: 'text', label: 'BEHIND THE ACADEMY', text: 'CODE2WORK', bg_color: '#C5BDA8', text_color: '#161107' },
                     { type: 'logo', bg_color: '#1a1612', text_color: '#D6C29A' },
                     { type: 'image', image: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=600&q=80', caption: '' },
                     { type: 'text_dark', label: 'ELEVATING YOUR BRAND', text: 'CINEMATIC\nINTENTIONAL\nTIMELESS', bg_color: '#161107', text_color: '#D6C29A' },
@@ -1111,8 +1228,8 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             presentation_slide: {
                 ...base,
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
-                brand_name: 'LUMÉRA MEDIA',
-                brand_tagline: 'Visuals That Elevate',
+                brand_name: 'CODE2WORK',
+                brand_tagline: 'Code. Build. Get Hired.',
                 slide_label: 'BRAND OVERVIEW',
                 slide_title: 'Brand Overview',
                 slide_subtitle: 'Strategy. Cinematic. Impactful.',
@@ -1132,7 +1249,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                     { number: '5+', label: 'YEARS OF\nEXCELLENCE' },
                 ],
                 hero_image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=800&q=80',
-                website: 'www.lumeramedia.com',
+                website: 'www.code2work.io',
             },
 
             project_proposal: {
@@ -1167,11 +1284,11 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 person_name: 'Sarah Thompson',
                 person_role: 'CREATIVE DIRECTOR',
                 phone: '+971 50-113 4987',
-                email: 'hello@lumeramedia.com',
-                website: 'www.lumeramedia.com',
-                location: 'Dubai, UAE',
-                brand_name: 'LUMÉRA MEDIA',
-                brand_tagline: 'VISUALS THAT ELEVATE',
+                email: 'admissions@code2work.io',
+                website: 'www.code2work.io',
+                location: 'San Francisco, CA',
+                brand_name: 'CODE2WORK',
+                brand_tagline: 'CODE. BUILD. GET HIRED.',
                 social_links: [
                     { platform: 'Instagram', url: 'https://instagram.com' },
                     { platform: 'LinkedIn', url: 'https://linkedin.com' },
@@ -1185,9 +1302,9 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 cover_label: 'PORTFOLIO',
                 cover_title: 'Selected Work',
-                brand_name: 'LUMÉRA MEDIA',
+                brand_name: 'CODE2WORK',
                 about_title: 'ABOUT US',
-                about_text: 'Luméra Media is a creative studio specialising in cinematic storytelling, luxury brand identity and high-impact event production.',
+                about_text: 'CODE2WORK trains software engineers and data scientists through live projects, hybrid mentorship, and structured career preparation.',
                 featured_title: 'FEATURED WORK',
                 projects: [
                     { title: 'Aura Luxury Gala', category: 'Event Production', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=600&q=80' },
@@ -1229,7 +1346,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             site_logo: {
                 styles: { ...base.styles, bg_color: '#121210', text_color: '#ffffff', padding_top: 14, padding_bottom: 14 },
                 advanced: { ...base.advanced },
-                logo_image: '', brand_name: 'LUMIRA MEDIA', tagline: 'VISUALS THAT ELEVATE', logo_link: '/', show_tagline: true,
+                logo_image: '', brand_name: 'CODE2WORK', tagline: 'CODE. BUILD. GET HIRED.', logo_link: '/', show_tagline: true,
             },
             navigation_menu: {
                 styles: { ...base.styles, bg_color: '#121210', text_color: '#ffffff', padding_top: 14, padding_bottom: 14 },
@@ -1243,7 +1360,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             footer_copyright: {
                 styles: { ...base.styles, bg_color: '#0e0c08', text_color: '#888', padding_top: 20, padding_bottom: 20 },
                 advanced: { ...base.advanced },
-                copyright: `\u00a9 ${new Date().getFullYear()} Lumira Media. All rights reserved.`,
+                copyright: `\u00a9 ${new Date().getFullYear()} CODE2WORK. All rights reserved.`,
                 links: [{ label: 'Privacy Policy', url: '#' }, { label: 'Terms of Service', url: '#' }],
             },
         };
@@ -1253,8 +1370,9 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
     const [activeTargetColumn, setActiveTargetColumn] = useState(null); // { blockIdx, colIdx }
 
     const handleAddBlock = (type) => {
-        const id = `${type}-${Date.now()}`;
-        const newBlock = { id, type, data: getDefaultBlockData(type) };
+        const resolvedType = type === 'course_enroll_button' ? 'button' : type;
+        const id = `${resolvedType}-${Date.now()}`;
+        const newBlock = { id, type: resolvedType, data: getDefaultBlockData(type) };
 
         if (activeTargetColumn !== null && activeTargetColumn !== undefined) {
             const { blockIdx, colIdx } = activeTargetColumn;
@@ -1268,7 +1386,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                     [colKey]: [...existing, newBlock]
                 };
                 setData('blocks', nb);
-                recordBlocksChange(nb, `Added '${type}' to Column ${colIdx + 1}`);
+                recordBlocksChange(nb, `Added '${resolvedType}' to Column ${colIdx + 1}`);
                 setSavedToast(`Added ${getWidgetMeta(type).label} to Column ${colIdx + 1}!`);
                 setTimeout(() => setSavedToast(false), 2500);
                 return;
@@ -1277,7 +1395,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
 
         const nextBlocks = [...data.blocks, newBlock];
         setData('blocks', nextBlocks);
-        recordBlocksChange(nextBlocks, `Added '${type}' section`);
+        recordBlocksChange(nextBlocks, `Added '${resolvedType}' section`);
         setExpandedBlockId(id);
         setSidebarTab('navigator');
         setTimeout(() => blockRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
@@ -1294,9 +1412,10 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
         const widgetType = e.dataTransfer.getData('widgetType');
         if (!widgetType) return;
 
+        const resolvedType = widgetType === 'course_enroll_button' ? 'button' : widgetType;
         const newBlock = {
-            id: `${widgetType}-${Date.now()}`,
-            type: widgetType,
+            id: `${resolvedType}-${Date.now()}`,
+            type: resolvedType,
             data: getDefaultBlockData(widgetType)
         };
 
@@ -1529,7 +1648,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
     // Saved Custom Widgets (Stored in localStorage)
     const [customWidgets, setCustomWidgets] = useState(() => {
         try {
-            const saved = localStorage.getItem('lumira_custom_widgets');
+            const saved = localStorage.getItem('code2work_custom_widgets');
             return saved ? JSON.parse(saved) : [];
         } catch (e) {
             return [];
@@ -1552,7 +1671,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
         const updated = [...customWidgets, newCustom];
         setCustomWidgets(updated);
         try {
-            localStorage.setItem('lumira_custom_widgets', JSON.stringify(updated));
+            localStorage.setItem('code2work_custom_widgets', JSON.stringify(updated));
         } catch (e) { }
 
         setSavedToast(`Saved custom widget "${name}"!`);
@@ -1578,7 +1697,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
         const updated = customWidgets.filter(cw => cw.id !== customId);
         setCustomWidgets(updated);
         try {
-            localStorage.setItem('lumira_custom_widgets', JSON.stringify(updated));
+            localStorage.setItem('code2work_custom_widgets', JSON.stringify(updated));
         } catch (e) { }
     };
 
@@ -1685,13 +1804,15 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
     };
 
     const handlePreview = () => {
+        const targetUrl = data.slug === 'home' ? '/' : `/${data.slug}`;
         put(`/admin/pages/${page.id}`, {
             data: { ...data, is_draft: true },
             preserveScroll: true,
             preserveState: true,
+            onSuccess: () => {
+                window.open(targetUrl, '_blank');
+            },
         });
-        const targetUrl = data.slug === 'home' ? '/' : `/${data.slug}`;
-        window.open(targetUrl, '_blank');
     };
 
     const handleSubmit = (e) => {
@@ -1712,7 +1833,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
         const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data.blocks, null, 2));
         const downloadAnchor = document.createElement('a');
         downloadAnchor.setAttribute("href", dataStr);
-        downloadAnchor.setAttribute("download", `lumira-page-${data.slug}-template.json`);
+        downloadAnchor.setAttribute("download", `code2work-page-${data.slug}-template.json`);
         document.body.appendChild(downloadAnchor);
         downloadAnchor.click();
         downloadAnchor.remove();
@@ -1779,7 +1900,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                             <div key={cIdx} style={{
                                 ...nestedCard,
                                 border: isTarget ? `1px dashed ${ACCENT}` : '1px solid #2e2e2a',
-                                background: isTarget ? 'rgba(197,168,128,0.06)' : '#161614',
+                                background: isTarget ? 'var(--accent-gold-subtle)' : '#161614',
                                 transition: 'all 0.2s'
                             }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
@@ -1868,7 +1989,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                         <FL label="Section Title"><input {...inp} type="text" value={cbData.title || ''} onChange={e => updateChildData('title', e.target.value)} placeholder="Get In Touch" /></FL>
                                                         <FL label="Subtitle"><input {...inp} type="text" value={cbData.subtitle || ''} onChange={e => updateChildData('subtitle', e.target.value)} placeholder="We would love to hear from you..." /></FL>
                                                         <FL label="Phone Number"><input {...inp} type="text" value={cbData.phone || ''} onChange={e => updateChildData('phone', e.target.value)} placeholder="+1 (800) 555-0199" /></FL>
-                                                        <FL label="Email Address"><input {...inp} type="email" value={cbData.email || ''} onChange={e => updateChildData('email', e.target.value)} placeholder="hello@lumiramedia.com" /></FL>
+                                                        <FL label="Email Address"><input {...inp} type="email" value={cbData.email || ''} onChange={e => updateChildData('email', e.target.value)} placeholder="admissions@code2work.io" /></FL>
                                                         <FL label="Office Address"><input {...inp} type="text" value={cbData.address || ''} onChange={e => updateChildData('address', e.target.value)} placeholder="742 Evergreen Terrace, New York, NY" /></FL>
                                                         <FL label="Working Hours"><input {...inp} type="text" value={cbData.working_hours || ''} onChange={e => updateChildData('working_hours', e.target.value)} placeholder="Mon - Fri: 9am - 6pm" /></FL>
                                                         <FL label="Form Title"><input {...inp} type="text" value={cbData.form_title || ''} onChange={e => updateChildData('form_title', e.target.value)} placeholder="Send Us A Message" /></FL>
@@ -1957,8 +2078,8 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             </>);
             case 'site_logo': return (<>
                 <ImagePickerInput label="Custom Logo Image" value={block.data.logo_url || ''} onChange={val => handleBlockChange(idx, 'logo_url', val)} />
-                <FL label="Logo Text"><input {...inp} type="text" value={block.data.logo_text || ''} onChange={e => handleBlockChange(idx, 'logo_text', e.target.value)} placeholder="LUMIRA MEDIA" /></FL>
-                <FL label="Tagline"><input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="Visuals That Elevate" /></FL>
+                <FL label="Logo Text"><input {...inp} type="text" value={block.data.logo_text || ''} onChange={e => handleBlockChange(idx, 'logo_text', e.target.value)} placeholder="CODE2WORK" /></FL>
+                <FL label="Tagline"><input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="Code. Build. Get Hired." /></FL>
                 <FL label="Logo Link URL"><input {...inp} type="text" value={block.data.href || ''} onChange={e => handleBlockChange(idx, 'href', e.target.value)} placeholder="/" /></FL>
             </>);
             case 'navigation_menu': return (<>
@@ -1966,13 +2087,13 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 <FL label="CTA Button URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} placeholder="/contact" /></FL>
             </>);
             case 'footer_copyright': return (<>
-                <FL label="Copyright Text"><input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder="© 2026 Lumira Media. All rights reserved." /></FL>
+                <FL label="Copyright Text"><input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder="© 2026 CODE2WORK. All rights reserved." /></FL>
             </>);
             case 'contact_info': return (<>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Get In Touch" /></FL>
                 <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="We would love to hear from you..." /></FL>
                 <FL label="Phone Number"><input {...inp} type="text" value={block.data.phone || ''} onChange={e => handleBlockChange(idx, 'phone', e.target.value)} placeholder="+1 (800) 555-0199" /></FL>
-                <FL label="Email Address"><input {...inp} type="email" value={block.data.email || ''} onChange={e => handleBlockChange(idx, 'email', e.target.value)} placeholder="hello@lumiramedia.com" /></FL>
+                <FL label="Email Address"><input {...inp} type="email" value={block.data.email || ''} onChange={e => handleBlockChange(idx, 'email', e.target.value)} placeholder="admissions@code2work.io" /></FL>
                 <FL label="Office Address"><input {...inp} type="text" value={block.data.address || ''} onChange={e => handleBlockChange(idx, 'address', e.target.value)} placeholder="742 Evergreen Terrace, New York, NY" /></FL>
                 <FL label="Working Hours"><input {...inp} type="text" value={block.data.working_hours || ''} onChange={e => handleBlockChange(idx, 'working_hours', e.target.value)} placeholder="Mon - Fri: 9am - 6pm" /></FL>
                 <FL label="Form Title"><input {...inp} type="text" value={block.data.form_title || ''} onChange={e => handleBlockChange(idx, 'form_title', e.target.value)} placeholder="Send Us A Message" /></FL>
@@ -2165,10 +2286,10 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             case 'site_logo': return (<>
                 <ImagePickerInput label="Logo Image" value={block.data.logo_image || ''} onChange={val => handleBlockChange(idx, 'logo_image', val)} />
                 <FL label="Brand Name (shown if no logo image)">
-                    <input {...inp} type="text" value={block.data.brand_name || ''} onChange={e => handleBlockChange(idx, 'brand_name', e.target.value)} placeholder="LUMIRA MEDIA" />
+                    <input {...inp} type="text" value={block.data.brand_name || ''} onChange={e => handleBlockChange(idx, 'brand_name', e.target.value)} placeholder="CODE2WORK" />
                 </FL>
                 <FL label="Tagline">
-                    <input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="VISUALS THAT ELEVATE" />
+                    <input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="CODE. BUILD. GET HIRED." />
                 </FL>
                 <FL label="Show Tagline">
                     <select {...inp} value={block.data.show_tagline !== false ? 'yes' : 'no'} onChange={e => handleBlockChange(idx, 'show_tagline', e.target.value === 'yes')}>
@@ -2203,8 +2324,8 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             </>);
 
             case 'footer_copyright': return (<>
-                <FL label="Copyright Text">
-                    <input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder={`\u00a9 ${new Date().getFullYear()} Your Company`} />
+                <FL label="Copyright Text (supports {year} auto-year)">
+                    <input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder="© {year} CODE2WORK Academy. All Rights Reserved." />
                 </FL>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                     <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: TEXT_MUTED, fontWeight: 600 }}>Footer Links</span>
@@ -2291,8 +2412,45 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
             </>);
 
             case 'button': return (<>
-                <FL label="Button Label"><input {...inp} type="text" value={block.data.label || ''} onChange={e => handleBlockChange(idx, 'label', e.target.value)} /></FL>
-                <FL label="Button URL"><input {...inp} type="text" value={block.data.url || ''} onChange={e => handleBlockChange(idx, 'url', e.target.value)} /></FL>
+                <FL label="Button Label"><input {...inp} type="text" value={block.data.label || ''} onChange={e => handleBlockChange(idx, 'label', e.target.value)} placeholder="Enroll / Request Course Details" /></FL>
+                <FL label="Click Action Type">
+                    <select {...inp} value={block.data.action_type || 'link'} onChange={e => handleBlockChange(idx, 'action_type', e.target.value)}>
+                        <option value="link">Navigate to URL (Link)</option>
+                        <option value="enroll_modal">Open Course Details &amp; Enroll Inquiry Form</option>
+                        <option value="call">Direct Phone Call (tel:)</option>
+                    </select>
+                </FL>
+                {(block.data.action_type || 'link') === 'link' && (
+                    <FL label="Button URL"><input {...inp} type="text" value={block.data.url || ''} onChange={e => handleBlockChange(idx, 'url', e.target.value)} /></FL>
+                )}
+                {block.data.action_type === 'enroll_modal' && (<>
+                    <FL label="Pre-selected Course Program">
+                        <select {...inp} value={block.data.course_id || ''} onChange={e => handleBlockChange(idx, 'course_id', e.target.value)}>
+                            <option value="">Auto-detect current Course page (or 1st course)</option>
+                            {courses.map(c => <option key={c.id} value={String(c.id)}>{c.title}</option>)}
+                        </select>
+                    </FL>
+                    <FL label="Modal Heading (Optional)">
+                        <input {...inp} type="text" value={block.data.modal_title || ''} onChange={e => handleBlockChange(idx, 'modal_title', e.target.value)} placeholder="Enroll & Request Course Details" />
+                    </FL>
+                    <FL label="Modal Subtitle (Optional)">
+                        <textarea {...inp} style={{ ...inp.style, minHeight: '55px' }} value={block.data.modal_subtitle || ''} onChange={e => handleBlockChange(idx, 'modal_subtitle', e.target.value)} />
+                    </FL>
+                    <FL label="Admissions Call Phone (in modal)">
+                        <input {...inp} type="text" value={block.data.phone || ''} onChange={e => handleBlockChange(idx, 'phone', e.target.value)} placeholder="Defaults to Settings contact phone" />
+                    </FL>
+                </>)}
+                {block.data.action_type === 'call' && (
+                    <FL label="Call Phone Number"><input {...inp} type="text" value={block.data.phone || ''} onChange={e => handleBlockChange(idx, 'phone', e.target.value)} placeholder="+1 (800) 555-0248" /></FL>
+                )}
+                <FL label="Icon">
+                    <select {...inp} value={block.data.icon || 'ArrowRight'} onChange={e => handleBlockChange(idx, 'icon', e.target.value)}>
+                        <option value="ArrowRight">Arrow Right</option>
+                        <option value="GraduationCap">Graduation Cap (Enroll)</option>
+                        <option value="Phone">Phone (Call)</option>
+                        <option value="Mail">Mail (Inquiry)</option>
+                    </select>
+                </FL>
                 <FL label="Size">
                     <select {...inp} value={block.data.size || 'medium'} onChange={e => handleBlockChange(idx, 'size', e.target.value)}>
                         <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
@@ -2437,7 +2595,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                     </select>
                 </FL>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Trusted by Global Enterprises" /></FL>
-                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="World-renowned brands that trust Lumira" /></FL>
+                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="Engineering teams that hire CODE2WORK graduates" /></FL>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', marginTop: '1rem' }}>
                     <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: TEXT_MUTED, fontWeight: 600 }}>Brand & Sponsor Partners</span>
@@ -2544,7 +2702,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                         <FL label="Location / Hall"><input {...inp} type="text" value={item.location || ''} onChange={e => agendaH.change(idx, ai, 'location', e.target.value)} /></FL>
                         <FL label="Tag Badge"><input {...inp} type="text" value={item.tag || ''} onChange={e => agendaH.change(idx, ai, 'tag', e.target.value)} placeholder="Keynote, Panel, Workshop..." /></FL>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                            <button type="button" onClick={() => agendaH.duplicate(idx, ai)} style={{ ...btnSmall, background: 'rgba(197,168,128,0.15)', color: ACCENT, border: '1px solid rgba(197,168,128,0.35)' }}>+ Duplicate Item</button>
+                            <button type="button" onClick={() => agendaH.duplicate(idx, ai)} style={{ ...btnSmall, background: 'var(--accent-gold-subtle)', color: ACCENT, border: '1px solid var(--accent-soft-border)' }}>+ Duplicate Item</button>
                             <button type="button" onClick={() => agendaH.remove(idx, ai)} style={btnDanger}>Remove Agenda Item</button>
                         </div>
                     </div>
@@ -3123,6 +3281,145 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 <FL label="Thank You Message"><input {...inp} type="text" value={block.data.thankyou_title || ''} onChange={e => handleBlockChange(idx, 'thankyou_title', e.target.value)} /></FL>
             </>);
 
+            case 'lms_courses_grid': return (<>
+                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="LIVE COHORT TRACKS" /></FL>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Max Courses"><input {...inp} type="number" min="1" max="12" value={block.data.limit || 4} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value, 10) || 4)} /></FL>
+                    <FL label="Category Filter"><input {...inp} type="text" value={block.data.category_filter || ''} onChange={e => handleBlockChange(idx, 'category_filter', e.target.value)} placeholder="All or e.g. Data Science" /></FL>
+                </div>
+            </>);
+
+            case 'lms_learning_tracks': return (<>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                {(block.data.tracks || []).map((tr, ti) => (
+                    <div key={ti} style={nestedCard}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Track Name"><input {...inp} type="text" value={tr.name || ''} onChange={e => listHelper('tracks').change(idx, ti, 'name', e.target.value)} /></FL>
+                            <FL label="Resource Slug"><input {...inp} type="text" value={tr.slug || ''} onChange={e => listHelper('tracks').change(idx, ti, 'slug', e.target.value)} placeholder="python" /></FL>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Tagline"><input {...inp} type="text" value={tr.tag || ''} onChange={e => listHelper('tracks').change(idx, ti, 'tag', e.target.value)} /></FL>
+                            <FL label="Labs Count"><input {...inp} type="text" value={tr.lessons || ''} onChange={e => listHelper('tracks').change(idx, ti, 'lessons', e.target.value)} /></FL>
+                        </div>
+                        <button type="button" onClick={() => listHelper('tracks').remove(idx, ti)} style={btnDanger}>Remove Track</button>
+                    </div>
+                ))}
+                <button type="button" onClick={() => listHelper('tracks').add(idx, { name: 'New Track', slug: 'python', tag: 'Hands-on exercises', lessons: '12 Labs' })} style={btnSmall}>+ Add Track</button>
+            </>);
+
+            case 'mentor_team_grid': return (<>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                {(block.data.mentors || []).map((m, mi) => (
+                    <div key={mi} style={nestedCard}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Mentor Name"><input {...inp} type="text" value={m.name || ''} onChange={e => listHelper('mentors').change(idx, mi, 'name', e.target.value)} /></FL>
+                            <FL label="Role"><input {...inp} type="text" value={m.role || ''} onChange={e => listHelper('mentors').change(idx, mi, 'role', e.target.value)} /></FL>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Background / Exp"><input {...inp} type="text" value={m.company || ''} onChange={e => listHelper('mentors').change(idx, mi, 'company', e.target.value)} /></FL>
+                            <FL label="Specialties"><input {...inp} type="text" value={m.specialties || ''} onChange={e => listHelper('mentors').change(idx, mi, 'specialties', e.target.value)} /></FL>
+                        </div>
+                        <FL label="Bio"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={m.bio || ''} onChange={e => listHelper('mentors').change(idx, mi, 'bio', e.target.value)} /></FL>
+                        <ImagePickerInput label="Avatar URL (Optional)" value={m.avatar || ''} onChange={val => listHelper('mentors').change(idx, mi, 'avatar', val)} />
+                        <button type="button" onClick={() => listHelper('mentors').remove(idx, mi)} style={btnDanger}>Remove Mentor</button>
+                    </div>
+                ))}
+                <button type="button" onClick={() => listHelper('mentors').add(idx, { name: 'New Mentor', role: 'Senior Engineer', company: '10 Yrs Exp', specialties: 'React, SQL', bio: 'Mentors cohorts and reviews code.' })} style={btnSmall}>+ Add Mentor</button>
+            </>);
+
+            case 'curriculum_modules': return (<>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                {(block.data.modules || []).map((mod, mi) => (
+                    <div key={mi} style={nestedCard}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.5rem' }}>
+                            <FL label="Weeks / Sprint"><input {...inp} type="text" value={mod.week || ''} onChange={e => listHelper('modules').change(idx, mi, 'week', e.target.value)} /></FL>
+                            <FL label="Module Title"><input {...inp} type="text" value={mod.title || ''} onChange={e => listHelper('modules').change(idx, mi, 'title', e.target.value)} /></FL>
+                        </div>
+                        <FL label="Key Topics"><textarea {...inp} style={{ ...inp.style, minHeight: '45px' }} value={mod.topics || ''} onChange={e => listHelper('modules').change(idx, mi, 'topics', e.target.value)} /></FL>
+                        <FL label="Capstone Deliverable"><input {...inp} type="text" value={mod.deliverable || ''} onChange={e => listHelper('modules').change(idx, mi, 'deliverable', e.target.value)} /></FL>
+                        <button type="button" onClick={() => listHelper('modules').remove(idx, mi)} style={btnDanger}>Remove Module</button>
+                    </div>
+                ))}
+                <button type="button" onClick={() => listHelper('modules').add(idx, { week: 'Weeks 1–4', title: 'New Module', topics: 'Core architecture topics', deliverable: 'Production Lab' })} style={btnSmall}>+ Add Module</button>
+            </>);
+
+            case 'scholarship_plans': return (<>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                {(block.data.tiers || []).map((tier, ti) => (
+                    <div key={ti} style={nestedCard}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Plan Name"><input {...inp} type="text" value={tier.name || ''} onChange={e => listHelper('tiers').change(idx, ti, 'name', e.target.value)} /></FL>
+                            <FL label="Badge"><input {...inp} type="text" value={tier.badge || ''} onChange={e => listHelper('tiers').change(idx, ti, 'badge', e.target.value)} /></FL>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Price"><input {...inp} type="text" value={tier.price || ''} onChange={e => listHelper('tiers').change(idx, ti, 'price', e.target.value)} /></FL>
+                            <FL label="Billing Note"><input {...inp} type="text" value={tier.period || ''} onChange={e => listHelper('tiers').change(idx, ti, 'period', e.target.value)} /></FL>
+                        </div>
+                        <FL label="Features (comma separated)"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={tier.features || ''} onChange={e => listHelper('tiers').change(idx, ti, 'features', e.target.value)} /></FL>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="CTA Label"><input {...inp} type="text" value={tier.cta_text || ''} onChange={e => listHelper('tiers').change(idx, ti, 'cta_text', e.target.value)} /></FL>
+                            <FL label="CTA URL"><input {...inp} type="text" value={tier.cta_url || ''} onChange={e => listHelper('tiers').change(idx, ti, 'cta_url', e.target.value)} /></FL>
+                        </div>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: '#ccc', marginBottom: '0.5rem' }}>
+                            <input type="checkbox" checked={Boolean(tier.highlighted)} onChange={e => listHelper('tiers').change(idx, ti, 'highlighted', e.target.checked)} /> Highlight Featured Plan
+                        </label>
+                        <button type="button" onClick={() => listHelper('tiers').remove(idx, ti)} style={btnDanger}>Remove Plan</button>
+                    </div>
+                ))}
+                <button type="button" onClick={() => listHelper('tiers').add(idx, { name: 'New Plan', badge: 'Cohort 2026', price: '$2,900', period: 'installment plan', highlighted: false, features: 'Live classes, Career coaching', cta_text: 'Apply Now', cta_url: '/contact' })} style={btnSmall}>+ Add Plan</button>
+            </>);
+
+            case 'blog_posts_feed': return (<>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Max Articles"><input {...inp} type="number" min="1" max="12" value={block.data.limit || 3} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value, 10) || 3)} /></FL>
+                    <FL label="Category Filter"><input {...inp} type="text" value={block.data.category_filter || ''} onChange={e => handleBlockChange(idx, 'category_filter', e.target.value)} placeholder="All categories" /></FL>
+                </div>
+            </>);
+
+            case 'program_spotlight': return (<>
+                <FL label="Badge Text"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="CURRICULUM SYLLABUS" /></FL>
+                <FL label="Title Override (Leave blank for Course Title)"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Description Override"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                <FL label="Specific Course Slug (Blank = Auto / Show All)">
+                    <input {...inp} type="text" value={block.data.course_slug || ''} onChange={e => handleBlockChange(idx, 'course_slug', e.target.value)} placeholder="e.g. full-stack-development or data-science" />
+                </FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Primary CTA Text"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} /></FL>
+                    <FL label="Primary CTA URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} /></FL>
+                </div>
+            </>);
+
+            case 'learning_resource_lab': return (<>
+                <FL label="Spotlight Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="PYTHON TRACK SPOTLIGHT" /></FL>
+                <FL label="Spotlight Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Practical Python Patterns" /></FL>
+                <FL label="Summary Copy"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.summary || ''} onChange={e => handleBlockChange(idx, 'summary', e.target.value)} /></FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Track Slug">
+                        <select {...inp} value={block.data.topic_slug || 'python'} onChange={e => handleBlockChange(idx, 'topic_slug', e.target.value)}>
+                            <option value="python">Python</option>
+                            <option value="javascript">JavaScript</option>
+                            <option value="react">React</option>
+                            <option value="java">Java</option>
+                            <option value="sql">SQL</option>
+                            <option value="data-science">Data Science</option>
+                        </select>
+                    </FL>
+                    <FL label="Materials Filter Topic (Blank = Auto)">
+                        <input {...inp} type="text" value={block.data.topic_filter || ''} onChange={e => handleBlockChange(idx, 'topic_filter', e.target.value)} placeholder="e.g. Python" />
+                    </FL>
+                </div>
+                <FL label="Code Snippet Override"><textarea {...inp} style={{ ...inp.style, minHeight: '90px', fontFamily: 'monospace', fontSize: '0.76rem' }} value={block.data.code_snippet || ''} onChange={e => handleBlockChange(idx, 'code_snippet', e.target.value)} placeholder="Leave empty for built-in track code snippet" /></FL>
+                <FL label="Materials Section Heading"><input {...inp} type="text" value={block.data.materials_heading || ''} onChange={e => handleBlockChange(idx, 'materials_heading', e.target.value)} /></FL>
+            </>);
+
             default: return null;
         }
     };
@@ -3140,10 +3437,10 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                     ))}
                 </div>
             </FL>
-            <FL label="Colors">
+            <FL label="Colors (Leave transparent / inherit for live Admin Theme)">
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <ColorInput label="Background" value={s.bg_color} defaultValue="#121210" onChange={val => handleStyleChange(idx, 'bg_color', val)} />
-                    <ColorInput label="Text Color" value={s.text_color} defaultValue="#ffffff" onChange={val => handleStyleChange(idx, 'text_color', val)} />
+                    <ColorInput label="Background" value={s.bg_color} defaultValue="transparent" onChange={val => handleStyleChange(idx, 'bg_color', val)} />
+                    <ColorInput label="Text Color" value={s.text_color} defaultValue="inherit" onChange={val => handleStyleChange(idx, 'text_color', val)} />
                 </div>
             </FL>
             <FL label="Typography Font Family">
@@ -3641,7 +3938,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
     const btnDanger = { fontSize: '0.68rem', padding: '0.2rem 0.5rem', border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.06)', color: '#f87171', cursor: 'pointer', borderRadius: '3px' };
     const nestedCard = { background: '#1e1e1c', border: '1px solid #2e2e2a', borderRadius: '4px', padding: '0.85rem', marginBottom: '0.75rem' };
 
-    const widgetCategories = ['All', 'Header & Footer', 'Layout', 'Basic', 'Content', 'Social', 'Media', 'Dynamic', 'Commerce'];
+    const widgetCategories = ['All', 'LMS', 'Academy', 'Layout', 'Basic', 'Content', 'Social', 'Media', 'Dynamic', 'Commerce', 'Header & Footer', 'Brand Identity', 'Presentation'];
 
     const filteredWidgets = WIDGET_CATALOG.filter(w => {
         const matchesCategory = widgetCategory === 'All' || w.category.toLowerCase() === widgetCategory.toLowerCase();
@@ -3667,6 +3964,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                 overflow: 'hidden'
             }}>
                 <Head title={`Builder — ${data.title}`} />
+                <ThemeProvider />
                 <style dangerouslySetInnerHTML={{
                     __html: `
                 ::-webkit-scrollbar {
@@ -3930,7 +4228,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                     onDragStart={e => handleWidgetDragStart(e, type)}
                                                     title={`Click or Drag ${label} onto canvas`}
                                                     style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.85rem 0.4rem', background: '#111110', border: '1px solid #2a2a28', borderRadius: '6px', cursor: 'grab', color: TEXT_MUTED, fontSize: '0.58rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600, lineHeight: 1.3, transition: 'all 0.18s', textAlign: 'center' }}
-                                                    onMouseEnter={e => { e.currentTarget.style.borderColor = ACCENT; e.currentTarget.style.color = ACCENT; e.currentTarget.style.background = 'rgba(197,168,128,0.05)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                                                    onMouseEnter={e => { e.currentTarget.style.borderColor = ACCENT; e.currentTarget.style.color = ACCENT; e.currentTarget.style.background = 'var(--accent-gold-subtle)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
                                                     onMouseLeave={e => { e.currentTarget.style.borderColor = '#2a2a28'; e.currentTarget.style.color = TEXT_MUTED; e.currentTarget.style.background = '#111110'; e.currentTarget.style.transform = 'none'; }}>
                                                     {IcoW && <IcoW size={24} />}
                                                     {label}
@@ -4023,7 +4321,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                             {/* Block row item */}
                                                             <div
                                                                 onClick={() => setExpandedBlockId(block.id)}
-                                                                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 0.85rem', cursor: 'pointer', background: isExpanded ? 'rgba(197,168,128,0.06)' : 'transparent', borderLeft: isExpanded ? `2px solid ${ACCENT}` : '2px solid transparent', transition: 'all 0.15s' }}>
+                                                                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 0.85rem', cursor: 'pointer', background: isExpanded ? 'var(--accent-gold-subtle)' : 'transparent', borderLeft: isExpanded ? `2px solid ${ACCENT}` : '2px solid transparent', transition: 'all 0.15s' }}>
 
                                                                 <span style={{ color: '#444', cursor: 'grab', display: 'flex', flexShrink: 0 }}>
                                                                     <GripVertical size={14} />
@@ -4108,9 +4406,9 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                             alignItems: 'center',
                                                             gap: '0.3rem',
                                                             padding: '0.3rem 0.65rem',
-                                                            background: 'rgba(197,168,128,0.15)',
+                                                            background: 'var(--accent-gold-subtle)',
                                                             color: ACCENT,
-                                                            border: '1px solid rgba(197,168,128,0.3)',
+                                                            border: '1px solid var(--accent-soft-border)',
                                                             borderRadius: '4px',
                                                             fontSize: '0.68rem',
                                                             fontWeight: 700,
@@ -4290,7 +4588,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                         );
                                     })()}
                                     {/* Site Layout & Page Frame */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(197,168,128,0.06)', borderRadius: '6px', border: '1px solid rgba(197,168,128,0.15)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', border: '1px solid var(--accent-soft-border)' }}>
                                         <Settings2 size={16} color={ACCENT} />
                                         <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ddd' }}>Site Layout & Frame</span>
                                     </div>
@@ -4335,14 +4633,14 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                     </FL>
 
                                     {/* Theme Styling Controls */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(197,168,128,0.06)', borderRadius: '6px', border: '1px solid rgba(197,168,128,0.15)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', border: '1px solid var(--accent-soft-border)' }}>
                                         <Palette size={16} color={ACCENT} />
                                         <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ddd' }}>Page Theme Colors</span>
                                     </div>
                                     <FL label="Page Primary Accent Color">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 0.5rem', border: '1px solid #333', borderRadius: '4px', background: '#161614' }}>
-                                            <input type="color" value={data.theme_accent || '#c5a880'} onChange={e => setData('theme_accent', e.target.value)} style={{ width: '28px', height: '28px', border: 'none', background: 'transparent', cursor: 'pointer' }} />
-                                            <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#aaa' }}>{data.theme_accent || '#c5a880'}</span>
+                                            <input type="color" value={data.theme_accent || '#ff0000'} onChange={e => setData('theme_accent', e.target.value)} style={{ width: '28px', height: '28px', border: 'none', background: 'transparent', cursor: 'pointer' }} />
+                                            <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#aaa' }}>{data.theme_accent || '#ff0000'}</span>
                                         </div>
                                     </FL>
                                     <FL label="Theme Text Color">
@@ -4353,7 +4651,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                     </FL>
 
                                     {/* Layout Template Tools */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(197,168,128,0.06)', borderRadius: '6px', border: '1px solid rgba(197,168,128,0.15)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', border: '1px solid var(--accent-soft-border)' }}>
                                         <Download size={16} color={ACCENT} />
                                         <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ddd' }}>Template Export & Import</span>
                                     </div>
@@ -4368,7 +4666,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                     </div>
 
                                     {/* SEO Settings */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'rgba(197,168,128,0.06)', borderRadius: '6px', border: '1px solid rgba(197,168,128,0.15)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', border: '1px solid var(--accent-soft-border)' }}>
                                         <Search size={16} color={ACCENT} />
                                         <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ddd' }}>Page SEO Settings</span>
                                     </div>
@@ -4403,9 +4701,9 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
 
                         {/* Header / Footer Template Info Banner */}
                         {(page.slug === 'header' || page.slug === 'footer') && (
-                            <div style={{ width: '100%', padding: '0.6rem 1.5rem', background: 'rgba(197,168,128,0.07)', borderBottom: '1px solid rgba(197,168,128,0.18)', display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+                            <div style={{ width: '100%', padding: '0.6rem 1.5rem', background: 'var(--accent-gold-subtle)', borderBottom: '1px solid var(--accent-soft-border)', display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
                                 <LayoutTemplate size={14} color={ACCENT} />
-                                <span style={{ fontSize: '0.72rem', color: '#c5a880', fontWeight: 600 }}>
+                                <span style={{ fontSize: '0.72rem', color: ACCENT, fontWeight: 600 }}>
                                     {page.slug === 'header' ? 'Global Header Template' : 'Global Footer Template'}
                                 </span>
                                 <span style={{ fontSize: '0.7rem', color: '#666' }}>
@@ -4419,7 +4717,8 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                             <div style={{
                                 width: getViewportWidth(),
                                 transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                                backgroundColor: '#121210',
+                                backgroundColor: 'var(--bg-primary, #f8fafc)',
+                                color: 'var(--text-primary, #0f172a)',
                                 minHeight: '100%',
                                 border: viewportSize !== 'desktop' ? '10px solid #2a2a28' : 'none',
                                 borderRadius: viewportSize === 'mobile' ? '24px' : viewportSize === 'tablet' ? '10px' : '0',
@@ -4461,7 +4760,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                             >
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                                     <span style={{ fontWeight: 800, fontSize: '0.85rem', letterSpacing: '0.12em', color: '#ddd' }}>
-                                                        LUMIRA <span style={{ color: ACCENT }}>MEDIA</span>
+                                                        CODE2<span style={{ color: ACCENT }}>WORK</span>
                                                     </span>
                                                 </div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
@@ -4526,7 +4825,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                         left: 0,
                                                         right: 0,
                                                         height: '14px',
-                                                        background: 'linear-gradient(180deg, transparent, rgba(197,168,128,0.5))',
+                                                        background: 'linear-gradient(180deg, transparent, var(--accent-soft-border))',
                                                         cursor: 'ns-resize',
                                                         zIndex: 20,
                                                         display: 'flex',
@@ -4549,7 +4848,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                         bottom: 0,
                                                         right: 0,
                                                         width: '14px',
-                                                        background: 'linear-gradient(90deg, transparent, rgba(197,168,128,0.5))',
+                                                        background: 'linear-gradient(90deg, transparent, var(--accent-soft-border))',
                                                         cursor: 'ew-resize',
                                                         zIndex: 20,
                                                         display: 'flex',
@@ -4564,7 +4863,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
 
                                             {/* Hover overlay */}
                                             <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', transition: 'background 0.15s', zIndex: 4, background: isSelected ? 'transparent' : 'transparent' }}
-                                                onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(197,168,128,0.04)'; }}
+                                                onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'var(--accent-gold-subtle)'; }}
                                                 onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
                                             />
                                             <BlockRenderer
@@ -4624,7 +4923,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                                     setExpandedBlockId(id);
                                                                     setSidebarTab('navigator');
                                                                 }}
-                                                                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.9rem', fontSize: '0.75rem', fontWeight: 600, background: 'rgba(197,168,128,0.08)', border: `1px solid ${ACCENT}`, color: ACCENT, borderRadius: '6px', cursor: 'pointer' }}
+                                                                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.9rem', fontSize: '0.75rem', fontWeight: 600, background: 'var(--accent-gold-subtle)', border: `1px solid ${ACCENT}`, color: ACCENT, borderRadius: '6px', cursor: 'pointer' }}
                                                             >
                                                                 <Ico size={13} /> + {meta.label}
                                                             </button>
@@ -4735,7 +5034,7 @@ export default function PageEdit({ page, headerPageId, footerPageId }) {
                                                 }}
                                             >
                                                 <div style={{ fontSize: '0.75rem', color: '#888' }}>
-                                                    © {new Date().getFullYear()} Lumira Media. All rights reserved.
+                                                    © {new Date().getFullYear()} CODE2WORK. All rights reserved.
                                                 </div>
                                             </div>
                                         )}

@@ -8,7 +8,14 @@ import {
     Send, RefreshCw, Loader, Sun, Image as ImageIcon, Trash2
 } from 'lucide-react';
 
-const ACCENT = '#c5a880';
+const ACCENT = 'var(--accent-gold, #ff0000)';
+const THEME_PRESETS = [
+    { name: 'Crimson Red & Black (Default)', theme: 'light', primary: '#ff0000', bg: '#ffffff', text: '#000000', heading: '#000000', btnBg: '#ff0000', btnText: '#ffffff' },
+    { name: 'Emerald Engineering', theme: 'light', primary: '#0f766e', bg: '#f8fafc', text: '#0f172a', heading: '#0f172a', btnBg: '#0f766e', btnText: '#ffffff' },
+    { name: 'Obsidian Night (Dark)', theme: 'dark', primary: '#ff0000', bg: '#0b1120', text: '#f8fafc', heading: '#f8fafc', btnBg: '#ff0000', btnText: '#ffffff' },
+    { name: 'Amber Terminal', theme: 'light', primary: '#b45309', bg: '#fafaf9', text: '#1c1917', heading: '#1c1917', btnBg: '#b45309', btnText: '#ffffff' },
+    { name: 'Royal Violet', theme: 'light', primary: '#6d28d9', bg: '#faf8ff', text: '#1e1b4b', heading: '#1e1b4b', btnBg: '#6d28d9', btnText: '#ffffff' },
+];
 const TABS = [
     { key: 'general', label: 'General', icon: Globe },
     { key: 'theme', label: 'Appearance', icon: Sun },
@@ -56,12 +63,12 @@ export default function Settings({ settingsData }) {
         site_favicon_url: settingsData.site_favicon || '',
         // Theme & Appearance
         site_theme: settingsData.site_theme || 'light',
-        primary_color: settingsData.primary_color || '#b8860b',
-        global_text_color: settingsData.global_text_color || '#1a1a18',
-        global_heading_color: settingsData.global_heading_color || '#1a1a18',
-        global_button_bg: settingsData.global_button_bg || '#b8860b',
+        primary_color: settingsData.primary_color || '#ff0000',
+        global_text_color: settingsData.global_text_color || '#000000',
+        global_heading_color: settingsData.global_heading_color || '#000000',
+        global_button_bg: settingsData.global_button_bg || '#ff0000',
         global_button_text: settingsData.global_button_text || '#ffffff',
-        global_bg_color: settingsData.global_bg_color || '#fcfbfa',
+        global_bg_color: settingsData.global_bg_color || '#ffffff',
         h1_size: settingsData.h1_size || '2.5rem',
         h2_size: settingsData.h2_size || '2rem',
         h3_size: settingsData.h3_size || '1.5rem',
@@ -92,6 +99,7 @@ export default function Settings({ settingsData }) {
         items_per_page: settingsData.items_per_page || '10',
         maintenance_mode: settingsData.maintenance_mode === '1' ? '1' : '0',
         registration_open: settingsData.registration_open === '1' ? '1' : '0',
+        allow_student_self_enroll: settingsData.allow_student_self_enroll === '1' ? '1' : '0',
         max_login_attempts: settingsData.max_login_attempts || '5',
         lockout_duration_minutes: settingsData.lockout_duration_minutes || '15',
         enable_honeypot_bot_trap: settingsData.enable_honeypot_bot_trap === '0' ? '0' : '1',
@@ -158,6 +166,11 @@ export default function Settings({ settingsData }) {
             </div>
 
             <form onSubmit={handleSubmit}>
+                {Object.keys(errors).length > 0 && (
+                    <div style={{ marginBottom: '1rem', padding: '0.85rem 1rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: '8px', color: '#dc2626', fontSize: '0.82rem' }}>
+                        <strong>Unable to save settings:</strong> {Object.values(errors)[0]}
+                    </div>
+                )}
                 <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '2rem', boxShadow: '0 4px 16px rgba(0,0,0,0.03)' }}>
 
                     {/* ── GENERAL ── */}
@@ -169,7 +182,7 @@ export default function Settings({ settingsData }) {
                                     <input {...inp} type="text" value={data.site_name} onChange={e => setData('site_name', e.target.value)} required />
                                 </FL>
                                 <FL label="Site Tagline" error={errors.site_tagline}>
-                                    <input {...inp} type="text" value={data.site_tagline} onChange={e => setData('site_tagline', e.target.value)} placeholder="Visuals That Elevate" required />
+                                    <input {...inp} type="text" value={data.site_tagline} onChange={e => setData('site_tagline', e.target.value)} placeholder="From Code to Career" required />
                                 </FL>
                                 <FL label="Contact Email" error={errors.contact_email}>
                                     <input {...inp} type="email" value={data.contact_email} onChange={e => setData('contact_email', e.target.value)} required />
@@ -178,7 +191,7 @@ export default function Settings({ settingsData }) {
                                     <input {...inp} type="text" value={data.contact_phone} onChange={e => setData('contact_phone', e.target.value)} required />
                                 </FL>
                                 <FL label="Headquarters / Physical Address" hint="Displayed in the public footer & contact page.">
-                                    <input {...inp} type="text" value={data.address} onChange={e => setData('address', e.target.value)} placeholder="742 Evergreen Terrace, New York, NY 10001" />
+                                    <input {...inp} type="text" value={data.address} onChange={e => setData('address', e.target.value)} placeholder="450 Mission Street, Suite 400, San Francisco, CA" />
                                 </FL>
                                 <FL label="Business / Working Hours" hint="Displayed in contact widgets & footer.">
                                     <input {...inp} type="text" value={data.working_hours} onChange={e => setData('working_hours', e.target.value)} placeholder="Mon - Sat: 9:00 AM - 7:00 PM" />
@@ -189,7 +202,7 @@ export default function Settings({ settingsData }) {
                                     <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_description} onChange={e => setData('footer_description', e.target.value)} placeholder="Bespoke event planning, technical production, and visual art installations..." />
                                 </FL>
                                 <FL label="Footer Copyright Text" hint="Copyright line shown at bottom of site.">
-                                    <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© 2026 Lumira Media. All rights reserved." />
+                                    <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© 2026 CODE2WORK Academy. All rights reserved." />
                                 </FL>
                             </div>
                             <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
@@ -213,7 +226,7 @@ export default function Settings({ settingsData }) {
                                                                 {isFavicon ? 'Active Favicon' : 'Active Logo'}
                                                             </span>
                                                         </div>
-                                                        <button type="button" onClick={() => { setData(field, null); setData(field + '_url', ''); }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', fontSize: '0.7rem', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}>
+                                                        <button type="button" onClick={() => setData(prev => ({ ...prev, [field]: '', [field + '_url']: '' }))} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', fontSize: '0.7rem', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}>
                                                             <Trash2 size={12} /> Remove
                                                         </button>
                                                     </div>
@@ -245,10 +258,43 @@ export default function Settings({ settingsData }) {
 
                             <FL label="Default Public Site Theme" error={errors.site_theme}>
                                 <select {...inp} value={data.site_theme} onChange={e => setData('site_theme', e.target.value)}>
-                                    <option value="light">Light Luxury Mode (Champagne / Gold Accent)</option>
-                                    <option value="dark">Dark Luxury Mode (Midnight / Gold Accent)</option>
+                                    <option value="light">Light Academy Mode (Custom Accent &amp; Surface)</option>
+                                    <option value="dark">Dark Academy Mode (Obsidian Slate &amp; Bright Accent)</option>
                                 </select>
                             </FL>
+
+                            <div style={{ marginBottom: '1.25rem' }}>
+                                <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.07em', color: '#888', fontWeight: 600, marginBottom: '0.5rem' }}>
+                                    One-Click Theme Presets
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    {THEME_PRESETS.map(p => (
+                                        <button
+                                            key={p.name}
+                                            type="button"
+                                            onClick={() => setData(prev => ({
+                                                ...prev,
+                                                site_theme: p.theme,
+                                                primary_color: p.primary,
+                                                global_bg_color: p.bg,
+                                                global_text_color: p.text,
+                                                global_heading_color: p.heading,
+                                                global_button_bg: p.btnBg,
+                                                global_button_text: p.btnText,
+                                            }))}
+                                            style={{
+                                                display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                                                padding: '0.45rem 0.8rem', borderRadius: '8px', cursor: 'pointer',
+                                                border: data.primary_color?.toLowerCase() === p.primary ? `2px solid ${p.primary}` : '1px solid #334155',
+                                                background: 'rgba(15, 23, 42, 0.55)', color: '#e2e8f0', fontSize: '0.78rem', fontWeight: 600,
+                                            }}
+                                        >
+                                            <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: p.primary, display: 'inline-block' }} />
+                                            {p.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
 
                             <hr style={{ borderColor: '#2a2a28', margin: '1.5rem 0' }} />
                             <h4 style={{ fontSize: '0.85rem', color: ACCENT, marginBottom: '1rem', fontWeight: 700 }}>Global Color Palette</h4>
@@ -424,7 +470,7 @@ export default function Settings({ settingsData }) {
 
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                                 <FL label="From Name" error={errors.smtp_from_name}>
-                                    <input {...inp} type="text" value={data.smtp_from_name} onChange={e => setData('smtp_from_name', e.target.value)} placeholder="Lumira Media" />
+                                    <input {...inp} type="text" value={data.smtp_from_name} onChange={e => setData('smtp_from_name', e.target.value)} placeholder="CODE2WORK" />
                                 </FL>
                                 <FL label="From Email Address" error={errors.smtp_from_email}>
                                     <input {...inp} type="email" value={data.smtp_from_email} onChange={e => setData('smtp_from_email', e.target.value)} placeholder="noreply@yourdomain.com" />
@@ -440,7 +486,7 @@ export default function Settings({ settingsData }) {
                                         <input {...inp} type="email" value={testEmail} onChange={e => setTestEmail(e.target.value)} placeholder="recipient@example.com" />
                                     </div>
                                     <button type="button" onClick={handleSmtpTest} disabled={smtpTesting || !testEmail}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1rem', background: smtpTesting ? '#333' : ACCENT, color: smtpTesting ? '#888' : '#111', border: 'none', borderRadius: '6px', cursor: smtpTesting ? 'wait' : 'pointer', fontWeight: 700, fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                                        style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1rem', background: smtpTesting ? '#333' : 'var(--btn-primary-bg, var(--accent-gold))', color: smtpTesting ? '#888' : 'var(--btn-primary-text, #ffffff)', border: 'none', borderRadius: '6px', cursor: smtpTesting ? 'wait' : 'pointer', fontWeight: 700, fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                                         {smtpTesting ? <><Loader size={13} /> Sending…</> : <><Send size={13} /> Send Test</>}
                                     </button>
                                 </div>
@@ -453,7 +499,7 @@ export default function Settings({ settingsData }) {
                             </div>
 
                             {/* Quick guides */}
-                            <div style={{ marginTop: '1.25rem', padding: '1rem', background: 'rgba(197,168,128,0.04)', border: '1px solid rgba(197,168,128,0.12)', borderRadius: '8px' }}>
+                            <div style={{ marginTop: '1.25rem', padding: '1rem', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', borderRadius: '8px' }}>
                                 <h5 style={{ fontSize: '0.75rem', color: ACCENT, fontWeight: 700, marginBottom: '0.5rem' }}>Common Configurations</h5>
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', fontSize: '0.68rem', color: '#888' }}>
                                     <div><strong style={{ color: '#aaa' }}>Gmail</strong><br />Host: smtp.gmail.com<br />Port: 587 / TLS<br />(Use App Password)</div>
@@ -475,8 +521,10 @@ export default function Settings({ settingsData }) {
                             <h4 style={{ fontSize: '0.85rem', color: '#ddd', marginBottom: '1rem', fontWeight: 700 }}>Site Status</h4>
                             <ToggleSwitch field="maintenance_mode" label="Maintenance Mode"
                                 hint="When enabled, public visitors see a maintenance page. Admin access is unaffected." />
-                            <ToggleSwitch field="registration_open" label="Open User Registration"
-                                hint="Allow new users to register for an account on this site." />
+                            <ToggleSwitch field="registration_open" label="Open Student Self-Registration"
+                                hint="Allow new students to self-register at /register (otherwise Admins create accounts in LMS)." />
+                            <ToggleSwitch field="allow_student_self_enroll" label="Allow Student Self-Enrollment in Courses"
+                                hint="When OFF (recommended), students only see courses, materials, and assignments explicitly assigned by an Admin." />
                         </div>
                     )}
 
@@ -488,10 +536,10 @@ export default function Settings({ settingsData }) {
                             {/* Security check list */}
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.5rem' }}>
                                 {[
-                                    { label: 'Admin URL obscured', ok: true, note: '/admin prefix is non-standard — good.' },
-                                    { label: 'No public registration', ok: data.maintenance_mode !== '1', note: 'Disable open registration to reduce attack surface.' },
+                                    { label: 'Separated Admin & Student Auth', ok: true, note: 'Admins sign in via /admin/login; Students sign in via /login.' },
+                                    { label: 'Strict LMS Course Isolation', ok: data.allow_student_self_enroll !== '1', note: 'Students only access materials for assigned courses when self-enroll is disabled.' },
                                     { label: 'HTTPS recommended', ok: window?.location?.protocol === 'https:', note: 'Serve over HTTPS to protect credentials in transit.' },
-                                    { label: 'Session-based auth', ok: true, note: 'Laravel session guards are active.' },
+                                    { label: 'Session-based auth', ok: true, note: 'Laravel session guards with role checks are active.' },
                                 ].map((item, i) => (
                                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.6rem 0.85rem', background: item.ok ? 'rgba(74,222,128,0.04)' : 'rgba(250,204,21,0.04)', border: `1px solid ${item.ok ? 'rgba(74,222,128,0.15)' : 'rgba(250,204,21,0.15)'}`, borderRadius: '7px' }}>
                                         {item.ok ? <CheckCircle2 size={14} color="#4ade80" /> : <AlertTriangle size={14} color="#facc15" />}
@@ -548,12 +596,12 @@ export default function Settings({ settingsData }) {
                     )}
 
                     {/* Save button */}
-                    <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid #2a2a28', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <button type="submit" disabled={processing} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.6rem 1.5rem', background: processing ? '#333' : ACCENT, color: processing ? '#888' : '#111', border: 'none', borderRadius: '7px', fontWeight: 700, fontSize: '0.85rem', cursor: processing ? 'wait' : 'pointer' }}>
+                    <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-color, #e6e4df)', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                        <button type="submit" disabled={processing} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.65rem 1.5rem', background: processing ? '#666' : 'var(--btn-primary-bg, #ff0000)', color: 'var(--btn-primary-text, #ffffff)', border: 'none', borderRadius: '7px', fontWeight: 700, fontSize: '0.85rem', cursor: processing ? 'wait' : 'pointer' }}>
                             {processing ? <><RefreshCw size={14} /> Saving…</> : 'Save Settings'}
                         </button>
                         {activeTab !== 'email' && (
-                            <p style={{ fontSize: '0.75rem', color: '#555' }}>Changes apply immediately after saving.</p>
+                            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #555)' }}>Changes apply immediately after saving.</p>
                         )}
                     </div>
                 </div>
@@ -566,8 +614,12 @@ export default function Settings({ settingsData }) {
                 currentUrl={mediaPickerTarget.currentUrl}
                 onSelectImage={(url) => {
                     if (mediaPickerTarget.field) {
-                        setData(mediaPickerTarget.field + '_url', url);
-                        setData(mediaPickerTarget.field, url);
+                        const f = mediaPickerTarget.field;
+                        setData(prev => ({
+                            ...prev,
+                            [f + '_url']: url,
+                            [f]: url,
+                        }));
                     }
                     setMediaPickerTarget({ open: false, field: null, currentUrl: '' });
                 }}

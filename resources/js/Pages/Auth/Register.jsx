@@ -9,6 +9,7 @@ export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         email: '',
+        target_role: 'Full Stack Developer',
         password: '',
         password_confirmation: '',
     });
@@ -23,12 +24,20 @@ export default function Register() {
 
     return (
         <GuestLayout>
-            <Head title="Register" />
+            <Head title="Student Registration | CODE2WORK" />
+
+            <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+                <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', marginBottom: '0.3rem' }}>
+                    Join CODE2WORK
+                </h2>
+                <p style={{ color: 'var(--text-secondary, #475569)', fontSize: '0.84rem' }}>
+                    Create your student account to access courses, labs, and career prep.
+                </p>
+            </div>
 
             <form onSubmit={submit}>
-                <div>
-                    <InputLabel htmlFor="name" value="Name" />
-
+                <div className="form-group">
+                    <InputLabel htmlFor="name" value="Full Name" />
                     <TextInput
                         id="name"
                         name="name"
@@ -39,13 +48,11 @@ export default function Register() {
                         onChange={(e) => setData('name', e.target.value)}
                         required
                     />
-
                     <InputError message={errors.name} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
-                    <InputLabel htmlFor="email" value="Email" />
-
+                <div className="form-group" style={{ marginTop: '1rem' }}>
+                    <InputLabel htmlFor="email" value="Email Address" />
                     <TextInput
                         id="email"
                         type="email"
@@ -56,13 +63,25 @@ export default function Register() {
                         onChange={(e) => setData('email', e.target.value)}
                         required
                     />
-
                     <InputError message={errors.email} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
-                    <InputLabel htmlFor="password" value="Password" />
+                <div className="form-group" style={{ marginTop: '1rem' }}>
+                    <InputLabel htmlFor="target_role" value="Target Career Track" />
+                    <select
+                        id="target_role"
+                        className="form-control mt-1 block w-full"
+                        value={data.target_role}
+                        onChange={(e) => setData('target_role', e.target.value)}
+                    >
+                        <option value="Full Stack Developer">Full Stack Development</option>
+                        <option value="Data Scientist">Data Science &amp; AI</option>
+                        <option value="Backend Engineer">Backend &amp; SQL Engineering</option>
+                    </select>
+                </div>
 
+                <div className="form-group" style={{ marginTop: '1rem' }}>
+                    <InputLabel htmlFor="password" value="Password" />
                     <TextInput
                         id="password"
                         type="password"
@@ -73,16 +92,11 @@ export default function Register() {
                         onChange={(e) => setData('password', e.target.value)}
                         required
                     />
-
                     <InputError message={errors.password} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
-                    <InputLabel
-                        htmlFor="password_confirmation"
-                        value="Confirm Password"
-                    />
-
+                <div className="form-group" style={{ marginTop: '1rem' }}>
+                    <InputLabel htmlFor="password_confirmation" value="Confirm Password" />
                     <TextInput
                         id="password_confirmation"
                         type="password"
@@ -90,29 +104,23 @@ export default function Register() {
                         value={data.password_confirmation}
                         className="mt-1 block w-full"
                         autoComplete="new-password"
-                        onChange={(e) =>
-                            setData('password_confirmation', e.target.value)
-                        }
+                        onChange={(e) => setData('password_confirmation', e.target.value)}
                         required
                     />
-
-                    <InputError
-                        message={errors.password_confirmation}
-                        className="mt-2"
-                    />
+                    <InputError message={errors.password_confirmation} className="mt-2" />
                 </div>
 
-                <div className="mt-4 flex items-center justify-end">
-                    <Link
-                        href={route('login')}
-                        className="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                    >
-                        Already registered?
-                    </Link>
-
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Register
+                <div style={{ marginTop: '1.5rem' }}>
+                    <PrimaryButton style={{ width: '100%', display: 'flex', justifyContent: 'center' }} disabled={processing}>
+                        {processing ? 'Creating Account...' : 'Create Student Account'}
                     </PrimaryButton>
+                </div>
+
+                <div style={{ marginTop: '1.15rem', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                    Already enrolled?{' '}
+                    <Link href={route('login')} style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>
+                        Sign In
+                    </Link>
                 </div>
             </form>
         </GuestLayout>

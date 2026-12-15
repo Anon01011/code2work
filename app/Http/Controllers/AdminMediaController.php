@@ -26,7 +26,7 @@ class AdminMediaController extends Controller
             if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
                 $filename = $file->getFilename();
                 $media[] = [
-                    'url'        => asset('uploads/media/' . $filename),
+                    'url'        => '/uploads/media/' . $filename,
                     'filename'   => $filename,
                     'size'       => round($file->getSize() / 1024, 1) . ' KB',
                     'updated_at' => date('Y-m-d H:i:s', $file->getMTime()),
@@ -39,14 +39,14 @@ class AdminMediaController extends Controller
             return strtotime($b['updated_at']) - strtotime($a['updated_at']);
         });
 
-        // Default stock gallery images if library is fresh
+        // Default stock gallery images for CODE2WORK tech academy
         $stockImages = [
-            ['url' => 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Stage Projection Mapping', 'size' => 'Stock'],
-            ['url' => 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Festival Stage Lights', 'size' => 'Stock'],
-            ['url' => 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Concert Light Rig', 'size' => 'Stock'],
-            ['url' => 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=1200&auto=format&fit=crop', 'filename' => 'DJ Visual Console', 'size' => 'Stock'],
-            ['url' => 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Gala Hall Atmosphere', 'size' => 'Stock'],
-            ['url' => 'https://images.unsplash.com/photo-1506157786151-b8491531f063?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Laser Visual Show', 'size' => 'Stock'],
+            ['url' => 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Software Engineering Workspace', 'size' => 'Stock'],
+            ['url' => 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Hybrid Cohort Collaboration', 'size' => 'Stock'],
+            ['url' => 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Data Science Analytics Lab', 'size' => 'Stock'],
+            ['url' => 'https://images.unsplash.com/photo-1531482615713-2afd69097998?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Live Mentor Code Review', 'size' => 'Stock'],
+            ['url' => 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Full Stack Code Session', 'size' => 'Stock'],
+            ['url' => 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=1200&auto=format&fit=crop', 'filename' => 'Career Prep Workshop', 'size' => 'Stock'],
         ];
 
         return response()->json([
@@ -78,7 +78,7 @@ class AdminMediaController extends Controller
         $filename = bin2hex(random_bytes(16)) . '.' . $ext;
         $file->move($uploadDir, $filename);
 
-        $url = asset('uploads/media/' . $filename);
+        $url = '/uploads/media/' . $filename;
 
         return response()->json([
             'success'  => true,

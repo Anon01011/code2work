@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import BlockRenderer from '@/Components/BlockRenderer';
 import { Search, Calendar, MapPin, X, ArrowRight, Sparkles, Filter } from 'lucide-react';
 import DOMPurify from 'dompurify';
 
@@ -20,27 +21,30 @@ export default function Events({ page, events, filters }) {
 
     const eventsList = Array.isArray(events) ? events : (events?.data || []);
     const totalEvents = events?.total ?? eventsList.length;
+    const allBlocks = Array.isArray(page?.blocks) ? page.blocks : [];
+    const heroBlock = allBlocks.find(b => b.type === 'hero');
+    const remainingBlocks = heroBlock ? allBlocks.filter(b => b.id !== heroBlock.id) : allBlocks;
 
     return (
         <PublicLayout page={page}>
             <Head>
-                <title>{page?.meta_title || 'Events — Lumira Media'}</title>
-                <meta name="description" content={page?.meta_description || 'Explore our upcoming and past events, productions, and experiences.'} />
+                <title>{page?.meta_title || 'Workshops & Demo Days | CODE2WORK'}</title>
+                <meta name="description" content={page?.meta_description || 'Join live CODE2WORK engineering workshops, Python labs, and cohort demo days.'} />
             </Head>
 
             {/* ── Hero Banner ── */}
             <div style={{
                 position: 'relative',
                 padding: '3rem 0 2.5rem',
-                background: 'linear-gradient(135deg, #0e0e0c 0%, #171614 50%, #1c1813 100%)',
-                borderBottom: '1px solid rgba(197,168,128,0.18)',
+                background: 'var(--hero-surface)',
+                borderBottom: '1px solid var(--accent-soft-border)',
                 overflow: 'hidden',
             }}>
                 {/* Decorative Subtle Background Pattern */}
                 <div style={{
                     position: 'absolute',
                     inset: 0,
-                    backgroundImage: 'radial-gradient(rgba(197, 168, 128, 0.08) 1px, transparent 1px)',
+                    backgroundImage: 'radial-gradient(color-mix(in srgb, var(--accent-gold) 12%, transparent) 1px, transparent 1px)',
                     backgroundSize: '24px 24px',
                     opacity: 0.6,
                     pointerEvents: 'none',
@@ -50,7 +54,7 @@ export default function Events({ page, events, filters }) {
                 <div style={{
                     position: 'absolute', top: '-40%', right: '-5%',
                     width: '550px', height: '550px', borderRadius: '50%',
-                    background: 'radial-gradient(circle, rgba(197,168,128,0.18) 0%, rgba(197,168,128,0.03) 50%, transparent 75%)',
+                    background: 'radial-gradient(circle, var(--accent-gold-subtle) 0%, transparent 75%)',
                     pointerEvents: 'none', filter: 'blur(30px)',
                 }} />
                 <div style={{
@@ -64,33 +68,32 @@ export default function Events({ page, events, filters }) {
                     <div style={{
                         display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                         padding: '0.3rem 0.85rem', borderRadius: '20px',
-                        backgroundColor: 'rgba(197,168,128,0.12)', border: '1px solid rgba(197,168,128,0.3)',
-                        color: '#c5a880', fontSize: '0.7rem', fontWeight: 700,
+                        backgroundColor: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)',
+                        color: 'var(--accent-gold-bright)', fontSize: '0.7rem', fontWeight: 700,
                         textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.75rem',
-                        boxShadow: '0 2px 10px rgba(0,0,0,0.3)'
                     }}>
-                        <Sparkles size={12} color="#c5a880" /> Lumira Productions
+                        <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> {heroBlock?.data?.badge || 'CODE2WORK Workshops'}
                     </div>
 
                     <h1 style={{
                         fontSize: 'clamp(2rem, 4vw, 2.8rem)', fontWeight: 800,
                         color: '#fcfbfa', lineHeight: 1.12, marginBottom: '0.5rem',
-                        fontFamily: 'Cormorant Garamond, serif', letterSpacing: '-0.01em'
+                        fontFamily: 'var(--font-title)', letterSpacing: '-0.01em'
                     }}>
-                        Our <span style={{ background: 'linear-gradient(135deg, #d6c29a 0%, #b16143 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Events</span> &amp; Experiences
+                        {heroBlock?.data?.title || 'Live Workshops & Demo Days'}
                     </h1>
                     <p style={{
                         color: 'rgba(252,251,250,0.78)', fontSize: '0.95rem',
                         maxWidth: '560px', lineHeight: 1.6, marginBottom: '1.5rem',
-                        fontFamily: 'Montserrat, sans-serif', fontWeight: 300
+                        fontWeight: 400
                     }}>
-                        From intimate gatherings to grand productions — explore the full spectrum of Lumira experiences.
+                        {heroBlock?.data?.subtitle || 'Join hands-on coding sessions, data science labs, and cohort project showcases hosted by CODE2WORK mentors.'}
                     </p>
 
                     {/* Search Form with Sleek Dark Glass UI */}
                     <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.65rem', maxWidth: '540px', alignItems: 'center' }}>
                         <div style={{ flex: 1, position: 'relative' }}>
-                            <Search size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#c5a880', pointerEvents: 'none' }} />
+                            <Search size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--accent-gold)', pointerEvents: 'none' }} />
                             <input
                                 type="text"
                                 value={search}
@@ -99,13 +102,13 @@ export default function Events({ page, events, filters }) {
                                 style={{
                                     width: '100%', padding: '0.65rem 2.5rem 0.65rem 2.75rem',
                                     background: 'rgba(26,26,24,0.85)', backdropFilter: 'blur(12px)',
-                                    border: '1px solid rgba(197,168,128,0.25)',
+                                    border: '1px solid var(--accent-soft-border)',
                                     borderRadius: '8px', color: '#fff', fontSize: '0.88rem', outline: 'none',
                                     transition: 'all 0.2s ease', boxSizing: 'border-box',
                                     boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
                                 }}
-                                onFocus={e => { e.currentTarget.style.borderColor = '#c5a880'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(197,168,128,0.2), 0 4px 20px rgba(0,0,0,0.4)'; }}
-                                onBlur={e => { e.currentTarget.style.borderColor = 'rgba(197,168,128,0.25)'; e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.3)'; }}
+                                onFocus={e => { e.currentTarget.style.borderColor = 'var(--accent-gold)'; e.currentTarget.style.boxShadow = '0 0 0 3px var(--focus-ring), 0 4px 20px rgba(0,0,0,0.4)'; }}
+                                onBlur={e => { e.currentTarget.style.borderColor = 'var(--accent-soft-border)'; e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.3)'; }}
                             />
                             {search && (
                                 <button type="button" onClick={handleSearchClear} style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#aaa', cursor: 'pointer', padding: '0.2rem' }}>
@@ -156,13 +159,13 @@ export default function Events({ page, events, filters }) {
 
                     {eventsList.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '5rem 2rem' }}>
-                            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🎭</div>
-                            <h3 style={{ color: '#555', fontSize: '1.25rem', marginBottom: '0.5rem', fontFamily: 'var(--font-title)' }}>No events found</h3>
-                            <p style={{ color: '#444', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-                                {search ? `No results for "${search}". Try a different search.` : 'Check back soon for upcoming productions.'}
+                            <Calendar size={36} style={{ color: 'var(--accent-gold)', marginBottom: '0.85rem' }} />
+                            <h3 style={{ color: 'var(--text-primary)', fontSize: '1.25rem', marginBottom: '0.5rem', fontFamily: 'var(--font-title)' }}>No workshops found</h3>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+                                {search ? `No results for "${search}". Try a different search.` : 'Check back soon for upcoming workshops and demo days.'}
                             </p>
                             {search && (
-                                <button onClick={handleSearchClear} style={{ padding: '0.65rem 1.5rem', background: 'rgba(197,168,128,0.15)', border: '1px solid rgba(197,168,128,0.3)', color: '#c5a880', borderRadius: '8px', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 600 }}>
+                                <button onClick={handleSearchClear} style={{ padding: '0.65rem 1.5rem', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold)', borderRadius: '8px', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 600 }}>
                                     Clear Search
                                 </button>
                             )}
@@ -222,6 +225,11 @@ export default function Events({ page, events, filters }) {
                     )}
                 </div>
             </section>
+
+            {/* Page Builder Editable Sections */}
+            {remainingBlocks.length > 0 && (
+                <BlockRenderer blocks={remainingBlocks} isPublic={true} />
+            )}
         </PublicLayout>
     );
 }

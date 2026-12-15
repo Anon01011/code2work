@@ -78,25 +78,29 @@ export default function MediaPickerModal({
             const formData = new FormData();
             formData.append('file', file);
             try {
-                const res = await fetch('/admin/media/upload', {
-                    method: 'POST',
+                const res = await window.axios.post('/admin/media/upload', formData, {
                     headers: {
-                        'X-CSRF-TOKEN': csrfToken || '',
+                        ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
                         'Accept': 'application/json',
                     },
-                    body: formData,
                 });
-                const data = await res.json();
-                if (res.ok && data.url) {
+                const data = res.data;
+                if (data?.url) {
                     uploadedUrls.push(data.url);
                 } else {
-                    setUploadError(data.message || 'Upload failed for one or more files.');
+                    setUploadError(data?.message || 'Upload failed for one or more files.');
                 }
             } catch (err) {
-                setUploadError('Network error uploading file.');
+                const serverMsg =
+                    err?.response?.data?.errors?.file?.[0] ||
+                    err?.response?.data?.message ||
+                    (err?.response?.status === 413 ? 'Image exceeds maximum server upload size (5 MB).' : null) ||
+                    (err?.response?.status === 419 ? 'Session expired. Refresh the page and try again.' : null);
+                setUploadError(serverMsg || 'Upload failed. Please verify the image is JPG, PNG, WEBP, or GIF under 5 MB.');
             }
         }
 
+        e.target.value = '';
         await fetchMedia();
         setUploading(false);
 
@@ -156,7 +160,8 @@ export default function MediaPickerModal({
         m.filename.toLowerCase().includes(search.toLowerCase())
     );
 
-    const ACCENT = '#c5a880';
+    const ACCENT = 'var(--accent-gold, #ff0000)';
+    const ACCENT_CONTRAST = 'var(--btn-primary-text, var(--accent-contrast, #ffffff))';
 
     const tabs = [
         { key: 'library', label: 'Media Library', icon: Image },
@@ -210,7 +215,7 @@ export default function MediaPickerModal({
                             {multiSelect ? 'Media Library — Select Multiple' : 'Media Library — Choose Image'}
                         </h3>
                         {multiSelect && totalSelected > 0 && (
-                            <span style={{ background: ACCENT, color: '#111', fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.55rem', borderRadius: '20px' }}>
+                            <span style={{ background: ACCENT, color: ACCENT_CONTRAST, fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.55rem', borderRadius: '20px' }}>
                                 {totalSelected} selected
                             </span>
                         )}
@@ -262,7 +267,7 @@ export default function MediaPickerModal({
                     {activeTab === 'library' && (
                         <div>
                             {multiSelect && (
-                                <div style={{ marginBottom: '1rem', padding: '0.6rem 0.9rem', background: 'rgba(197,168,128,0.08)', border: '1px solid rgba(197,168,128,0.25)', borderRadius: '6px', fontSize: '0.78rem', color: '#bbb', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <div style={{ marginBottom: '1rem', padding: '0.6rem 0.9rem', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', borderRadius: '6px', fontSize: '0.78rem', color: '#bbb', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                                     <Sparkles size={14} color={ACCENT} /> Click images to select/deselect. You can select multiple images at once.
                                 </div>
                             )}
@@ -332,7 +337,7 @@ export default function MediaPickerModal({
                                                         top: '6px',
                                                         right: '6px',
                                                         backgroundColor: ACCENT,
-                                                        color: '#111',
+                                                        color: ACCENT_CONTRAST,
                                                         borderRadius: '50%',
                                                         width: '22px',
                                                         height: '22px',
@@ -402,14 +407,14 @@ export default function MediaPickerModal({
                                 {multiSelect ? 'Upload Multiple Images' : 'Upload Image'}
                             </h4>
                             <p style={{ fontSize: '0.82rem', color: '#888', marginBottom: '1.5rem' }}>
-                                Maximum 10 MB per file. Supported: JPG, PNG, WEBP, GIF, SVG.
+                                Maximum 5 MB per file. Supported: JPG, PNG, WEBP, GIF.
                                 {multiSelect && ' You can select multiple files at once.'}
                             </p>
 
                             <label style={{
                                 padding: '0.6rem 1.4rem',
                                 backgroundColor: ACCENT,
-                                color: '#111',
+                                color: ACCENT_CONTRAST,
                                 fontWeight: 700,
                                 fontSize: '0.85rem',
                                 borderRadius: '6px',
@@ -553,8 +558,8 @@ export default function MediaPickerModal({
                             disabled={multiSelect ? selectedUrls.size === 0 && !customUrlInput && !videoUrlInput : (!selectedUrl && !customUrlInput && !videoUrlInput)}
                             style={{
                                 padding: '0.55rem 1.4rem',
-                                backgroundColor: (multiSelect ? selectedUrls.size > 0 : (selectedUrl || customUrlInput || videoUrlInput)) ? ACCENT : '#333',
-                                color: '#111',
+                                backgroundColor: (multiSelect ? selectedUrls.size > 0 : (selectedUrl || customUrlInput || videoUrlInput)) ? 'var(--btn-primary-bg, var(--accent-gold))' : '#333',
+                                color: (multiSelect ? selectedUrls.size > 0 : (selectedUrl || customUrlInput || videoUrlInput)) ? ACCENT_CONTRAST : '#999',
                                 border: 'none',
                                 fontWeight: 700,
                                 borderRadius: '5px',

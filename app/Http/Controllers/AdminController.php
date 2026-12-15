@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Event;
 use App\Models\ContactInquiry;
+use App\Models\Course;
+use App\Models\Event;
+use App\Models\Instructor;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\LoginAttempt;
 use App\Models\BlockedIp;
+use App\Models\AssignmentSubmission;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -58,6 +62,14 @@ class AdminController extends Controller
             ];
         });
 
+        // Live LMS summary metrics (kept uncached so admin edits reflect immediately)
+        $stats['totalCourses']       = Course::count();
+        $stats['publishedCourses']   = Course::where('status', 'published')->count();
+        $stats['totalInstructors']   = Instructor::count();
+        $stats['activeInstructors']  = Instructor::where('is_active', true)->count();
+        $stats['totalStudents']      = User::where('is_admin', false)->count();
+        $stats['pendingSubmissions'] = AssignmentSubmission::whereNull('graded_at')->count();
+
         // Recent inquiries (last 5)
         $recentInquiries = ContactInquiry::orderBy('created_at', 'desc')
             ->take(5)
@@ -71,15 +83,26 @@ class AdminController extends Controller
 
         // Site health checks
         $settings       = Setting::pluck('value', 'key')->all();
-        $smtpConfigured = !empty($settings['smtp_host'] ?? '') && !empty($settings['smtp_username'] ?? '');
+        $smtpConfigured = (!empty($settings['smtp_host'] ?? '') && !empty($settings['smtp_username'] ?? ''))
+            || (!empty($settings['mail_host'] ?? '') && !empty($settings['mail_username'] ?? ''));
         $siteUrl        = url('/');
         $sslEnabled     = str_starts_with($siteUrl, 'https://');
+
+        $dbDriver = strtoupper(config('database.default', 'sqlite'));
+        $dbHealthy = true;
+        $dbDetail = "{$dbDriver} connection healthy";
+        try {
+            DB::connection()->getPdo();
+        } catch (\Throwable $e) {
+            $dbHealthy = false;
+            $dbDetail = "{$dbDriver} connection failed";
+        }
 
         $siteHealth = [
             ['label' => 'SSL / HTTPS',          'status' => $sslEnabled     ? 'good' : 'warning', 'detail' => $sslEnabled     ? 'HTTPS is active'          : 'Site is served over HTTP'],
             ['label' => 'SMTP Email',            'status' => $smtpConfigured ? 'good' : 'warning', 'detail' => $smtpConfigured ? 'SMTP is configured'        : 'SMTP not configured yet'],
             ['label' => 'PHP Version',           'status' => version_compare(PHP_VERSION, '8.1', '>=') ? 'good' : 'error', 'detail' => 'PHP ' . PHP_VERSION],
-            ['label' => 'Database Connection',   'status' => 'good',    'detail' => 'MySQL connection healthy'],
+            ['label' => 'Database Connection',   'status' => $dbHealthy ? 'good' : 'error', 'detail' => $dbDetail],
             ['label' => 'Page SEO Coverage',     'status' => $stats['pagesMissingMeta'] === 0 ? 'good' : 'warning', 'detail' => $stats['pagesMissingMeta'] === 0 ? 'All pages have meta tags' : "{$stats['pagesMissingMeta']} page(s) missing meta"],
             ['label' => 'Login Brute Force',     'status' => $stats['failedLoginsToday'] > 10 ? 'warning' : 'good', 'detail' => "{$stats['failedLoginsToday']} failed attempt(s) today"],
             ['label' => 'IP Firewall',           'status' => 'good',    'detail' => "{$stats['blockedIps']} IP(s) currently blocked"],

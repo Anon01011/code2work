@@ -36,33 +36,33 @@ class AdminSettingController extends Controller
             'address'                => 'nullable|string|max:500',
             'footer_description'     => 'nullable|string|max:1000',
             'working_hours'          => 'nullable|string|max:255',
-            'header_logo'            => 'nullable',
-            'footer_logo'            => 'nullable',
-            'site_favicon'           => 'nullable',
-            'header_logo_url'        => 'nullable|string|max:1000',
-            'footer_logo_url'        => 'nullable|string|max:1000',
-            'site_favicon_url'       => 'nullable|string|max:1000',
+            'header_logo'            => $request->hasFile('header_logo') ? 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120' : 'nullable|string|max:1000',
+            'footer_logo'            => $request->hasFile('footer_logo') ? 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120' : 'nullable|string|max:1000',
+            'site_favicon'           => $request->hasFile('site_favicon') ? 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120' : 'nullable|string|max:1000',
+            'header_logo_url'        => ['nullable', 'string', 'max:1000', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
+            'footer_logo_url'        => ['nullable', 'string', 'max:1000', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
+            'site_favicon_url'       => ['nullable', 'string', 'max:1000', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
 
-            // Theme & Global Styling
-            'site_theme'             => 'nullable|string|max:50',
-            'primary_color'          => 'nullable|string|max:50',
-            'global_text_color'      => 'nullable|string|max:50',
-            'global_heading_color'   => 'nullable|string|max:50',
-            'global_button_bg'       => 'nullable|string|max:50',
-            'global_button_text'     => 'nullable|string|max:50',
-            'global_bg_color'        => 'nullable|string|max:50',
-            'h1_size'                => 'nullable|string|max:50',
-            'h2_size'                => 'nullable|string|max:50',
-            'h3_size'                => 'nullable|string|max:50',
-            'h4_size'                => 'nullable|string|max:50',
-            'h5_size'                => 'nullable|string|max:50',
-            'h6_size'                => 'nullable|string|max:50',
+            // Theme & Global Styling (validated CSS colors & sizes for safe injection)
+            'site_theme'             => 'nullable|in:light,dark',
+            'primary_color'          => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'global_text_color'      => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'global_heading_color'   => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'global_button_bg'       => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'global_button_text'     => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'global_bg_color'        => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'h1_size'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+(\.[0-9]+)?(px|rem|em)$/i'],
+            'h2_size'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+(\.[0-9]+)?(px|rem|em)$/i'],
+            'h3_size'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+(\.[0-9]+)?(px|rem|em)$/i'],
+            'h4_size'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+(\.[0-9]+)?(px|rem|em)$/i'],
+            'h5_size'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+(\.[0-9]+)?(px|rem|em)$/i'],
+            'h6_size'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+(\.[0-9]+)?(px|rem|em)$/i'],
 
             // SEO
             'default_meta_title'       => 'required|string|max:255',
             'default_meta_description' => 'required|string|max:1000',
             'default_meta_keywords'    => 'required|string|max:500',
-            'google_analytics_id'      => 'nullable|string|max:50',
+            'google_analytics_id'      => ['nullable', 'string', 'max:50', 'regex:/^(G-[A-Z0-9]+|UA-\d+-\d+)$/i'],
             'google_search_console'    => 'nullable|string|max:200',
 
             // Social
@@ -97,6 +97,7 @@ class AdminSettingController extends Controller
             'items_per_page'            => 'nullable|integer|min:1|max:100',
             'maintenance_mode'          => 'nullable|in:0,1',
             'registration_open'         => 'nullable|in:0,1',
+            'allow_student_self_enroll' => 'nullable|in:0,1',
             'footer_text'               => 'nullable|string|max:500',
             'max_login_attempts'        => 'nullable|integer|between:1,20',
             'lockout_duration_minutes' => 'nullable|integer|between:1,1440',
@@ -119,7 +120,7 @@ class AdminSettingController extends Controller
             );
         }
 
-        // Handle logo uploads or media picker URLs
+        // Handle logo uploads, media picker URLs, or explicit logo removal
         foreach (['header_logo', 'footer_logo', 'site_favicon'] as $logoField) {
             if ($request->hasFile($logoField)) {
                 $path = $request->file($logoField)->store('logos', 'public');
@@ -130,18 +131,29 @@ class AdminSettingController extends Controller
             } elseif ($request->filled($logoField . '_url')) {
                 Setting::updateOrCreate(
                     ['key' => $logoField],
-                    ['value' => $request->input($logoField . '_url')]
+                    ['value' => trim((string) $request->input($logoField . '_url'))]
                 );
             } elseif ($request->filled($logoField) && is_string($request->input($logoField))) {
+                $val = trim((string) $request->input($logoField));
+                if (preg_match('/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i', $val)) {
+                    Setting::updateOrCreate(
+                        ['key' => $logoField],
+                        ['value' => $val]
+                    );
+                }
+            } elseif ($request->has($logoField . '_url') && trim((string) $request->input($logoField . '_url')) === '') {
                 Setting::updateOrCreate(
                     ['key' => $logoField],
-                    ['value' => $request->input($logoField)]
+                    ['value' => '']
                 );
             }
         }
 
-        // Clear settings cache
+        // Clear settings caches
+        cache()->forget('public_settings');
         cache()->forget('global_settings');
+        cache()->forget('maintenance_mode_flag');
+        cache()->forget('security_auth_settings');
 
         return back()->with('success', 'Settings saved successfully.');
     }
@@ -164,14 +176,14 @@ class AdminSettingController extends Controller
         Config::set('mail.mailers.smtp.password',    $settings['smtp_password']   ?? '');
         Config::set('mail.mailers.smtp.encryption',  $settings['smtp_encryption'] ?? 'tls');
         Config::set('mail.from.address',             $settings['smtp_from_email'] ?? $request->test_email);
-        Config::set('mail.from.name',                $settings['smtp_from_name']  ?? ($settings['site_name'] ?? 'Lumira Admin'));
+        Config::set('mail.from.name',                $settings['smtp_from_name']  ?? ($settings['site_name'] ?? 'CODE2WORK Admin'));
 
         try {
             Mail::raw(
-                'This is a test email from your Lumira CMS SMTP configuration.',
+                'This is a test email from your CODE2WORK CMS SMTP configuration.',
                 function ($message) use ($request, $settings) {
                     $message->to($request->test_email)
-                            ->subject('[Lumira CMS] SMTP Test — ' . now()->format('Y-m-d H:i'));
+                            ->subject('[CODE2WORK] SMTP Test — ' . now()->format('Y-m-d H:i'));
                 }
             );
 

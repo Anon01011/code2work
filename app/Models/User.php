@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -20,6 +21,12 @@ class User extends Authenticatable
         'email',
         'password',
         'is_admin',
+        'phone',
+        'cohort',
+        'target_role',
+        'bio',
+        'github_url',
+        'linkedin_url',
     ];
 
     /**
@@ -42,5 +49,30 @@ class User extends Authenticatable
             'password'          => 'hashed',
             'is_admin'          => 'boolean',
         ];
+    }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    public function assignmentSubmissions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmission::class);
+    }
+
+    public function studentProjects(): HasMany
+    {
+        return $this->hasMany(StudentProject::class);
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
+    public function materialProgress(): HasMany
+    {
+        return $this->hasMany(MaterialProgress::class);
     }
 }

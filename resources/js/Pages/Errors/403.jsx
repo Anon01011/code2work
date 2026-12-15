@@ -5,7 +5,7 @@ import PublicLayout from '@/Layouts/PublicLayout';
 
 export default function Error403({ status, message }) {
     const { settings } = usePage().props;
-    const accentColor = settings?.primary_color || '#c5a880';
+    const accentColor = settings?.primary_color || 'var(--accent-gold, #ff0000)';
 
     const formattedMessage = (!message || message.includes('Access denied'))
         ? 'You do not have administrative credentials or permission to access this protected area.'
@@ -13,7 +13,7 @@ export default function Error403({ status, message }) {
 
     return (
         <PublicLayout>
-            <Head title="403 - Access Forbidden | Lumira" />
+            <Head title="403 - Access Forbidden | CODE2WORK" />
 
             <div style={{
                 minHeight: '75vh',
@@ -90,13 +90,13 @@ export default function Error403({ status, message }) {
                             alignItems: 'center',
                             gap: '0.5rem',
                             padding: '0.85rem 1.75rem',
-                            background: accentColor,
-                            color: '#111110',
+                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                            color: 'var(--btn-primary-text, #ffffff)',
                             borderRadius: '8px',
                             textDecoration: 'none',
                             fontWeight: 700,
                             fontSize: '0.88rem',
-                            boxShadow: '0 4px 18px rgba(197, 168, 128, 0.35)'
+                            boxShadow: '0 4px 18px var(--accent-soft-border)'
                         }}
                     >
                         <Home size={16} /> Return To Home

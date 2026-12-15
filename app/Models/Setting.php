@@ -20,4 +20,15 @@ class Setting extends Model
             return $default;
         }
     }
+
+    /**
+     * Persist setting value by key safely.
+     */
+    public static function setValue(string $key, mixed $value): void
+    {
+        static::updateOrCreate(
+            ['key' => $key],
+            ['value' => is_null($value) ? '' : (string) $value]
+        );
+    }
 }

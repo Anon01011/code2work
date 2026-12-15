@@ -2,8 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Menu;
+use App\Models\Page;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -14,6 +17,27 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /**
+     * Sensitive settings keys that must never be serialized to the client.
+     */
+    private const SENSITIVE_SETTING_KEYS = [
+        'smtp_password',
+        'smtp_username',
+        'smtp_host',
+        'smtp_port',
+        'smtp_encryption',
+        'smtp_from_email',
+        'smtp_from_name',
+        'mail_password',
+        'mail_username',
+        'mail_host',
+        'mail_port',
+        'mail_encryption',
+        'mail_from_address',
+        'admin_login_key',
+        'custom_admin_slug',
+    ];
 
     /**
      * Determine the current asset version.
@@ -30,24 +54,40 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $publicSettings = cache()->rememberForever('public_settings', function () {
+            if (! Schema::hasTable('settings')) {
+                return [];
+            }
+
+            return Setting::pluck('value', 'key')
+                ->except(self::SENSITIVE_SETTING_KEYS)
+                ->all();
+        });
+
+        // Defense in depth: ensure sensitive keys are never exposed even if cache was altered
+        $publicSettings = collect($publicSettings)
+            ->except(self::SENSITIVE_SETTING_KEYS)
+            ->all();
+
+        $menus = cache()->rememberForever('global_menus', function () {
+            if (! Schema::hasTable('menus')) {
+                return [];
+            }
+
+            return Menu::pluck('items', 'location')->all();
+        });
+
+        $hasPagesTable = Schema::hasTable('pages');
+
         return [
             ...parent::share($request),
             'auth' => [
                 'user' => $request->user(),
             ],
-            // Exclude sensitive SMTP credentials from frontend props
-            'settings' => cache()->rememberForever('global_settings', function () {
-                $sensitiveKeys = ['smtp_password', 'smtp_username', 'smtp_host', 'smtp_port', 'smtp_encryption'];
-                return Setting::pluck('value', 'key')
-                    ->except($sensitiveKeys)
-                    ->all();
-            }),
-
-            'menus' => cache()->rememberForever('global_menus', function () {
-                return \App\Models\Menu::pluck('items', 'location')->all();
-            }),
-            'headerPageId' => cache()->remember('header_page_id', 3600, function () {
-                $p = \App\Models\Page::firstOrCreate(
+            'settings' => $publicSettings,
+            'menus' => $menus,
+            'headerPageId' => $hasPagesTable ? cache()->remember('header_page_id', 3600, function () {
+                $p = Page::firstOrCreate(
                     ['slug' => 'header'],
                     [
                         'title' => 'Global Header Template',
@@ -55,10 +95,11 @@ class HandleInertiaRequests extends Middleware
                         'status' => 'published',
                     ]
                 );
+
                 return $p->id;
-            }),
-            'footerPageId' => cache()->remember('footer_page_id', 3600, function () {
-                $p = \App\Models\Page::firstOrCreate(
+            }) : null,
+            'footerPageId' => $hasPagesTable ? cache()->remember('footer_page_id', 3600, function () {
+                $p = Page::firstOrCreate(
                     ['slug' => 'footer'],
                     [
                         'title' => 'Global Footer Template',
@@ -66,24 +107,29 @@ class HandleInertiaRequests extends Middleware
                         'status' => 'published',
                     ]
                 );
+
                 return $p->id;
-            }),
-            'headerBlocks' => cache()->remember('header_blocks', 300, function () {
-                $p = \App\Models\Page::where('slug', 'header')->first();
+            }) : null,
+            'headerBlocks' => $hasPagesTable ? cache()->remember('header_blocks', 300, function () {
+                $p = Page::where('slug', 'header')->first();
+
                 return $p ? ($p->blocks ?: []) : [];
-            }),
-            'headerWrapperStyles' => cache()->remember('header_wrapper_styles', 300, function () {
-                $p = \App\Models\Page::where('slug', 'header')->first();
+            }) : [],
+            'headerWrapperStyles' => $hasPagesTable ? cache()->remember('header_wrapper_styles', 300, function () {
+                $p = Page::where('slug', 'header')->first();
+
                 return $p ? ($p->wrapper_styles ?: []) : [];
-            }),
-            'footerBlocks' => cache()->remember('footer_blocks', 300, function () {
-                $p = \App\Models\Page::where('slug', 'footer')->first();
+            }) : [],
+            'footerBlocks' => $hasPagesTable ? cache()->remember('footer_blocks', 300, function () {
+                $p = Page::where('slug', 'footer')->first();
+
                 return $p ? ($p->blocks ?: []) : [];
-            }),
-            'footerWrapperStyles' => cache()->remember('footer_wrapper_styles', 300, function () {
-                $p = \App\Models\Page::where('slug', 'footer')->first();
+            }) : [],
+            'footerWrapperStyles' => $hasPagesTable ? cache()->remember('footer_wrapper_styles', 300, function () {
+                $p = Page::where('slug', 'footer')->first();
+
                 return $p ? ($p->wrapper_styles ?: []) : [];
-            }),
+            }) : [],
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ContactInquiry;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -13,10 +14,28 @@ class AdminInquiryController extends Controller
      */
     public function index()
     {
-        $inquiries = ContactInquiry::orderBy('created_at', 'desc')->get();
+        $inquiries = ContactInquiry::with(['course:id,title', 'convertedUser:id,name,email'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $emails = $inquiries->pluck('email')
+            ->filter()
+            ->map(fn ($e) => strtolower(trim($e)))
+            ->unique()
+            ->values()
+            ->all();
+
+        $existingStudentsByEmail = empty($emails)
+            ? []
+            : User::where('is_admin', false)
+                ->whereIn('email', $emails)
+                ->get(['id', 'name', 'email'])
+                ->keyBy(fn ($u) => strtolower($u->email))
+                ->all();
 
         return Inertia::render('Admin/InquiriesList', [
-            'inquiries' => $inquiries
+            'inquiries' => $inquiries,
+            'existingStudentsByEmail' => $existingStudentsByEmail,
         ]);
     }
 
@@ -26,7 +45,9 @@ class AdminInquiryController extends Controller
     public function markAsRead($id)
     {
         $inquiry = ContactInquiry::findOrFail($id);
-        $inquiry->update(['status' => 'read']);
+        if ($inquiry->status === 'unread') {
+            $inquiry->update(['status' => 'read']);
+        }
 
         return back()->with('success', 'Inquiry marked as read.');
     }

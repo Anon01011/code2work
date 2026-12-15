@@ -1,0 +1,158 @@
+import React from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import StudentLayout from '@/Layouts/StudentLayout';
+import { Award, CheckCircle2, Lock, PlusCircle, Play, User, Clock, BookOpen } from 'lucide-react';
+
+export default function Courses({ enrollments = [], availableCourses = [], canSelfEnroll = false }) {
+    const handleEnroll = (courseId) => {
+        router.post(`/student/courses/${courseId}/enroll`, {}, { preserveScroll: true });
+    };
+
+    return (
+        <StudentLayout title="My Courses">
+            <Head title="My Courses | CODE2WORK Student Portal" />
+
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1rem' }}>
+                Enrolled Programs ({enrollments.length})
+            </h2>
+
+            {enrollments.length === 0 ? (
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '2.25rem', marginBottom: '2rem', color: 'var(--text-secondary)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                        <Lock size={16} style={{ color: 'var(--accent-gold)' }} /> No Courses Assigned Yet
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.9rem' }}>
+                        {canSelfEnroll
+                            ? 'You have not enrolled in a course yet. Choose a program below to unlock lessons, materials, and assignments.'
+                            : 'Course enrollment is assigned by your CODE2WORK advisor. Once assigned, your courses, study materials, and assignments will appear here automatically.'}
+                    </p>
+                </div>
+            ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
+                    {enrollments.map(en => (
+                        <div key={en.id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                            {en.course?.thumbnail && (
+                                <img src={en.course.thumbnail} alt={en.course.title} style={{ width: '100%', height: '165px', objectFit: 'cover' }} />
+                            )}
+                            <div style={{ padding: '1.5rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>{en.course?.category}</span>
+                                    <span style={{
+                                        padding: '0.2rem 0.65rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase',
+                                        background: en.status === 'completed' ? 'rgba(16,185,129,0.14)' : 'var(--accent-gold-subtle)',
+                                        color: en.status === 'completed' ? '#059669' : 'var(--accent-gold)',
+                                    }}>
+                                        {en.status}
+                                    </span>
+                                </div>
+                                <h3 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.45rem' }}>{en.course?.title}</h3>
+                                {(en.course?.instructor?.name || en.course?.instructor_name) && (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.55rem' }}>
+                                        <User size={13} style={{ color: 'var(--accent-gold)' }} />
+                                        <span>Instructor: {en.course?.instructor?.name || en.course?.instructor_name}</span>
+                                        {en.course?.instructor?.title && (
+                                            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>• {en.course.instructor.title}</span>
+                                        )}
+                                    </div>
+                                )}
+                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '0.9rem', flex: 1 }}>{en.course?.description}</p>
+                                {Array.isArray(en.course?.modules) && en.course.modules.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.95rem' }}>
+                                        {en.course.modules.slice(0, 4).map((m, idx) => (
+                                            <span key={idx} style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
+                                                {idx + 1}. {m}
+                                            </span>
+                                        ))}
+                                        {en.course.modules.length > 4 && (
+                                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-gold)', alignSelf: 'center' }}>+{en.course.modules.length - 4} more</span>
+                                        )}
+                                    </div>
+                                )}
+
+                                <div style={{ marginBottom: '1rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.35rem' }}>
+                                        <span>{en.completed_lessons} / {en.course?.published_lessons_count || en.course?.total_lessons || 0} Lessons</span>
+                                        <span style={{ color: 'var(--accent-gold)' }}>{en.progress_percent}%</span>
+                                    </div>
+                                    <div style={{ height: '8px', background: 'var(--border-color)', borderRadius: '99px', overflow: 'hidden' }}>
+                                        <div style={{ width: `${en.progress_percent}%`, height: '100%', background: 'var(--brand-gradient)' }} />
+                                    </div>
+                                    {en.current_lesson && en.progress_percent < 100 && (
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.45rem' }}>
+                                            Up next: <strong style={{ color: 'var(--text-primary)' }}>{en.current_lesson.title}</strong>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                                    <Link
+                                        href={`/student/courses/${en.course_id}`}
+                                        style={{
+                                            flex: 1, padding: '0.68rem 1rem', borderRadius: '8px', border: 'none',
+                                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                            color: 'var(--btn-primary-text, #ffffff)',
+                                            fontWeight: 700, fontSize: '0.83rem', textDecoration: 'none',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                        }}
+                                    >
+                                        {en.progress_percent >= 100
+                                            ? <><CheckCircle2 size={15} /> Review Course Lessons</>
+                                            : (en.completed_lessons > 0
+                                                ? <><Play size={14} /> Resume Course</>
+                                                : <><Play size={14} /> Start Learning</>)}
+                                    </Link>
+                                    {en.certificate_id && (
+                                        <Link
+                                            href={`/student/certificates/${en.certificate_id}`}
+                                            style={{
+                                                padding: '0.68rem 0.9rem', borderRadius: '8px',
+                                                border: '1px solid rgba(16,185,129,0.35)', background: 'rgba(16,185,129,0.12)',
+                                                color: '#059669', fontWeight: 700, fontSize: '0.8rem', textDecoration: 'none',
+                                                display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                            }}
+                                        >
+                                            <Award size={14} /> Certificate
+                                        </Link>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {canSelfEnroll && availableCourses.length > 0 && (
+                <>
+                    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1rem' }}>
+                        Available CODE2WORK Programs
+                    </h2>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem' }}>
+                        {availableCourses.map(c => (
+                            <div key={c.id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>{c.duration} • {c.level}</div>
+                                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{c.title}</h3>
+                                {(c.instructor?.name || c.instructor_name) && (
+                                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                        Lead Faculty: <strong style={{ color: 'var(--text-primary)' }}>{c.instructor?.name || c.instructor_name}</strong>
+                                    </div>
+                                )}
+                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, flex: 1 }}>{c.description}</p>
+                                <button
+                                    type="button"
+                                    onClick={() => handleEnroll(c.id)}
+                                    style={{
+                                        marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px', border: 'none',
+                                        background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                    }}
+                                >
+                                    <PlusCircle size={15} /> Enroll in Course
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                </>
+            )}
+        </StudentLayout>
+    );
+}

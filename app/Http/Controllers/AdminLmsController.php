@@ -1,0 +1,1444 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Assignment;
+use App\Models\AssignmentSubmission;
+use App\Models\Certificate;
+use App\Models\CertificateTemplate;
+use App\Models\ContactInquiry;
+use App\Models\Course;
+use App\Models\CourseCategory;
+use App\Models\CourseLesson;
+use App\Models\Enrollment;
+use App\Models\Instructor;
+use App\Models\LearningMaterial;
+use App\Models\MaterialProgress;
+use App\Models\Setting;
+use App\Models\StudentProject;
+use App\Models\User;
+use App\Services\LmsFileService;
+use App\Services\LmsProgressService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
+
+class AdminLmsController extends Controller
+{
+    // ─── Students & Course Assignments ─────────────────────────────────────────
+
+    public function students(Request $request)
+    {
+        $search = trim((string) $request->input('search', ''));
+        $enrollmentFilter = (string) $request->input('status', 'all');
+
+        $students = User::where('is_admin', false)
+            ->with([
+                'enrollments.course:id,title,slug,total_lessons',
+                'certificates.course:id,title',
+                'studentProjects.course:id,title',
+            ])
+            ->withCount(['enrollments', 'certificates', 'assignmentSubmissions', 'studentProjects'])
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('cohort', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('target_role', 'like', "%{$search}%");
+                });
+            })
+            ->when($enrollmentFilter === 'enrolled', fn ($q) => $q->has('enrollments'))
+            ->when($enrollmentFilter === 'unassigned', fn ($q) => $q->doesntHave('enrollments'))
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function (User $student) {
+                $avgProgress = $student->enrollments->count() > 0
+                    ? (int) round($student->enrollments->avg('progress_percent'))
+                    : 0;
+                $student->setAttribute('avg_progress', $avgProgress);
+
+                return $student;
+            });
+
+        $courses = Course::orderBy('title')->get(['id', 'title', 'status', 'total_lessons']);
+
+        $pendingInquiries = ContactInquiry::with('course:id,title')
+            ->whereNull('converted_user_id')
+            ->orderByDesc('created_at')
+            ->take(12)
+            ->get(['id', 'name', 'email', 'phone', 'course_id', 'subject', 'status', 'created_at']);
+
+        $inquiryEmails = $pendingInquiries->pluck('email')
+            ->filter()
+            ->map(fn ($e) => strtolower(trim($e)))
+            ->unique()
+            ->values()
+            ->all();
+
+        $existingStudentsByEmail = empty($inquiryEmails)
+            ? []
+            : User::where('is_admin', false)
+                ->whereIn('email', $inquiryEmails)
+                ->get(['id', 'name', 'email'])
+                ->keyBy(fn ($u) => strtolower($u->email))
+                ->all();
+
+        $allStudentsBase = User::where('is_admin', false);
+        $stats = [
+            'totalStudents' => (clone $allStudentsBase)->count(),
+            'enrolledStudents' => (clone $allStudentsBase)->has('enrollments')->count(),
+            'unassignedStudents' => (clone $allStudentsBase)->doesntHave('enrollments')->count(),
+            'pendingInquiries' => ContactInquiry::whereNull('converted_user_id')->count(),
+        ];
+
+        return Inertia::render('Admin/Lms/Students', [
+            'students' => $students,
+            'courses' => $courses,
+            'pendingInquiries' => $pendingInquiries,
+            'existingStudentsByEmail' => $existingStudentsByEmail,
+            'stats' => $stats,
+            'filters' => [
+                'search' => $search,
+                'status' => $enrollmentFilter,
+            ],
+        ]);
+    }
+
+    public function createStudent(Request $request)
+    {
+        $inquiryId = $request->integer('inquiry_id');
+        $inquiry = $inquiryId
+            ? ContactInquiry::with('course:id,title')->find($inquiryId)
+            : null;
+
+        $existingStudent = $inquiry
+            ? User::where('is_admin', false)->where('email', strtolower(trim($inquiry->email)))->first(['id', 'name', 'email'])
+            : null;
+
+        $pendingInquiries = ContactInquiry::with('course:id,title')
+            ->whereNull('converted_user_id')
+            ->orderByDesc('created_at')
+            ->take(25)
+            ->get(['id', 'name', 'email', 'phone', 'course_id', 'subject', 'message', 'status', 'created_at']);
+
+        $courses = Course::orderBy('title')->get(['id', 'title', 'status', 'level', 'duration']);
+
+        return Inertia::render('Admin/Lms/StudentForm', [
+            'student' => null,
+            'isEdit' => false,
+            'courses' => $courses,
+            'inquiry' => $inquiry,
+            'existingStudent' => $existingStudent,
+            'pendingInquiries' => $pendingInquiries,
+        ]);
+    }
+
+    public function storeStudent(Request $request)
+    {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                'unique:users,email',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (User::whereRaw('LOWER(TRIM(email)) = ?', [strtolower(trim((string) $value))])->exists()) {
+                        $fail('An account with this email address already exists.');
+                    }
+                },
+            ],
+            'password' => ['required', Password::defaults()],
+            'cohort' => ['nullable', 'string', 'max:100'],
+            'target_role' => ['nullable', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'bio' => ['nullable', 'string', 'max:2000'],
+            'github_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
+            'linkedin_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
+            'course_ids' => ['nullable', 'array'],
+            'course_ids.*' => ['integer', 'exists:courses,id'],
+            'inquiry_id' => ['nullable', 'integer', 'exists:contact_inquiries,id'],
+        ]);
+
+        $student = DB::transaction(function () use ($validated) {
+            $student = User::create([
+                'name' => $validated['name'],
+                'email' => strtolower(trim($validated['email'])),
+                'password' => Hash::make($validated['password']),
+                'is_admin' => false,
+                'email_verified_at' => now(),
+                'cohort' => $validated['cohort'] ?: ('Cohort ' . now()->format('M Y')),
+                'target_role' => $validated['target_role'] ?: 'Full Stack Developer',
+                'phone' => $validated['phone'] ?? null,
+                'bio' => $validated['bio'] ?? null,
+                'github_url' => $validated['github_url'] ?? null,
+                'linkedin_url' => $validated['linkedin_url'] ?? null,
+            ]);
+
+            foreach ($validated['course_ids'] ?? [] as $courseId) {
+                $firstLessonId = CourseLesson::where('course_id', $courseId)
+                    ->where('is_published', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->value('id');
+                Enrollment::firstOrCreate(
+                    ['user_id' => $student->id, 'course_id' => $courseId],
+                    [
+                        'progress_percent' => 0,
+                        'completed_lessons' => 0,
+                        'current_lesson_id' => $firstLessonId,
+                        'status' => 'active',
+                        'enrolled_at' => now(),
+                    ]
+                );
+            }
+
+            if (! empty($validated['inquiry_id'])) {
+                ContactInquiry::where('id', $validated['inquiry_id'])->update([
+                    'status' => 'enrolled',
+                    'converted_user_id' => $student->id,
+                    'converted_at' => now(),
+                ]);
+            }
+
+            return $student;
+        });
+
+        return redirect()->route('admin.lms.students.show', $student->id)
+            ->with('success', "Student account for {$student->name} created successfully.");
+    }
+
+    public function showStudent(Request $request, int $id)
+    {
+        $student = User::where('is_admin', false)
+            ->with([
+                'enrollments.course:id,title,slug,category,level,duration,total_lessons,certificate_template_id',
+                'certificates.course:id,title,category,duration,certificate_template_id',
+                'certificates.template',
+                'studentProjects.course:id,title',
+                'assignmentSubmissions.assignment.course:id,title',
+            ])
+            ->findOrFail($id);
+
+        $enrolledCourseIds = $student->enrollments->pluck('course_id')->all();
+
+        $completedProgress = MaterialProgress::where('user_id', $student->id)
+            ->where('is_completed', true)
+            ->get()
+            ->keyBy('learning_material_id');
+
+        $materials = empty($enrolledCourseIds)
+            ? collect()
+            : LearningMaterial::with('course:id,title')
+                ->whereIn('course_id', $enrolledCourseIds)
+                ->orderBy('course_id')
+                ->orderBy('id')
+                ->get()
+                ->map(function (LearningMaterial $mat) use ($completedProgress) {
+                    $prog = $completedProgress->get($mat->id);
+                    $mat->setAttribute('is_completed', (bool) $prog);
+                    $mat->setAttribute('completed_at', $prog?->completed_at);
+
+                    return $mat;
+                });
+
+        $enrollmentsWithMaterials = $student->enrollments->map(function (Enrollment $en) use ($materials) {
+            $courseMaterials = $materials->where('course_id', $en->course_id);
+            $en->setAttribute('total_materials', $courseMaterials->count());
+            $en->setAttribute('completed_materials', $courseMaterials->where('is_completed', true)->count());
+
+            return $en;
+        });
+        $student->setRelation('enrollments', $enrollmentsWithMaterials);
+
+        $gradedSubmissions = $student->assignmentSubmissions->where('status', 'graded')->whereNotNull('score');
+        $avgScore = $gradedSubmissions->count() > 0
+            ? (int) round($gradedSubmissions->avg('score'))
+            : null;
+
+        $stats = [
+            'enrolledCourses' => $student->enrollments->count(),
+            'avgProgress' => $student->enrollments->count() > 0 ? (int) round($student->enrollments->avg('progress_percent')) : 0,
+            'completedMaterials' => $materials->where('is_completed', true)->count(),
+            'totalMaterials' => $materials->count(),
+            'submittedAssignments' => $student->assignmentSubmissions->count(),
+            'gradedAssignments' => $gradedSubmissions->count(),
+            'avgScore' => $avgScore,
+            'projectsCount' => $student->studentProjects->count(),
+            'certificatesCount' => $student->certificates->count(),
+        ];
+
+        $linkedInquiries = ContactInquiry::with('course:id,title')
+            ->where('converted_user_id', $student->id)
+            ->orderByDesc('converted_at')
+            ->get();
+
+        $pendingInquiry = $request->filled('inquiry_id')
+            ? ContactInquiry::with('course:id,title')->whereNull('converted_user_id')->find($request->integer('inquiry_id'))
+            : ContactInquiry::with('course:id,title')
+                ->where('email', strtolower($student->email))
+                ->whereNull('converted_user_id')
+                ->latest()
+                ->first();
+
+        $courses = Course::orderBy('title')->get(['id', 'title', 'category', 'duration', 'status', 'total_lessons', 'certificate_template_id']);
+        $certificateTemplates = CertificateTemplate::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'name', 'course_type', 'layout_style', 'settings', 'is_default']);
+
+        return Inertia::render('Admin/Lms/StudentShow', [
+            'student' => $student,
+            'materials' => $materials->values(),
+            'courses' => $courses,
+            'certificateTemplates' => $certificateTemplates,
+            'stats' => $stats,
+            'linkedInquiries' => $linkedInquiries,
+            'pendingInquiry' => $pendingInquiry,
+        ]);
+    }
+
+    public function editStudent(int $id)
+    {
+        $student = User::where('is_admin', false)
+            ->with('enrollments:id,user_id,course_id')
+            ->findOrFail($id);
+
+        $courses = Course::orderBy('title')->get(['id', 'title', 'status', 'level', 'duration']);
+
+        return Inertia::render('Admin/Lms/StudentForm', [
+            'student' => $student,
+            'isEdit' => true,
+            'courses' => $courses,
+            'inquiry' => null,
+            'existingStudent' => null,
+            'pendingInquiries' => [],
+        ]);
+    }
+
+    public function updateStudent(Request $request, int $id)
+    {
+        $student = User::where('is_admin', false)->findOrFail($id);
+        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($student->id),
+                function (string $attribute, mixed $value, \Closure $fail) use ($student) {
+                    if (User::where('id', '!=', $student->id)->whereRaw('LOWER(TRIM(email)) = ?', [strtolower(trim((string) $value))])->exists()) {
+                        $fail('An account with this email address already exists.');
+                    }
+                },
+            ],
+            'password' => ['nullable', Password::defaults()],
+            'cohort' => ['nullable', 'string', 'max:100'],
+            'target_role' => ['nullable', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'bio' => ['nullable', 'string', 'max:2000'],
+            'github_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
+            'linkedin_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
+            'sync_enrollments' => ['nullable', 'boolean'],
+            'course_ids' => ['nullable', 'array'],
+            'course_ids.*' => ['integer', 'exists:courses,id'],
+        ]);
+
+        DB::transaction(function () use ($request, $student, $validated) {
+            $updateData = [
+                'name' => $validated['name'],
+                'email' => strtolower(trim($validated['email'])),
+                'cohort' => $validated['cohort'] ?? null,
+                'target_role' => $validated['target_role'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'bio' => $validated['bio'] ?? null,
+                'github_url' => $validated['github_url'] ?? null,
+                'linkedin_url' => $validated['linkedin_url'] ?? null,
+            ];
+
+            if (! empty($validated['password'])) {
+                $updateData['password'] = Hash::make($validated['password']);
+            }
+
+            $student->update($updateData);
+
+            if ($request->boolean('sync_enrollments')) {
+                $selectedCourseIds = collect($validated['course_ids'] ?? [])
+                    ->map(fn ($cid) => (int) $cid)
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                Enrollment::where('user_id', $student->id)
+                    ->when(! empty($selectedCourseIds), fn ($q) => $q->whereNotIn('course_id', $selectedCourseIds))
+                    ->delete();
+
+                foreach ($selectedCourseIds as $courseId) {
+                    $firstLessonId = CourseLesson::where('course_id', $courseId)
+                        ->where('is_published', true)
+                        ->orderBy('sort_order')
+                        ->orderBy('id')
+                        ->value('id');
+                    Enrollment::firstOrCreate(
+                        ['user_id' => $student->id, 'course_id' => $courseId],
+                        [
+                            'progress_percent' => 0,
+                            'completed_lessons' => 0,
+                            'current_lesson_id' => $firstLessonId,
+                            'status' => 'active',
+                            'enrolled_at' => now(),
+                        ]
+                    );
+                }
+            }
+        });
+
+        return redirect()->route('admin.lms.students.show', $student->id)
+            ->with('success', "Student details for {$student->name} updated.");
+    }
+
+    public function destroyStudent(int $id, LmsFileService $fileService)
+    {
+        $student = User::where('is_admin', false)
+            ->with('assignmentSubmissions')
+            ->findOrFail($id);
+
+        $name = $student->name;
+
+        DB::transaction(function () use ($student, $fileService) {
+            foreach ($student->assignmentSubmissions as $sub) {
+                $fileService->deletePrivateFile($sub->submission_file_path);
+            }
+            $student->delete();
+        });
+
+        return redirect()->route('admin.lms.students')
+            ->with('success', "Student account '{$name}' deleted.");
+    }
+
+    public function enrollStudent(Request $request, int $studentId)
+    {
+        $student = User::where('is_admin', false)->findOrFail($studentId);
+
+        $validated = $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'inquiry_id' => ['nullable', 'integer', 'exists:contact_inquiries,id'],
+        ]);
+
+        DB::transaction(function () use ($student, $validated) {
+            $firstLessonId = CourseLesson::where('course_id', $validated['course_id'])
+                ->where('is_published', true)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->value('id');
+            Enrollment::firstOrCreate(
+                ['user_id' => $student->id, 'course_id' => $validated['course_id']],
+                [
+                    'progress_percent' => 0,
+                    'completed_lessons' => 0,
+                    'current_lesson_id' => $firstLessonId,
+                    'status' => 'active',
+                    'enrolled_at' => now(),
+                ]
+            );
+
+            if (! empty($validated['inquiry_id'])) {
+                ContactInquiry::where('id', $validated['inquiry_id'])->update([
+                    'status' => 'enrolled',
+                    'converted_user_id' => $student->id,
+                    'converted_at' => now(),
+                ]);
+            }
+        });
+
+        return back()->with('success', "Course assigned to {$student->name}.");
+    }
+
+    public function updateEnrollmentProgress(Request $request, int $enrollmentId)
+    {
+        $enrollment = Enrollment::with('course:id,title,total_lessons')->findOrFail($enrollmentId);
+        $totalLessons = max(1, (int) ($enrollment->course->total_lessons ?? 24));
+
+        $validated = $request->validate([
+            'completed_lessons' => ['required', 'integer', 'min:0', "max:{$totalLessons}"],
+            'status' => ['required', 'in:active,completed,paused'],
+        ]);
+
+        $completed = (int) $validated['completed_lessons'];
+        $percent = (int) min(100, round(($completed / $totalLessons) * 100));
+        $status = $validated['status'];
+
+        if ($status === 'completed' && $completed === $totalLessons) {
+            $percent = 100;
+        } elseif ($percent >= 100 && $status === 'active') {
+            $status = 'completed';
+        }
+
+        $enrollment->update([
+            'completed_lessons' => $completed,
+            'progress_percent' => $percent,
+            'status' => $status,
+            'completed_at' => $status === 'completed' ? ($enrollment->completed_at ?? now()) : null,
+        ]);
+
+        return back()->with('success', 'Student enrollment progress updated.');
+    }
+
+    public function unenrollStudent(int $enrollmentId)
+    {
+        $enrollment = Enrollment::findOrFail($enrollmentId);
+        $enrollment->delete();
+
+        return back()->with('success', 'Student removed from course.');
+    }
+
+    public function issueCertificate(Request $request, int $studentId)
+    {
+        $student = User::where('is_admin', false)->findOrFail($studentId);
+
+        $validated = $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'certificate_template_id' => ['nullable', 'integer', 'exists:certificate_templates,id'],
+            'title' => ['nullable', 'string', 'max:255'],
+            'custom_data' => ['nullable', 'array'],
+            'custom_data.badge_label' => ['nullable', 'string', 'max:120'],
+            'custom_data.heading_text' => ['nullable', 'string', 'max:160'],
+            'custom_data.subheading_text' => ['nullable', 'string', 'max:200'],
+            'custom_data.footer_note' => ['nullable', 'string', 'max:240'],
+            'custom_data.signatory_1_name' => ['nullable', 'string', 'max:100'],
+            'custom_data.signatory_1_title' => ['nullable', 'string', 'max:100'],
+            'custom_data.signatory_2_name' => ['nullable', 'string', 'max:100'],
+            'custom_data.signatory_2_title' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $course = Course::findOrFail($validated['course_id']);
+        $template = CertificateTemplate::resolveForCourse(
+            $course,
+            isset($validated['certificate_template_id']) ? (int) $validated['certificate_template_id'] : null
+        );
+
+        $existing = Certificate::where('user_id', $student->id)
+            ->where('course_id', $course->id)
+            ->first();
+
+        $customData = collect($validated['custom_data'] ?? [])
+            ->filter(fn ($v) => is_string($v) && trim($v) !== '')
+            ->all();
+
+        $payload = [
+            'certificate_template_id' => $template?->id,
+            'title' => $validated['title'] ?: ($course->title . ' — Verified Completion'),
+            'custom_data' => ! empty($customData) ? $customData : ($existing?->custom_data ?? null),
+            'issued_at' => $existing?->issued_at ?? now(),
+        ];
+
+        if ($existing) {
+            $existing->update($payload);
+        } else {
+            Certificate::create(array_merge($payload, [
+                'user_id' => $student->id,
+                'course_id' => $course->id,
+                'certificate_code' => 'C2W-' . strtoupper(Str::random(8)),
+            ]));
+        }
+
+        return back()->with('success', "Certificate generated for {$student->name}.");
+    }
+
+    public function revokeCertificate(int $certificateId)
+    {
+        $cert = Certificate::findOrFail($certificateId);
+        $cert->delete();
+
+        return back()->with('success', 'Certificate revoked.');
+    }
+
+    // ─── Courses CRUD & Show ───────────────────────────────────────────────────
+
+    public function courses()
+    {
+        $courses = Course::with([
+            'courseCategory:id,name,slug',
+            'instructor:id,name,title,company,avatar_url,is_active',
+            'certificateTemplate:id,name,course_type,layout_style',
+        ])
+            ->withCount(['enrollments', 'learningMaterials', 'assignments'])
+            ->orderByDesc('created_at')
+            ->get();
+
+        $instructors = Instructor::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'title', 'company']);
+
+        $certificateTemplates = CertificateTemplate::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'name', 'course_type', 'layout_style', 'is_default']);
+
+        $meta = $this->courseMetaOptions();
+
+        return Inertia::render('Admin/Lms/Courses', [
+            'courses' => $courses,
+            'instructors' => $instructors,
+            'certificateTemplates' => $certificateTemplates,
+            'categories' => $meta['categories'],
+        ]);
+    }
+
+    public function createCourse()
+    {
+        $instructors = Instructor::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'title', 'company', 'avatar_url']);
+
+        $certificateTemplates = CertificateTemplate::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'name', 'course_type', 'layout_style', 'is_default']);
+
+        $meta = $this->courseMetaOptions();
+
+        return Inertia::render('Admin/Lms/CourseForm', [
+            'course' => null,
+            'instructors' => $instructors,
+            'certificateTemplates' => $certificateTemplates,
+            'categories' => $meta['categories'],
+            'levels' => $meta['levels'],
+            'durations' => $meta['durations'],
+        ]);
+    }
+
+    public function showCourse(int $id)
+    {
+        $course = Course::with([
+            'courseCategory:id,name,slug',
+            'instructor:id,name,email,title,company,specialties,bio,avatar_url,linkedin_url,github_url,is_active',
+            'certificateTemplate:id,name,course_type,layout_style',
+            'lessons' => fn ($q) => $q->with('learningMaterial:id,title,type,delivery_mode,resource_url,file_name')->orderBy('sort_order')->orderBy('id'),
+            'learningMaterials' => fn ($q) => $q->orderByDesc('id'),
+            'assignments' => fn ($q) => $q->withCount('submissions')->orderBy('due_date')->orderByDesc('id'),
+            'enrollments' => fn ($q) => $q->with('user:id,name,email,cohort,target_role')->orderByDesc('enrolled_at'),
+        ])->findOrFail($id);
+
+        $instructors = Instructor::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'title', 'company']);
+
+        $certificateTemplates = CertificateTemplate::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'name', 'course_type', 'layout_style', 'is_default']);
+
+        return Inertia::render('Admin/Lms/CourseShow', [
+            'course' => $course,
+            'instructors' => $instructors,
+            'certificateTemplates' => $certificateTemplates,
+        ]);
+    }
+
+    public function editCourse(int $id)
+    {
+        $course = Course::with([
+            'courseCategory:id,name,slug',
+            'instructor:id,name,title,company,avatar_url',
+            'certificateTemplate:id,name,course_type,layout_style',
+        ])->findOrFail($id);
+
+        $instructors = Instructor::orderByDesc('is_active')
+            ->orderBy('name')
+            ->get(['id', 'name', 'title', 'company', 'avatar_url', 'is_active']);
+
+        $certificateTemplates = CertificateTemplate::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'name', 'course_type', 'layout_style', 'is_default']);
+
+        $meta = $this->courseMetaOptions();
+
+        return Inertia::render('Admin/Lms/CourseForm', [
+            'course' => $course,
+            'instructors' => $instructors,
+            'certificateTemplates' => $certificateTemplates,
+            'categories' => $meta['categories'],
+            'levels' => $meta['levels'],
+            'durations' => $meta['durations'],
+        ]);
+    }
+
+    public function storeCourse(Request $request)
+    {
+        $validated = $this->validateCourse($request);
+        $validated['slug'] = $this->uniqueCourseSlug(($validated['slug'] ?? '') ?: $validated['title']);
+
+        $course = Course::create($validated);
+
+        return redirect()
+            ->route('admin.lms.courses.show', $course->id)
+            ->with('success', 'Course created successfully.');
+    }
+
+    public function updateCourse(Request $request, int $id)
+    {
+        $course = Course::findOrFail($id);
+        $validated = $this->validateCourse($request, $course->id);
+        $validated['slug'] = $this->uniqueCourseSlug(($validated['slug'] ?? '') ?: $validated['title'], $course->id);
+
+        $course->update($validated);
+
+        return redirect()
+            ->route('admin.lms.courses.show', $course->id)
+            ->with('success', 'Course updated successfully.');
+    }
+
+    public function assignCourseInstructor(Request $request, int $id)
+    {
+        $course = Course::findOrFail($id);
+        $validated = $request->validate([
+            'instructor_id' => ['nullable', 'integer', 'exists:instructors,id'],
+        ]);
+
+        if (! empty($validated['instructor_id'])) {
+            $instructor = Instructor::findOrFail((int) $validated['instructor_id']);
+            $course->update([
+                'instructor_id' => $instructor->id,
+                'instructor_name' => $instructor->name,
+            ]);
+        } else {
+            $course->update([
+                'instructor_id' => null,
+            ]);
+        }
+
+        return back()->with('success', 'Course instructor updated.');
+    }
+
+    public function destroyCourse(int $id)
+    {
+        $course = Course::findOrFail($id);
+        $course->delete();
+
+        return redirect()
+            ->route('admin.lms.courses')
+            ->with('success', 'Course deleted successfully.');
+    }
+
+    // ─── Course Lessons Curriculum Builder ─────────────────────────────────────
+
+    public function storeLesson(Request $request, int $courseId, LmsProgressService $progressService)
+    {
+        $course = Course::findOrFail($courseId);
+        $validated = $this->validateLesson($request, $course);
+
+        $nextOrder = ((int) CourseLesson::where('course_id', $course->id)->max('sort_order')) + 1;
+
+        CourseLesson::create(array_merge($validated, [
+            'course_id' => $course->id,
+            'sort_order' => $nextOrder,
+        ]));
+
+        // Keep course modules list aligned if admin typed a new module name
+        $existingModules = is_array($course->modules) ? $course->modules : [];
+        if (! in_array($validated['module_name'], $existingModules, true)) {
+            $course->update(['modules' => array_values(array_merge($existingModules, [$validated['module_name']]))]);
+        }
+
+        $progressService->syncCourseTotalLessons($course);
+
+        return back()->with('success', 'Lesson added to course curriculum.');
+    }
+
+    public function updateLesson(Request $request, int $courseId, int $lessonId, LmsProgressService $progressService)
+    {
+        $course = Course::findOrFail($courseId);
+        $lesson = CourseLesson::where('course_id', $course->id)->findOrFail($lessonId);
+        $validated = $this->validateLesson($request, $course);
+
+        $lesson->update($validated);
+
+        $existingModules = is_array($course->modules) ? $course->modules : [];
+        if (! in_array($validated['module_name'], $existingModules, true)) {
+            $course->update(['modules' => array_values(array_merge($existingModules, [$validated['module_name']]))]);
+        }
+
+        $progressService->syncCourseTotalLessons($course);
+
+        return back()->with('success', 'Lesson updated successfully.');
+    }
+
+    public function reorderLesson(Request $request, int $courseId, int $lessonId)
+    {
+        $course = Course::findOrFail($courseId);
+        $direction = $request->validate(['direction' => ['required', 'in:up,down']])['direction'];
+
+        $lessons = CourseLesson::where('course_id', $course->id)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->values();
+
+        $index = $lessons->search(fn ($l) => $l->id === $lessonId);
+        if ($index === false) {
+            abort(404);
+        }
+
+        $targetIndex = $direction === 'up' ? $index - 1 : $index + 1;
+        if ($targetIndex >= 0 && $targetIndex < $lessons->count()) {
+            $items = $lessons->all();
+            [$items[$index], $items[$targetIndex]] = [$items[$targetIndex], $items[$index]];
+            foreach ($items as $order => $item) {
+                $item->update(['sort_order' => $order + 1]);
+            }
+        }
+
+        return back()->with('success', 'Lesson order updated.');
+    }
+
+    public function destroyLesson(int $courseId, int $lessonId, LmsProgressService $progressService)
+    {
+        $course = Course::findOrFail($courseId);
+        $lesson = CourseLesson::where('course_id', $course->id)->findOrFail($lessonId);
+        $lesson->delete();
+
+        $progressService->syncCourseTotalLessons($course);
+
+        return back()->with('success', 'Lesson removed from curriculum.');
+    }
+
+    private function validateLesson(Request $request, Course $course): array
+    {
+        $validated = $request->validate([
+            'module_name' => ['required', 'string', 'max:150'],
+            'title' => ['required', 'string', 'max:200'],
+            'lesson_type' => ['required', 'in:reading,video,lab,link'],
+            'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
+            'summary' => ['nullable', 'string', 'max:2000'],
+            'content' => ['nullable', 'string', 'max:50000'],
+            'video_url' => ['nullable', 'string', 'max:500', 'regex:/^https?:\/\/[^\s]+$/i'],
+            'learning_material_id' => ['nullable', 'integer', 'exists:learning_materials,id'],
+            'is_published' => ['nullable', 'boolean'],
+        ]);
+
+        if (! empty($validated['learning_material_id'])) {
+            $belongsToCourse = LearningMaterial::where('id', (int) $validated['learning_material_id'])
+                ->where('course_id', $course->id)
+                ->exists();
+            if (! $belongsToCourse) {
+                $validated['learning_material_id'] = null;
+            }
+        }
+
+        $validated['duration_minutes'] = (int) ($validated['duration_minutes'] ?? 20);
+        $validated['is_published'] = $request->has('is_published') ? $request->boolean('is_published') : true;
+
+        return $validated;
+    }
+
+    private function validateCourse(Request $request, ?int $ignoreId = null): array
+    {
+        $modulesRule = is_array($request->input('modules'))
+            ? ['nullable', 'array', 'max:50']
+            : ['nullable', 'string', 'max:5000'];
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', Rule::unique('courses', 'slug')->ignore($ignoreId)],
+            'course_category_id' => ['nullable', 'integer', 'exists:course_categories,id'],
+            'category' => ['required_without:course_category_id', 'nullable', 'string', 'max:100'],
+            'level' => ['required', 'string', 'max:60'],
+            'duration' => ['required', 'string', 'max:60'],
+            'description' => ['required', 'string', 'max:5000'],
+            'instructor_id' => ['nullable', 'integer', 'exists:instructors,id'],
+            'instructor_name' => ['required_without:instructor_id', 'nullable', 'string', 'max:150'],
+            'total_lessons' => ['required', 'integer', 'min:1', 'max:500'],
+            'thumbnail' => ['nullable', 'string', 'max:500', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
+            'modules' => $modulesRule,
+            'modules.*' => ['string', 'max:200'],
+            'status' => ['required', 'in:published,draft'],
+            'certificate_template_id' => ['nullable', 'integer', 'exists:certificate_templates,id'],
+        ]);
+
+        if (! empty($validated['course_category_id'])) {
+            $categoryModel = CourseCategory::find((int) $validated['course_category_id']);
+            if ($categoryModel) {
+                $validated['category'] = $categoryModel->name;
+            }
+        } elseif (! empty($validated['category'])) {
+            $matchedCat = CourseCategory::whereRaw('LOWER(name) = ?', [strtolower(trim($validated['category']))])->first();
+            if ($matchedCat) {
+                $validated['course_category_id'] = $matchedCat->id;
+                $validated['category'] = $matchedCat->name;
+            }
+        }
+
+        if (! empty($validated['instructor_id'])) {
+            $instructor = Instructor::find((int) $validated['instructor_id']);
+            if ($instructor) {
+                $validated['instructor_name'] = $instructor->name;
+            }
+        }
+        $validated['instructor_name'] = trim((string) ($validated['instructor_name'] ?? '')) ?: 'CODE2WORK Faculty';
+
+        $rawModules = $request->input('modules');
+        $modulesList = is_array($rawModules)
+            ? collect($rawModules)->map(fn ($line) => trim((string) $line))->filter()->values()->all()
+            : collect(preg_split('/\r\n|\r|\n/', (string) ($validated['modules'] ?? '')))
+                ->map(fn ($line) => trim($line))
+                ->filter()
+                ->values()
+                ->all();
+
+        $validated['modules'] = $modulesList;
+
+        return $validated;
+    }
+
+    private function uniqueCourseSlug(string $source, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($source) ?: 'course';
+        $slug = $base;
+        $i = 1;
+        while (Course::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+
+        return $slug;
+    }
+
+    // ─── Course Categories & Meta Options CRUD ────────────────────────────────
+
+    private function courseMetaOptions(): array
+    {
+        $categories = CourseCategory::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'description']);
+
+        $defaultLevels = [
+            'Beginner',
+            'Beginner to Job-Ready',
+            'Foundational',
+            'Intermediate',
+            'Intermediate / Career Track',
+            'Intermediate / Job-Ready',
+            'Advanced',
+        ];
+        $savedLevels = json_decode((string) Setting::getValue('lms_course_levels', '[]'), true);
+        $dbLevels = Course::whereNotNull('level')->distinct()->pluck('level')->all();
+        $levels = collect(array_merge(
+            $defaultLevels,
+            is_array($savedLevels) ? $savedLevels : [],
+            $dbLevels
+        ))->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
+
+        $defaultDurations = [
+            '4 Weeks',
+            '6 Weeks',
+            '8 Weeks',
+            '12 Weeks',
+            '16 Weeks',
+            '20 Weeks',
+            '24 Weeks',
+            'Self-Paced',
+        ];
+        $savedDurations = json_decode((string) Setting::getValue('lms_course_durations', '[]'), true);
+        $dbDurations = Course::whereNotNull('duration')->distinct()->pluck('duration')->all();
+        $durations = collect(array_merge(
+            $defaultDurations,
+            is_array($savedDurations) ? $savedDurations : [],
+            $dbDurations
+        ))->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
+
+        return [
+            'categories' => $categories,
+            'levels' => $levels,
+            'durations' => $durations,
+        ];
+    }
+
+    public function categories()
+    {
+        $categories = CourseCategory::withCount('courses')
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get();
+
+        return Inertia::render('Admin/Lms/Categories', [
+            'categories' => $categories,
+        ]);
+    }
+
+    public function storeCategory(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $name = trim($validated['name']);
+        $exists = CourseCategory::whereRaw('LOWER(name) = ?', [strtolower($name)])->exists();
+        if ($exists) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'A course category with this name already exists.',
+                    'errors' => ['name' => ['A course category with this name already exists.']],
+                ], 422);
+            }
+            return back()->withErrors(['name' => 'A course category with this name already exists.']);
+        }
+
+        $baseSlug = Str::slug($name) ?: 'category';
+        $slug = $baseSlug;
+        $i = 1;
+        while (CourseCategory::where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$i}";
+            $i++;
+        }
+
+        $category = CourseCategory::create([
+            'name' => $name,
+            'slug' => $slug,
+            'description' => trim((string) ($validated['description'] ?? '')) ?: null,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'category' => $category->only(['id', 'name', 'slug', 'description', 'is_active']),
+                'message' => "Course category '{$category->name}' created.",
+            ], 201);
+        }
+
+        return back()->with('success', "Course category '{$category->name}' created.");
+    }
+
+    public function updateCategory(Request $request, int $id)
+    {
+        $category = CourseCategory::findOrFail($id);
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $name = trim($validated['name']);
+        $duplicate = CourseCategory::whereRaw('LOWER(name) = ?', [strtolower($name)])
+            ->where('id', '!=', $category->id)
+            ->exists();
+        if ($duplicate) {
+            return back()->withErrors(['name' => 'Another category with this name already exists.']);
+        }
+
+        $category->update([
+            'name' => $name,
+            'description' => trim((string) ($validated['description'] ?? '')) ?: null,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $category->is_active,
+        ]);
+
+        Course::where('course_category_id', $category->id)
+            ->update(['category' => $category->name]);
+
+        return back()->with('success', "Course category '{$category->name}' updated.");
+    }
+
+    public function destroyCategory(int $id)
+    {
+        $category = CourseCategory::findOrFail($id);
+        $name = $category->name;
+        Course::where('course_category_id', $category->id)
+            ->update(['course_category_id' => null]);
+        $category->delete();
+
+        return back()->with('success', "Course category '{$name}' deleted.");
+    }
+
+    public function storeCourseMetaOption(Request $request)
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'in:level,duration'],
+            'value' => ['required', 'string', 'max:60'],
+        ]);
+
+        $value = trim($validated['value']);
+        $settingKey = $validated['type'] === 'level' ? 'lms_course_levels' : 'lms_course_durations';
+        $meta = $this->courseMetaOptions();
+        $existingList = $validated['type'] === 'level' ? $meta['levels'] : $meta['durations'];
+
+        $matched = collect($existingList)->first(fn ($item) => strtolower($item) === strtolower($value));
+        $finalValue = $matched ?: $value;
+
+        if (! $matched) {
+            $updatedList = array_values(array_unique(array_merge($existingList, [$value])));
+            Setting::setValue($settingKey, json_encode($updatedList));
+        } else {
+            $updatedList = $existingList;
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'type' => $validated['type'],
+                'value' => $finalValue,
+                'options' => $updatedList,
+                'message' => ucfirst($validated['type']) . " '{$finalValue}' is ready.",
+            ], 201);
+        }
+
+        return back()->with('success', ucfirst($validated['type']) . " option saved.");
+    }
+
+    // ─── Learning Materials CRUD ───────────────────────────────────────────────
+
+    public function materials(Request $request)
+    {
+        $courseId = $request->integer('course_id') ?: null;
+
+        $materials = LearningMaterial::with('course:id,title')
+            ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
+            ->orderByDesc('id')
+            ->get();
+
+        $courses = Course::orderBy('title')->get(['id', 'title', 'status']);
+
+        return Inertia::render('Admin/Lms/Materials', [
+            'materials' => $materials,
+            'courses' => $courses,
+            'selectedCourseId' => $courseId,
+        ]);
+    }
+
+    public function storeMaterial(Request $request, LmsFileService $fileService)
+    {
+        $validated = $this->validateMaterial($request);
+        $data = $this->prepareMaterialPayload($request, $validated, null, $fileService);
+
+        LearningMaterial::create($data);
+
+        return back()->with('success', 'Course learning material created.');
+    }
+
+    public function updateMaterial(Request $request, int $id, LmsFileService $fileService)
+    {
+        $material = LearningMaterial::findOrFail($id);
+        $validated = $this->validateMaterial($request, $material);
+        $data = $this->prepareMaterialPayload($request, $validated, $material, $fileService);
+
+        $material->update($data);
+
+        return back()->with('success', 'Course learning material updated.');
+    }
+
+    public function downloadMaterial(int $id, LmsFileService $fileService)
+    {
+        $material = LearningMaterial::findOrFail($id);
+
+        return $fileService->downloadPrivateFile($material->file_path, $material->file_name);
+    }
+
+    public function destroyMaterial(int $id, LmsFileService $fileService)
+    {
+        $material = LearningMaterial::findOrFail($id);
+        $fileService->deletePrivateFile($material->file_path);
+        $material->delete();
+
+        return back()->with('success', 'Learning material deleted.');
+    }
+
+    private function validateMaterial(Request $request, ?LearningMaterial $existing = null): array
+    {
+        if (! $request->filled('delivery_mode')) {
+            $inferredMode = $request->hasFile('file')
+                ? 'downloadable'
+                : ($request->filled('reading_content') ? 'reading' : 'url');
+            $request->merge(['delivery_mode' => $inferredMode]);
+        }
+
+        $allowedMimes = implode(',', LmsFileService::ALLOWED_EXTENSIONS);
+        $hasExistingFile = (bool) ($existing && $existing->file_path);
+
+        return $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'topic' => ['required', 'string', 'max:100'],
+            'type' => ['required', 'in:guide,video,cheatsheet,lab,slides'],
+            'delivery_mode' => ['required', 'in:url,downloadable,reading'],
+            'resource_url' => [
+                'nullable',
+                'required_if:delivery_mode,url',
+                'string',
+                'max:500',
+                'regex:/^(\/[a-zA-Z0-9\-\/_]*|https?:\/\/[^\s]+)$/i',
+            ],
+            'reading_content' => ['nullable', 'required_if:delivery_mode,reading', 'string', 'max:30000'],
+            'file' => [
+                Rule::requiredIf(fn () => $request->input('delivery_mode') === 'downloadable' && ! $hasExistingFile),
+                'nullable',
+                'file',
+                "mimes:{$allowedMimes}",
+                'max:15360',
+            ],
+            'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
+            'description' => ['required', 'string', 'max:3000'],
+        ]);
+    }
+
+    private function prepareMaterialPayload(Request $request, array $validated, ?LearningMaterial $existing, LmsFileService $fileService): array
+    {
+        $mode = $validated['delivery_mode'];
+        $payload = [
+            'course_id' => $validated['course_id'],
+            'title' => $validated['title'],
+            'topic' => $validated['topic'],
+            'type' => $validated['type'],
+            'delivery_mode' => $mode,
+            'duration_minutes' => $validated['duration_minutes'],
+            'description' => $validated['description'],
+        ];
+
+        if ($mode === 'url') {
+            if ($existing?->file_path) {
+                $fileService->deletePrivateFile($existing->file_path);
+            }
+            $payload['resource_url'] = $validated['resource_url'];
+            $payload['reading_content'] = null;
+            $payload['file_path'] = null;
+            $payload['file_name'] = null;
+            $payload['file_size'] = null;
+            $payload['mime_type'] = null;
+        } elseif ($mode === 'reading') {
+            if ($existing?->file_path) {
+                $fileService->deletePrivateFile($existing->file_path);
+            }
+            $payload['resource_url'] = null;
+            $payload['reading_content'] = $validated['reading_content'];
+            $payload['file_path'] = null;
+            $payload['file_name'] = null;
+            $payload['file_size'] = null;
+            $payload['mime_type'] = null;
+        } else {
+            // downloadable
+            $payload['resource_url'] = null;
+            $payload['reading_content'] = null;
+            if ($request->hasFile('file')) {
+                if ($existing?->file_path) {
+                    $fileService->deletePrivateFile($existing->file_path);
+                }
+                $stored = $fileService->storePrivateFile($request->file('file'), 'materials');
+                $payload = array_merge($payload, $stored);
+            }
+        }
+
+        return $payload;
+    }
+
+    // ─── Assignments, Submissions Grading & Projects Review ────────────────────
+
+    public function assignments(Request $request)
+    {
+        $courseId = $request->integer('course_id') ?: null;
+
+        $assignments = Assignment::with('course:id,title')
+            ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
+            ->withCount('submissions')
+            ->orderByDesc('id')
+            ->get();
+
+        $submissions = AssignmentSubmission::with(['assignment.course:id,title', 'user:id,name,email,cohort'])
+            ->when($courseId, fn ($q) => $q->whereHas('assignment', fn ($sub) => $sub->where('course_id', $courseId)))
+            ->orderByDesc('submitted_at')
+            ->get();
+
+        $projects = StudentProject::with(['user:id,name,email,cohort', 'course:id,title'])
+            ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $courses = Course::orderBy('title')->get(['id', 'title']);
+
+        return Inertia::render('Admin/Lms/Assignments', [
+            'assignments' => $assignments,
+            'submissions' => $submissions,
+            'projects' => $projects,
+            'courses' => $courses,
+            'selectedCourseId' => $courseId,
+        ]);
+    }
+
+    public function storeAssignment(Request $request, LmsFileService $fileService)
+    {
+        $validated = $this->validateAssignment($request);
+        $data = $this->prepareAssignmentPayload($request, $validated, null, $fileService);
+
+        Assignment::create($data);
+
+        return back()->with('success', 'Course assignment created.');
+    }
+
+    public function updateAssignment(Request $request, int $id, LmsFileService $fileService)
+    {
+        $assignment = Assignment::findOrFail($id);
+        $validated = $this->validateAssignment($request, $assignment);
+        $data = $this->prepareAssignmentPayload($request, $validated, $assignment, $fileService);
+
+        $assignment->update($data);
+
+        return back()->with('success', 'Course assignment updated.');
+    }
+
+    public function downloadAssignment(int $id, LmsFileService $fileService)
+    {
+        $assignment = Assignment::findOrFail($id);
+
+        return $fileService->downloadPrivateFile($assignment->file_path, $assignment->file_name);
+    }
+
+    public function destroyAssignment(int $id, LmsFileService $fileService)
+    {
+        $assignment = Assignment::with('submissions')->findOrFail($id);
+        $fileService->deletePrivateFile($assignment->file_path);
+        foreach ($assignment->submissions as $sub) {
+            $fileService->deletePrivateFile($sub->submission_file_path);
+        }
+        $assignment->delete();
+
+        return back()->with('success', 'Assignment deleted.');
+    }
+
+    public function downloadSubmission(int $submissionId, LmsFileService $fileService)
+    {
+        $submission = AssignmentSubmission::findOrFail($submissionId);
+
+        return $fileService->downloadPrivateFile($submission->submission_file_path, $submission->submission_file_name);
+    }
+
+    private function validateAssignment(Request $request, ?Assignment $existing = null): array
+    {
+        if (! $request->filled('delivery_mode')) {
+            $inferredMode = $request->hasFile('file')
+                ? 'downloadable'
+                : ($request->filled('resource_url') ? 'url' : 'reading');
+            $request->merge(['delivery_mode' => $inferredMode]);
+        }
+
+        $allowedMimes = implode(',', LmsFileService::ALLOWED_EXTENSIONS);
+        $hasExistingFile = (bool) ($existing && $existing->file_path);
+
+        return $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'module_name' => ['nullable', 'string', 'max:150'],
+            'delivery_mode' => ['required', 'in:reading,url,downloadable'],
+            'description' => ['required', 'string', 'max:4000'],
+            'resource_url' => [
+                'nullable',
+                'required_if:delivery_mode,url',
+                'string',
+                'max:500',
+                'regex:/^(\/[a-zA-Z0-9\-\/_]*|https?:\/\/[^\s]+)$/i',
+            ],
+            'reading_content' => ['nullable', 'string', 'max:30000'],
+            'file' => [
+                Rule::requiredIf(fn () => $request->input('delivery_mode') === 'downloadable' && ! $hasExistingFile),
+                'nullable',
+                'file',
+                "mimes:{$allowedMimes}",
+                'max:15360',
+            ],
+            'due_date' => ['nullable', 'date'],
+            'max_score' => ['required', 'integer', 'min:1', 'max:1000'],
+        ]);
+    }
+
+    private function prepareAssignmentPayload(Request $request, array $validated, ?Assignment $existing, LmsFileService $fileService): array
+    {
+        $mode = $validated['delivery_mode'];
+        $payload = [
+            'course_id' => $validated['course_id'],
+            'title' => $validated['title'],
+            'module_name' => $validated['module_name'] ?? null,
+            'delivery_mode' => $mode,
+            'description' => $validated['description'],
+            'due_date' => $validated['due_date'] ?? null,
+            'max_score' => $validated['max_score'],
+        ];
+
+        if ($mode === 'url') {
+            if ($existing?->file_path) {
+                $fileService->deletePrivateFile($existing->file_path);
+            }
+            $payload['resource_url'] = $validated['resource_url'];
+            $payload['reading_content'] = null;
+            $payload['file_path'] = null;
+            $payload['file_name'] = null;
+            $payload['file_size'] = null;
+            $payload['mime_type'] = null;
+        } elseif ($mode === 'reading') {
+            if ($existing?->file_path) {
+                $fileService->deletePrivateFile($existing->file_path);
+            }
+            $payload['resource_url'] = null;
+            $payload['reading_content'] = $validated['reading_content'] ?? null;
+            $payload['file_path'] = null;
+            $payload['file_name'] = null;
+            $payload['file_size'] = null;
+            $payload['mime_type'] = null;
+        } else {
+            // downloadable
+            $payload['resource_url'] = null;
+            $payload['reading_content'] = null;
+            if ($request->hasFile('file')) {
+                if ($existing?->file_path) {
+                    $fileService->deletePrivateFile($existing->file_path);
+                }
+                $stored = $fileService->storePrivateFile($request->file('file'), 'assignments');
+                $payload = array_merge($payload, $stored);
+            }
+        }
+
+        return $payload;
+    }
+
+    public function gradeSubmission(Request $request, int $submissionId)
+    {
+        $submission = AssignmentSubmission::with('assignment')->findOrFail($submissionId);
+        $maxScore = max(1, (int) ($submission->assignment->max_score ?? 100));
+
+        $validated = $request->validate([
+            'score' => ['required', 'integer', 'min:0', "max:{$maxScore}"],
+            'feedback' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $submission->update([
+            'score' => $validated['score'],
+            'feedback' => $validated['feedback'] ?? '',
+            'status' => 'graded',
+        ]);
+
+        return back()->with('success', 'Assignment submission graded.');
+    }
+
+    public function reviewProject(Request $request, int $projectId)
+    {
+        $project = StudentProject::findOrFail($projectId);
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:in_progress,submitted,approved'],
+            'progress_percent' => ['required', 'integer', 'min:0', 'max:100'],
+            'mentor_feedback' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $project->update($validated);
+
+        return back()->with('success', 'Student project review updated.');
+    }
+}

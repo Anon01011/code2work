@@ -40,8 +40,12 @@ class LoginRequest extends FormRequest
         $userName = $user ? $user->name : 'Unknown / Guest';
 
         // Fetch dynamic security settings with fallbacks
-        $settings = cache()->remember('global_settings', 300, function () {
-            return \App\Models\Setting::pluck('value', 'key')->all();
+        $settings = cache()->remember('security_auth_settings', 300, function () {
+            return \App\Models\Setting::whereIn('key', [
+                'max_login_attempts',
+                'lockout_duration_minutes',
+                'enable_honeypot_bot_trap',
+            ])->pluck('value', 'key')->all();
         });
 
         $maxAttempts     = (int) ($settings['max_login_attempts'] ?? 5);

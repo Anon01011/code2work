@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BlogPost;
+use App\Models\Course;
+use App\Models\Event;
+use App\Models\Instructor;
+use App\Models\LearningMaterial;
 use App\Models\Page;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,7 +19,23 @@ class AdminPageController extends Controller
      */
     public function index()
     {
-        $pages = Page::select('id', 'title', 'slug', 'meta_title', 'meta_description', 'meta_keywords', 'updated_at')->get();
+        $pages = Page::select('id', 'title', 'slug', 'status', 'blocks', 'meta_title', 'meta_description', 'meta_keywords', 'updated_at')
+            ->orderBy('id')
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'id' => $p->id,
+                    'title' => $p->title,
+                    'slug' => $p->slug,
+                    'status' => $p->status ?? 'published',
+                    'blocks_count' => is_array($p->blocks) ? count($p->blocks) : 0,
+                    'meta_title' => $p->meta_title,
+                    'meta_description' => $p->meta_description,
+                    'meta_keywords' => $p->meta_keywords,
+                    'updated_at' => $p->updated_at,
+                ];
+            });
+
         $trashedPages = Page::onlyTrashed()->select('id', 'title', 'slug', 'deleted_at')->get();
 
         return Inertia::render('Admin/PagesList', [
@@ -38,14 +59,20 @@ class AdminPageController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'slug' => 'required|string|max:255|unique:pages,slug',
+            'slug' => ['required', 'string', 'max:255', 'unique:pages,slug', 'regex:/^[a-z0-9\-\/]+$/i'],
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:1000',
             'meta_keywords' => 'nullable|string|max:500',
         ]);
 
-        // Auto format slug to URL friendly format
-        $validated['slug'] = Str::slug($validated['slug']);
+        // Format each segment of the slug (supports nested routes like programs/full-stack-development)
+        $segments = array_filter(array_map(fn ($seg) => Str::slug($seg), explode('/', $validated['slug'])));
+        $validated['slug'] = implode('/', $segments);
+
+        $reservedPrefixes = ['admin', 'student', 'login', 'logout', 'register', 'api', 'blog', 'events', 'password', 'verify-email', 'confirm-password'];
+        if (empty($validated['slug']) || in_array(explode('/', $validated['slug'])[0], $reservedPrefixes, true)) {
+            return back()->withErrors(['slug' => 'This slug uses a reserved system path or is invalid.']);
+        }
         
         // Check uniqueness again after slugifying
         $exists = Page::where('slug', $validated['slug'])->exists();
@@ -70,11 +97,22 @@ class AdminPageController extends Controller
         $page = Page::findOrFail($id);
         $headerPage = Page::where('slug', 'header')->first();
         $footerPage = Page::where('slug', 'footer')->first();
+        $selectedCourse = str_starts_with($page->slug, 'programs/')
+            ? Course::with('instructor:id,name,title,company,specialties,bio,avatar_url,linkedin_url,github_url')
+                ->where('slug', basename($page->slug))
+                ->first()
+            : null;
 
         return Inertia::render('Admin/PageEdit', [
             'page' => $page,
             'headerPageId' => $headerPage ? $headerPage->id : null,
             'footerPageId' => $footerPage ? $footerPage->id : null,
+            'courses' => Course::with('instructor:id,name,title,company,avatar_url')->where('status', 'published')->orderBy('id')->get(),
+            'instructors' => Instructor::where('is_active', true)->orderBy('id')->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']),
+            'latestPosts' => BlogPost::where('status', 'published')->orderByDesc('published_at')->take(6)->get(),
+            'featuredEvents' => Event::where('status', 'published')->orderBy('event_date')->take(6)->get(),
+            'materials' => LearningMaterial::with('course')->orderBy('id')->get(),
+            'selectedCourse' => $selectedCourse,
         ]);
     }
 
@@ -101,19 +139,26 @@ class AdminPageController extends Controller
         ];
 
         // Do not allow slug modification for core pages
-        if (!in_array($page->slug, ['home', 'about', 'contact', 'events', 'header', 'footer'])) {
-            $rules['slug'] = 'required|string|max:255|unique:pages,slug,' . $id;
+        $coreSlugs = ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'header', 'footer'];
+        if (!in_array($page->slug, $coreSlugs)) {
+            $rules['slug'] = ['required', 'string', 'max:255', 'regex:/^[a-z0-9\-\/]+$/i', 'unique:pages,slug,' . $id];
         }
 
         $validated = $request->validate($rules);
 
         if (isset($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['slug']);
+            $segments = array_filter(array_map(fn ($seg) => Str::slug($seg), explode('/', $validated['slug'])));
+            $validated['slug'] = implode('/', $segments);
         }
 
         if ($request->boolean('is_draft')) {
-            $validated['status'] = 'draft';
+            // Preserve live published blocks & status when saving a draft on an already-published page
             $validated['draft_blocks'] = $validated['blocks'];
+            if ($page->status === 'published') {
+                unset($validated['blocks'], $validated['status']);
+            } else {
+                $validated['status'] = 'draft';
+            }
             $msg = "Draft saved successfully for '{$page->title}'!";
         } else {
             $validated['status'] = 'published';
@@ -141,7 +186,7 @@ class AdminPageController extends Controller
         $page = Page::findOrFail($id);
 
         // Protect core system pages
-        if (in_array($page->slug, ['home', 'about', 'contact', 'events', 'header', 'footer'])) {
+        if (in_array($page->slug, ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources', 'header', 'footer'])) {
             return back()->with('error', 'Core system pages cannot be trashed.');
         }
 

@@ -3,11 +3,20 @@ import { Head, useForm } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
 
-export default function Contact({ page }) {
+export default function Contact({ page, courses = [] }) {
+    const initialCourseId = (() => {
+        if (typeof window === 'undefined') return '';
+        const param = new URLSearchParams(window.location.search).get('course') || '';
+        const matched = courses.find(c => String(c.id) === String(param) || c.slug === param);
+        return matched ? String(matched.id) : '';
+    })();
+
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         email: '',
-        subject: '',
+        phone: '',
+        course_id: initialCourseId,
+        subject: initialCourseId ? 'Program Enrollment Inquiry' : '',
         message: '',
     });
 
@@ -82,6 +91,34 @@ export default function Contact({ page }) {
                     {errors.email && <div style={{ color: 'var(--error)', fontSize: '0.82rem', marginTop: '0.25rem' }}>{errors.email}</div>}
                 </div>
 
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.9rem', marginBottom: '1rem' }}>
+                    <div>
+                        <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.82rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>Phone (Optional)</label>
+                        <input
+                            type="text"
+                            style={inputStyle}
+                            value={data.phone}
+                            onChange={e => setData('phone', e.target.value)}
+                            placeholder="+1 (555) 012-3456"
+                        />
+                        {errors.phone && <div style={{ color: 'var(--error)', fontSize: '0.82rem', marginTop: '0.25rem' }}>{errors.phone}</div>}
+                    </div>
+                    <div>
+                        <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.82rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>Program of Interest</label>
+                        <select
+                            style={inputStyle}
+                            value={data.course_id}
+                            onChange={e => setData('course_id', e.target.value)}
+                        >
+                            <option value="">General Admissions Inquiry</option>
+                            {courses.map(c => (
+                                <option key={c.id} value={c.id}>{c.title}</option>
+                            ))}
+                        </select>
+                        {errors.course_id && <div style={{ color: 'var(--error)', fontSize: '0.82rem', marginTop: '0.25rem' }}>{errors.course_id}</div>}
+                    </div>
+                </div>
+
                 <div style={{ marginBottom: '1rem' }}>
                     <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.82rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>Subject</label>
                     <input
@@ -135,13 +172,14 @@ export default function Contact({ page }) {
     return (
         <PublicLayout page={page}>
             <Head>
-                <title>{page.meta_title || 'Contact Us'}</title>
+                <title>{page.meta_title || 'Contact Us | CODE2WORK'}</title>
                 <meta name="description" content={page.meta_description || ''} />
                 <meta name="keywords" content={page.meta_keywords || ''} />
             </Head>
 
             <BlockRenderer
                 blocks={page.blocks}
+                courses={courses}
                 contactForm={contactForm}
             />
         </PublicLayout>

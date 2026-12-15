@@ -495,7 +495,7 @@ function SeoFilesTab({ sitemapExists }) {
                     <div key={file.name} className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
                         <div style={{
                             width: '48px', height: '48px', borderRadius: '10px', flexShrink: 0,
-                            background: 'rgba(197,168,128,0.1)', border: '1px solid rgba(197,168,128,0.2)',
+                            background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                         }}>
                             <Icon size={22} style={{ color: 'var(--accent-gold)' }} />

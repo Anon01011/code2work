@@ -2,31 +2,157 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Page;
-use App\Models\Event;
+use App\Models\BlogCategory;
+use App\Models\BlogPost;
 use App\Models\ContactInquiry;
+use App\Models\Course;
+use App\Models\Event;
+use App\Models\Instructor;
+use App\Models\LearningMaterial;
+use App\Models\NewsletterSubscriber;
+use App\Models\Page;
+use App\Models\Setting;
+use App\Services\InquiryNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class PublicController extends Controller
 {
     /**
-     * Display the home page.
+     * Display the CODE2WORK home page.
      */
     public function home()
     {
         $page = Page::where('slug', 'home')->firstOrFail();
-        
-        // Fetch 3 upcoming published events for the homepage showcase
+
         $featuredEvents = Event::where('status', 'published')
-            ->where('event_date', '>=', now())
+            ->where('event_date', '>=', now()->toDateString())
             ->orderBy('event_date', 'asc')
             ->take(3)
             ->get();
 
+        $latestPosts = BlogPost::where('status', 'published')
+            ->orderByDesc('published_at')
+            ->take(3)
+            ->get();
+
+        $courses = Course::with('instructor:id,name,title,company,specialties,bio,avatar_url,linkedin_url,github_url')
+            ->where('status', 'published')
+            ->orderBy('id')
+            ->get();
+
+        $instructors = Instructor::where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']);
+
         return Inertia::render('Public/Home', [
             'page' => $page,
-            'featuredEvents' => $featuredEvents
+            'featuredEvents' => $featuredEvents,
+            'latestPosts' => $latestPosts,
+            'courses' => $courses,
+            'instructors' => $instructors,
+            'materials' => LearningMaterial::with('course')->orderBy('id')->get(),
+        ]);
+    }
+
+    /**
+     * Programs overview and individual program pages.
+     */
+    public function programs(?string $slug = null)
+    {
+        $pageSlug = $slug ? "programs/{$slug}" : 'programs';
+        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+        $courses = Course::with('instructor:id,name,title,company,specialties,bio,avatar_url,linkedin_url,github_url')
+            ->where('status', 'published')
+            ->orderBy('id')
+            ->get();
+        $selectedCourse = $slug ? $courses->firstWhere('slug', $slug) : null;
+
+        return Inertia::render('Public/Programs', [
+            'page' => $page,
+            'courses' => $courses,
+            'selectedCourse' => $selectedCourse,
+            'sectionSlug' => $slug,
+            ...$this->sharedContentProps(includeCourses: false),
+        ]);
+    }
+
+    /**
+     * Learning Experience pages (overview, how-it-works, live-projects, hybrid-learning, mentors).
+     */
+    public function learningExperience(?string $slug = null)
+    {
+        $pageSlug = $slug ? "learning-experience/{$slug}" : 'learning-experience';
+        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+
+        return Inertia::render('Public/DynamicPage', [
+            'page' => $page,
+            'section' => 'learning-experience',
+            'sectionSlug' => $slug,
+            ...$this->sharedContentProps(),
+        ]);
+    }
+
+    /**
+     * Career Support pages (overview, career-preparation, resume-building, student-success-stories).
+     */
+    public function careerSupport(?string $slug = null)
+    {
+        $pageSlug = $slug ? "career-support/{$slug}" : 'career-support';
+        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+
+        return Inertia::render('Public/DynamicPage', [
+            'page' => $page,
+            'section' => 'career-support',
+            'sectionSlug' => $slug,
+            ...$this->sharedContentProps(),
+        ]);
+    }
+
+    /**
+     * Learning Resources hub & language/track guides (python, javascript, react, java, sql, data-science).
+     */
+    public function learningResources(?string $slug = null)
+    {
+        $pageSlug = $slug ? "learning-resources/{$slug}" : 'learning-resources';
+        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+
+        $topicMap = [
+            'python' => 'Python',
+            'javascript' => 'JavaScript',
+            'react' => 'React',
+            'java' => 'Java',
+            'sql' => 'SQL',
+            'data-science' => 'Data Science',
+        ];
+
+        $topic = $slug ? ($topicMap[$slug] ?? null) : null;
+        $materials = LearningMaterial::when($topic, fn ($q) => $q->where('topic', $topic))
+            ->orderBy('id')
+            ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'resource_url', 'duration_minutes', 'description']);
+
+        return Inertia::render('Public/LearningResources', [
+            'page' => $page,
+            'materials' => $materials,
+            'activeTopic' => $topic,
+            'sectionSlug' => $slug,
+            ...$this->sharedContentProps(),
+        ]);
+    }
+
+    /**
+     * Pricing & Scholarships page.
+     */
+    public function pricingScholarships()
+    {
+        $page = Page::where('slug', 'pricing-scholarships')->where('status', 'published')->firstOrFail();
+
+        return Inertia::render('Public/DynamicPage', [
+            'page' => $page,
+            'section' => 'pricing-scholarships',
+            ...$this->sharedContentProps(),
         ]);
     }
 
@@ -38,7 +164,90 @@ class PublicController extends Controller
         $page = Page::where('slug', 'about')->firstOrFail();
 
         return Inertia::render('Public/About', [
-            'page' => $page
+            'page' => $page,
+            ...$this->sharedContentProps(),
+        ]);
+    }
+
+    /**
+     * Blog listing page with search & category filtering.
+     */
+    public function blog(Request $request)
+    {
+        $page = Page::where('slug', 'blog')->where('status', 'published')->first();
+        $search = trim((string) $request->input('search', ''));
+        $category = trim((string) $request->input('category', ''));
+
+        $posts = BlogPost::with('blogCategory:id,name,slug')
+            ->where('status', 'published')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                      ->orWhere('excerpt', 'like', "%{$search}%")
+                      ->orWhere('tags', 'like', "%{$search}%")
+                      ->orWhere('content', 'like', "%{$search}%");
+                });
+            })
+            ->when($category !== '', fn ($query) => $query->where('category', $category))
+            ->orderByDesc('is_featured')
+            ->orderByDesc('published_at')
+            ->paginate(9)
+            ->withQueryString();
+
+        $featuredPost = ($search === '' && $category === '' && $posts->currentPage() === 1)
+            ? BlogPost::with('blogCategory:id,name,slug')
+                ->where('status', 'published')
+                ->orderByDesc('is_featured')
+                ->orderByDesc('published_at')
+                ->first()
+            : null;
+
+        $categoryNames = BlogCategory::where('is_active', true)->orderBy('name')->pluck('name');
+        $postCategoryNames = BlogPost::where('status', 'published')
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->pluck('category');
+
+        $categories = $categoryNames->merge($postCategoryNames)
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->values();
+
+        return Inertia::render('Public/Blog', [
+            'page' => $page,
+            'posts' => $posts,
+            'featuredPost' => $featuredPost,
+            'categories' => $categories,
+            'filters' => [
+                'search' => $search,
+                'category' => $category,
+            ],
+            ...$this->sharedContentProps(),
+        ]);
+    }
+
+    /**
+     * Single blog post view.
+     */
+    public function blogDetail(string $slug)
+    {
+        $post = BlogPost::with('blogCategory:id,name,slug')
+            ->where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
+
+        $relatedPosts = BlogPost::where('status', 'published')
+            ->where('id', '!=', $post->id)
+            ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$post->category])
+            ->orderByDesc('published_at')
+            ->take(3)
+            ->get();
+
+        return Inertia::render('Public/BlogDetail', [
+            'post' => $post,
+            'relatedPosts' => $relatedPosts,
         ]);
     }
 
@@ -50,40 +259,68 @@ class PublicController extends Controller
         $page = Page::where('slug', 'contact')->firstOrFail();
 
         return Inertia::render('Public/Contact', [
-            'page' => $page
+            'page' => $page,
+            ...$this->sharedContentProps(),
         ]);
     }
 
     /**
      * Handle contact form submission.
      */
-    public function submitInquiry(Request $request)
+    public function submitInquiry(Request $request, InquiryNotificationService $notifier)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
+            'phone' => 'nullable|string|max:40',
+            'course_id' => ['nullable', 'integer', Rule::exists('courses', 'id')->where('status', 'published')],
             'subject' => 'required|string|max:255',
             'message' => 'required|string|max:5000',
         ]);
 
-        ContactInquiry::create($validated);
+        $inquiry = ContactInquiry::create([
+            'name' => $validated['name'],
+            'email' => strtolower(trim($validated['email'])),
+            'phone' => $validated['phone'] ?? null,
+            'course_id' => $validated['course_id'] ?? null,
+            'subject' => $validated['subject'],
+            'message' => $validated['message'],
+        ]);
 
-        return back()->with('success', 'Thank you for reaching out! We will contact you shortly.');
+        $notifier->notifyAdmin($inquiry);
+
+        return back()->with('success', 'Thank you for submitting your course inquiry! Our admissions team has received your email notification and will assist with your enrollment.');
     }
 
     /**
-     * Display the events list page.
+     * Handle newsletter subscription.
+     */
+    public function subscribeNewsletter(Request $request)
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        NewsletterSubscriber::firstOrCreate(
+            ['email' => strtolower($validated['email'])],
+            ['subscribed_at' => now()]
+        );
+
+        return back()->with('success', 'Subscribed! You will receive CODE2WORK cohort updates and free tech guides.');
+    }
+
+    /**
+     * Display workshops & community events list page.
      */
     public function events(Request $request)
     {
         $page = Page::where('slug', 'events')->firstOrFail();
-        
-        // Filter events by search query if present
+
         $search = $request->input('search');
-        
+
         $events = Event::where('status', 'published')
             ->when($search, function ($query, $search) {
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $q->where('title', 'like', "%{$search}%")
                       ->orWhere('description', 'like', "%{$search}%")
                       ->orWhere('location', 'like', "%{$search}%");
@@ -96,12 +333,13 @@ class PublicController extends Controller
         return Inertia::render('Public/Events', [
             'page' => $page,
             'events' => $events,
-            'filters' => $request->only(['search'])
+            'filters' => $request->only(['search']),
+            ...$this->sharedContentProps(),
         ]);
     }
 
     /**
-     * Display event detail page.
+     * Display workshop/event detail page.
      */
     public function eventDetail($slug)
     {
@@ -110,22 +348,96 @@ class PublicController extends Controller
             ->firstOrFail();
 
         return Inertia::render('Public/EventDetail', [
-            'event' => $event
+            'event' => $event,
         ]);
     }
 
     /**
-     * Display a dynamic page by its slug.
+     * Persist workshop/event seat reservation into ContactInquiry.
+     */
+    public function registerEvent(Request $request, string $slug)
+    {
+        $event = Event::where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'phone' => 'nullable|string|max:50',
+            'tickets' => 'required|integer|min:1|max:10',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        $messageBody = "Event/Workshop RSVP: {$event->title}\n"
+            . "Seats Requested: {$validated['tickets']}\n"
+            . 'Phone: ' . ($validated['phone'] ?: 'Not provided') . "\n"
+            . 'Notes: ' . ($validated['notes'] ?: 'None');
+
+        ContactInquiry::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'subject' => "[Workshop RSVP] {$event->title}",
+            'message' => $messageBody,
+        ]);
+
+        return back()->with('success', "Your seat reservation for \"{$event->title}\" has been confirmed!");
+    }
+
+    /**
+     * Display a dynamic page by its slug (supports single or nested slugs).
      * Only published pages are accessible publicly — drafts return 404.
      */
     public function dynamicPage($slug)
     {
-        $page = Page::where('slug', $slug)
-            ->where('status', 'published') // only published pages are public
+        $cleanSlug = trim((string) $slug, '/');
+        $customAdminSlug = trim((string) Setting::getValue('custom_admin_slug', ''), '/');
+        if ($customAdminSlug !== '' && $customAdminSlug !== 'admin' && hash_equals($customAdminSlug, $cleanSlug)) {
+            return Auth::check() && Auth::user()?->is_admin
+                ? redirect()->route('admin.dashboard')
+                : redirect("/{$customAdminSlug}/login");
+        }
+
+        $page = Page::where('slug', $cleanSlug)
+            ->where('status', 'published')
             ->firstOrFail();
 
         return Inertia::render('Public/DynamicPage', [
-            'page' => $page
+            'page' => $page,
+            ...$this->sharedContentProps(),
         ]);
+    }
+
+    /**
+     * Shared published LMS courses, blog posts, and workshops so CMS blocks render live DB items on any page.
+     */
+    private function sharedContentProps(bool $includeCourses = true): array
+    {
+        $props = [
+            'latestPosts' => BlogPost::where('status', 'published')
+                ->orderByDesc('published_at')
+                ->take(6)
+                ->get(),
+            'featuredEvents' => Event::where('status', 'published')
+                ->where('event_date', '>=', now()->toDateString())
+                ->orderBy('event_date', 'asc')
+                ->take(3)
+                ->get(),
+        ];
+
+        if ($includeCourses) {
+            $props['courses'] = Course::with('instructor:id,name,title,company,specialties,bio,avatar_url,linkedin_url,github_url')
+                ->where('status', 'published')
+                ->orderBy('id')
+                ->get();
+        }
+        $props['instructors'] = Instructor::where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']);
+        $props['materials'] = LearningMaterial::with('course:id,title')
+            ->orderBy('id')
+            ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'resource_url', 'duration_minutes', 'description']);
+
+        return $props;
     }
 }

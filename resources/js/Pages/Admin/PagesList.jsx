@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Eye, Trash2, Search } from 'lucide-react';
+import { Eye, Trash2, Search, Layers, Edit3, LayoutTemplate, Sliders } from 'lucide-react';
 
 // ── SEO Edit Modal ────────────────────────────────────────────────────────────
 function SeoModal({ page, onClose }) {
     const { data, setData, patch, processing, errors } = useForm({
-        meta_title:       page.meta_title       ?? '',
+        meta_title: page.meta_title ?? '',
         meta_description: page.meta_description ?? '',
-        meta_keywords:    page.meta_keywords    ?? '',
+        meta_keywords: page.meta_keywords ?? '',
     });
 
     const handleSubmit = (e) => {
@@ -171,7 +171,9 @@ function SeoModal({ page, onClose }) {
 
 export default function PagesList({ pages, trashedPages }) {
     const [currentTab, setCurrentTab] = useState('active'); // 'active' | 'trash'
-    const [seoPage, setSeoPage]       = useState(null);     // page being SEO-edited
+    const [seoPage, setSeoPage] = useState(null);     // page being SEO-edited
+    const [searchTerm, setSearchTerm] = useState('');
+    const [groupFilter, setGroupFilter] = useState('all');
 
     const handleDelete = (id, title) => {
         if (confirm(`Are you sure you want to move the page "${title}" to the trash?`)) {
@@ -192,10 +194,24 @@ export default function PagesList({ pages, trashedPages }) {
     };
 
     const isCorePage = (slug) => {
-        return ['home', 'about', 'events', 'contact'].includes(slug);
+        return ['home', 'about', 'blog', 'events', 'contact', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources'].includes(slug);
     };
 
-    const activePagesFiltered = pages.filter(p => p.slug !== 'header' && p.slug !== 'footer');
+    const getGroup = (slug) => {
+        if (slug.startsWith('programs')) return 'programs';
+        if (slug.startsWith('learning-experience')) return 'experience';
+        if (slug.startsWith('career-support')) return 'career';
+        if (slug.startsWith('learning-resources')) return 'resources';
+        return 'core';
+    };
+
+    const headerPage = pages.find(p => p.slug === 'header');
+    const footerPage = pages.find(p => p.slug === 'footer');
+
+    const activePagesFiltered = pages
+        .filter(p => p.slug !== 'header' && p.slug !== 'footer')
+        .filter(p => groupFilter === 'all' || getGroup(p.slug) === groupFilter)
+        .filter(p => !searchTerm.trim() || `${p.title} ${p.slug}`.toLowerCase().includes(searchTerm.toLowerCase()));
 
     return (
         <AdminLayout>
@@ -213,7 +229,7 @@ export default function PagesList({ pages, trashedPages }) {
                 <div>
                     <h2>Pages Content Manager</h2>
                     <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                        WordPress-like layout blocks builder. Modify pages, custom text, and SEO.
+                        WordPress-like layout blocks builder. Create dynamic pages and customize your Header, Footer &amp; content blocks.
                     </div>
                 </div>
                 <Link href="/admin/pages/create" className="btn btn-primary">
@@ -221,33 +237,107 @@ export default function PagesList({ pages, trashedPages }) {
                 </Link>
             </div>
 
-            {/* Trash Tab Controller */}
-            <div className="tabs-container">
-                <button 
-                    type="button" 
-                    className={`tab-btn ${currentTab === 'active' ? 'active' : ''}`}
-                    onClick={() => setCurrentTab('active')}
-                >
-                    Active Pages ({activePagesFiltered.length})
-                </button>
-                <button 
-                    type="button" 
-                    className={`tab-btn ${currentTab === 'trash' ? 'active' : ''}`}
-                    onClick={() => setCurrentTab('trash')}
-                    style={{ color: trashedPages.length > 0 ? 'var(--error)' : 'var(--text-secondary)' }}
-                >
-                    Trash Can ({trashedPages.length})
-                </button>
+            {/* Global Header & Footer Page Builder Templates */}
+            {(headerPage || footerPage) && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+                    {headerPage && (
+                        <div className="card" style={{ padding: '1.1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                            <div>
+                                <div style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                    <LayoutTemplate size={13} /> Global Header Editor
+                                </div>
+                                <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: '0.15rem' }}>
+                                    {headerPage.blocks_count > 0 ? `Custom Builder Active (${headerPage.blocks_count} block${headerPage.blocks_count === 1 ? '' : 's'})` : 'Using Default Simple Header'}
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.45rem' }}>
+                                <Link href="/admin/menus" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                    <Sliders size={12} /> Menus
+                                </Link>
+                                <a href={`/admin/pages/${headerPage.id}/edit`} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                    <Edit3 size={12} /> Edit Header ↗
+                                </a>
+                            </div>
+                        </div>
+                    )}
+                    {footerPage && (
+                        <div className="card" style={{ padding: '1.1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                            <div>
+                                <div style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                    <LayoutTemplate size={13} /> Global Footer Editor
+                                </div>
+                                <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: '0.15rem' }}>
+                                    {footerPage.blocks_count > 0 ? `Custom Builder Active (${footerPage.blocks_count} block${footerPage.blocks_count === 1 ? '' : 's'})` : 'Using Default Academy Footer'}
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.45rem' }}>
+                                <Link href="/admin/settings" className="btn btn-secondary btn-small">
+                                    Settings
+                                </Link>
+                                <a href={`/admin/pages/${footerPage.id}/edit`} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                    <Edit3 size={12} /> Edit Footer ↗
+                                </a>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <div className="tabs-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        className={`tab-btn ${currentTab === 'active' ? 'active' : ''}`}
+                        onClick={() => setCurrentTab('active')}
+                    >
+                        Active Pages ({pages.filter(p => p.slug !== 'header' && p.slug !== 'footer').length})
+                    </button>
+                    <button
+                        type="button"
+                        className={`tab-btn ${currentTab === 'trash' ? 'active' : ''}`}
+                        onClick={() => setCurrentTab('trash')}
+                        style={{ color: trashedPages.length > 0 ? 'var(--error)' : 'var(--text-secondary)' }}
+                    >
+                        Trash Can ({trashedPages.length})
+                    </button>
+                </div>
+
+                {currentTab === 'active' && (
+                    <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                            type="text"
+                            className="form-control"
+                            value={searchTerm}
+                            onChange={e => setSearchTerm(e.target.value)}
+                            placeholder="Filter pages or slugs..."
+                            style={{ width: '210px', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
+                        />
+                        <select
+                            className="form-control"
+                            value={groupFilter}
+                            onChange={e => setGroupFilter(e.target.value)}
+                            style={{ width: '175px', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
+                        >
+                            <option value="all">All Sitemap Groups</option>
+                            <option value="core">Core &amp; Academy</option>
+                            <option value="programs">Programs</option>
+                            <option value="experience">Learning Experience</option>
+                            <option value="career">Career Support</option>
+                            <option value="resources">Learning Resources</option>
+                        </select>
+                    </div>
+                )}
             </div>
 
             {currentTab === 'active' ? (
-                <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
                     <table className="admin-table">
                         <thead>
                             <tr>
                                 <th>Page Title</th>
                                 <th>Slug / Route</th>
-                                <th>Type</th>
+                                <th>Sections</th>
+                                <th>Status</th>
                                 <th>Last Updated</th>
                                 <th>Actions</th>
                             </tr>
@@ -256,9 +346,8 @@ export default function PagesList({ pages, trashedPages }) {
                             {activePagesFiltered.length > 0 ? (
                                 activePagesFiltered.map((p) => (
                                     <tr key={p.id}>
-                                        <td style={{ fontWeight: '600', color: 'var(--accent-gold-light)', fontSize: '0.95rem' }}>
+                                        <td style={{ fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.94rem' }}>
                                             {p.title}
-                                            {/* SEO missing indicator */}
                                             {!p.meta_title && !p.meta_description && (
                                                 <span
                                                     title="No SEO data set"
@@ -271,24 +360,29 @@ export default function PagesList({ pages, trashedPages }) {
                                             )}
                                         </td>
                                         <td>
-                                            <code style={{ color: 'var(--accent-gold)', background: 'rgba(197, 168, 128, 0.08)', padding: '0.2rem 0.5rem', borderRadius: '2px' }}>
+                                            <code style={{ color: 'var(--accent-gold)', background: 'var(--accent-gold-subtle)', padding: '0.2rem 0.55rem', borderRadius: '4px', fontSize: '0.8rem' }}>
                                                 {p.slug === 'home' ? '/' : `/${p.slug}`}
                                             </code>
                                         </td>
                                         <td>
-                                            {isCorePage(p.slug) ? (
-                                                <span className="badge badge-success" style={{ fontSize: '0.7rem' }}>System Core</span>
-                                            ) : (
-                                                <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>Custom</span>
-                                            )}
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.22rem 0.65rem', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                                <Layers size={12} style={{ color: 'var(--accent-gold)' }} />
+                                                {p.blocks_count ?? 0} Sections
+                                            </span>
                                         </td>
                                         <td>
-                                            {new Date(p.updated_at).toLocaleString('en-US', { 
-                                                month: 'short', 
-                                                day: 'numeric', 
+                                            <span className={`badge ${p.status === 'draft' ? 'badge-warning' : 'badge-success'}`} style={{ fontSize: '0.7rem', textTransform: 'uppercase' }}>
+                                                {p.status || 'published'}
+                                            </span>
+                                            {isCorePage(p.slug) && (
+                                                <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Core Route</span>
+                                            )}
+                                        </td>
+                                        <td style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                                            {new Date(p.updated_at).toLocaleString('en-US', {
+                                                month: 'short',
+                                                day: 'numeric',
                                                 year: 'numeric',
-                                                hour: '2-digit',
-                                                minute: '2-digit'
                                             })}
                                         </td>
                                         <td>
@@ -316,15 +410,15 @@ export default function PagesList({ pages, trashedPages }) {
                                                     href={`/admin/pages/${p.id}/edit`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="btn btn-secondary btn-small"
-                                                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                                                    className="btn btn-primary btn-small"
+                                                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                                                 >
-                                                    Edit Visuals ↗
+                                                    <Edit3 size={12} /> Page Builder ↗
                                                 </a>
                                                 {!isCorePage(p.slug) && (
-                                                    <button 
-                                                        type="button" 
-                                                        onClick={() => handleDelete(p.id, p.title)} 
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDelete(p.id, p.title)}
                                                         className="btn btn-danger btn-small"
                                                         style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                                                         title="Move to Trash"
@@ -338,8 +432,8 @@ export default function PagesList({ pages, trashedPages }) {
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan="5" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                                        No active pages found.
+                                    <td colSpan="6" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                                        No matching active pages found.
                                     </td>
                                 </tr>
                             )}
@@ -370,9 +464,9 @@ export default function PagesList({ pages, trashedPages }) {
                                             </code>
                                         </td>
                                         <td>
-                                            {new Date(p.deleted_at).toLocaleString('en-US', { 
-                                                month: 'short', 
-                                                day: 'numeric', 
+                                            {new Date(p.deleted_at).toLocaleString('en-US', {
+                                                month: 'short',
+                                                day: 'numeric',
                                                 year: 'numeric',
                                                 hour: '2-digit',
                                                 minute: '2-digit'
@@ -380,17 +474,17 @@ export default function PagesList({ pages, trashedPages }) {
                                         </td>
                                         <td>
                                             <div className="table-actions">
-                                                <button 
-                                                    type="button" 
-                                                    onClick={() => handleRestore(p.id, p.title)} 
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRestore(p.id, p.title)}
                                                     className="btn btn-secondary btn-small"
                                                     style={{ cursor: 'pointer' }}
                                                 >
                                                     Restore Page
                                                 </button>
-                                                <button 
-                                                    type="button" 
-                                                    onClick={() => handleForceDelete(p.id, p.title)} 
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleForceDelete(p.id, p.title)}
                                                     className="btn btn-danger btn-small"
                                                     style={{ cursor: 'pointer' }}
                                                 >

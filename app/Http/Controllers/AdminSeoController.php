@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BlogPost;
 use App\Models\Event;
 use App\Models\Page;
 use App\Models\Setting;
@@ -34,7 +35,7 @@ class AdminSeoController extends Controller
         $robotsPath    = storage_path('app/robots.txt');
         $robotsContent = file_exists($robotsPath)
             ? file_get_contents($robotsPath)
-            : "User-agent: *\nDisallow: /admin/\nDisallow: /login\nDisallow: /register\nAllow: /\n\nSitemap: " . rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/') . '/sitemap.xml';
+            : "User-agent: *\nDisallow: /admin/\nDisallow: /student/\nDisallow: /login\nDisallow: /register\nAllow: /\n\nSitemap: " . rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/') . '/sitemap.xml';
 
         // Sitemap entries preview
         $sitemapEntries = $this->buildSitemapEntries();
@@ -133,7 +134,7 @@ class AdminSeoController extends Controller
             $content = file_get_contents($robotsPath);
         } else {
             $baseUrl = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
-            $content = "User-agent: *\nDisallow: /admin/\nDisallow: /login\nDisallow: /register\nAllow: /\n\nSitemap: {$baseUrl}/sitemap.xml";
+            $content = "User-agent: *\nDisallow: /admin/\nDisallow: /student/\nDisallow: /login\nDisallow: /register\nAllow: /\n\nSitemap: {$baseUrl}/sitemap.xml";
         }
 
         return response($content, 200)
@@ -240,13 +241,36 @@ class AdminSeoController extends Controller
 
         $entries = [];
 
-        // ── Core pages ────────────────────────────────────────────────────────
+        // ── Core CODE2WORK Sitemap Routes ─────────────────────────────────────
         $coreRoutes = [
-            ['path' => '/',        'priority' => '1.0', 'changefreq' => 'weekly'],
-            ['path' => '/about',   'priority' => '0.8', 'changefreq' => 'monthly'],
-            ['path' => '/events',  'priority' => '0.9', 'changefreq' => 'daily'],
-            ['path' => '/contact', 'priority' => '0.7', 'changefreq' => 'yearly'],
+            ['path' => '/',                                         'priority' => '1.0', 'changefreq' => 'weekly'],
+            ['path' => '/programs',                                 'priority' => '0.9', 'changefreq' => 'weekly'],
+            ['path' => '/programs/full-stack-development',          'priority' => '0.9', 'changefreq' => 'weekly'],
+            ['path' => '/programs/data-science',                    'priority' => '0.9', 'changefreq' => 'weekly'],
+            ['path' => '/learning-experience',                      'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-experience/how-it-works',         'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-experience/live-projects',        'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-experience/hybrid-learning',      'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-experience/mentors',              'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/career-support',                           'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/career-support/career-preparation',        'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/career-support/resume-building',           'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/career-support/student-success-stories',   'priority' => '0.8', 'changefreq' => 'weekly'],
+            ['path' => '/learning-resources',                       'priority' => '0.8', 'changefreq' => 'weekly'],
+            ['path' => '/learning-resources/python',                'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-resources/javascript',            'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-resources/react',                 'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-resources/java',                  'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-resources/sql',                   'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/learning-resources/data-science',          'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/pricing-scholarships',                     'priority' => '0.9', 'changefreq' => 'monthly'],
+            ['path' => '/about',                                    'priority' => '0.8', 'changefreq' => 'monthly'],
+            ['path' => '/blog',                                     'priority' => '0.9', 'changefreq' => 'daily'],
+            ['path' => '/events',                                   'priority' => '0.7', 'changefreq' => 'weekly'],
+            ['path' => '/contact',                                  'priority' => '0.7', 'changefreq' => 'yearly'],
         ];
+
+        $corePaths = array_map(fn ($r) => ltrim($r['path'], '/'), $coreRoutes);
 
         foreach ($coreRoutes as $route) {
             $entries[] = [
@@ -259,8 +283,8 @@ class AdminSeoController extends Controller
         }
 
         // ── Custom dynamic pages ──────────────────────────────────────────────
-        $coreSlugs = ['home', 'about', 'contact', 'events', 'header', 'footer'];
-        $pages = Page::whereNotIn('slug', $coreSlugs)
+        $excludedSlugs = array_unique(array_merge(['home', 'about', 'contact', 'events', 'header', 'footer'], $corePaths));
+        $pages = Page::whereNotIn('slug', $excludedSlugs)
                      ->where('status', 'published')
                      ->select('slug', 'updated_at')
                      ->get();
@@ -272,6 +296,22 @@ class AdminSeoController extends Controller
                 'changefreq' => 'monthly',
                 'priority'   => '0.8',
                 'type'       => 'page',
+            ];
+        }
+
+        // ── Published blog posts ──────────────────────────────────────────────
+        $posts = BlogPost::where('status', 'published')
+                         ->select('slug', 'updated_at')
+                         ->orderBy('updated_at', 'desc')
+                         ->get();
+
+        foreach ($posts as $post) {
+            $entries[] = [
+                'loc'        => $baseUrl . '/blog/' . $post->slug,
+                'lastmod'    => $post->updated_at->toDateString(),
+                'changefreq' => 'weekly',
+                'priority'   => '0.7',
+                'type'       => 'blog',
             ];
         }
 

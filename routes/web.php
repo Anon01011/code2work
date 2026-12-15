@@ -1,43 +1,111 @@
 <?php
 
-use App\Http\Controllers\PublicController;
+use App\Http\Controllers\AdminBlogController;
+use App\Http\Controllers\AdminCertificateController;
 use App\Http\Controllers\AdminController;
-use App\Http\Controllers\AdminPageController;
 use App\Http\Controllers\AdminEventController;
 use App\Http\Controllers\AdminInquiryController;
-use App\Http\Controllers\AdminSettingController;
-use App\Http\Controllers\AdminMenuController;
+use App\Http\Controllers\AdminInstructorController;
+use App\Http\Controllers\AdminLmsController;
 use App\Http\Controllers\AdminMediaController;
+use App\Http\Controllers\AdminMenuController;
+use App\Http\Controllers\AdminPageController;
+use App\Http\Controllers\AdminProfileController;
 use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\AdminSeoController;
-use App\Http\Controllers\AdminProfileController;
-use App\Http\Controllers\ProfileController;
-
-
+use App\Http\Controllers\AdminSettingController;
+use App\Http\Controllers\PublicController;
+use App\Http\Controllers\StudentController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Public Frontend Routes
+// ─── Public CODE2WORK Routes ─────────────────────────────────────────────────
 Route::get('/', [PublicController::class, 'home'])->name('home');
+
+// Programs
+Route::get('/programs', [PublicController::class, 'programs'])->name('programs.index');
+Route::get('/programs/{slug}', [PublicController::class, 'programs'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->name('programs.show');
+
+// Learning Experience
+Route::get('/learning-experience', [PublicController::class, 'learningExperience'])->name('learning-experience.index');
+Route::get('/learning-experience/{slug}', [PublicController::class, 'learningExperience'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->name('learning-experience.show');
+
+// Career Support
+Route::get('/career-support', [PublicController::class, 'careerSupport'])->name('career-support.index');
+Route::get('/career-support/{slug}', [PublicController::class, 'careerSupport'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->name('career-support.show');
+
+// Learning Resources
+Route::get('/learning-resources', [PublicController::class, 'learningResources'])->name('learning-resources.index');
+Route::get('/learning-resources/{slug}', [PublicController::class, 'learningResources'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->name('learning-resources.show');
+
+// Pricing & Scholarships, About, Blog, Contact
+Route::get('/pricing-scholarships', [PublicController::class, 'pricingScholarships'])->name('pricing');
 Route::get('/about', [PublicController::class, 'about'])->name('about');
+Route::get('/blog', [PublicController::class, 'blog'])->name('blog.index');
+Route::get('/blog/{slug}', [PublicController::class, 'blogDetail'])->name('blog.show');
 Route::get('/contact', [PublicController::class, 'contact'])->name('contact');
 
-// Rate-limit contact form to 5 submissions per minute per IP
+// Rate-limit contact & newsletter submissions
 Route::post('/contact/submit', [PublicController::class, 'submitInquiry'])
     ->name('contact.submit')
     ->middleware('throttle:5,1');
 
+Route::post('/newsletter/subscribe', [PublicController::class, 'subscribeNewsletter'])
+    ->name('newsletter.subscribe')
+    ->middleware('throttle:10,1');
+
+// Tech Workshops & Demo Days (Events)
 Route::get('/events', [PublicController::class, 'events'])->name('events.index');
 Route::get('/events/{slug}', [PublicController::class, 'eventDetail'])->name('events.show');
+Route::post('/events/{slug}/register', [PublicController::class, 'registerEvent'])
+    ->name('events.register')
+    ->middleware('throttle:10,1');
 
-// Public sitemap.xml (dynamic fallback if static file missing)
+// Public sitemap.xml & robots.txt
 Route::get('/sitemap.xml', [AdminSeoController::class, 'serveSitemap'])->name('sitemap');
-
-// Public robots.txt served dynamically from storage/app/ (bypasses public/ permission issues)
 Route::get('/robots.txt', [AdminSeoController::class, 'getRobots'])->name('robots');
 
-// Admin Panel Routes (Protected by Auth + Admin Role Check)
+// ─── Student Portal Routes (Protected by Auth) ───────────────────────────────
+Route::middleware(['auth'])->prefix('student')->name('student.')->group(function () {
+    Route::get('/', [StudentController::class, 'dashboard'])->name('dashboard');
+    Route::get('/courses', [StudentController::class, 'courses'])->name('courses');
+    Route::get('/courses/{courseId}', [StudentController::class, 'showCourse'])->whereNumber('courseId')->name('courses.show');
+    Route::post('/courses/{courseId}/enroll', [StudentController::class, 'enroll'])->name('courses.enroll');
+    Route::post('/courses/{courseId}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.toggle');
+    Route::patch('/enrollments/{enrollmentId}/progress', [StudentController::class, 'updateCourseProgress'])->name('courses.progress');
+
+    Route::get('/assignments', [StudentController::class, 'assignments'])->name('assignments');
+    Route::get('/assignments/{id}/download', [StudentController::class, 'downloadAssignment'])->name('assignments.download');
+    Route::post('/assignments/{assignmentId}/submit', [StudentController::class, 'submitAssignment'])->name('assignments.submit');
+    Route::get('/submissions/{submissionId}/download', [StudentController::class, 'downloadSubmission'])->name('submissions.download');
+
+    Route::get('/projects', [StudentController::class, 'projects'])->name('projects');
+    Route::post('/projects', [StudentController::class, 'storeProject'])->name('projects.store');
+    Route::put('/projects/{id}', [StudentController::class, 'updateProject'])->name('projects.update');
+
+    Route::get('/materials', [StudentController::class, 'materials'])->name('materials');
+    Route::get('/materials/{id}/download', [StudentController::class, 'downloadMaterial'])->name('materials.download');
+    Route::post('/materials/{id}/toggle', [StudentController::class, 'toggleMaterial'])->name('materials.toggle');
+
+    Route::get('/progress', [StudentController::class, 'progress'])->name('progress');
+    Route::get('/certificates', [StudentController::class, 'certificates'])->name('certificates');
+    Route::get('/certificates/{id}', [StudentController::class, 'showCertificate'])->whereNumber('id')->name('certificates.show');
+
+    Route::get('/profile', [StudentController::class, 'profile'])->name('profile');
+    Route::patch('/profile', [StudentController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile/password', [StudentController::class, 'updatePassword'])->name('profile.password');
+});
+
+// ─── Admin Panel Routes (Protected by Auth + Admin Role Check) ───────────────
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    // Dashboard
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
 
     // Pages Content Manager
@@ -51,7 +119,19 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/pages/{id}/force-delete', [AdminPageController::class, 'forceDelete'])->name('pages.forceDelete');
     Route::patch('/pages/{id}/seo', [AdminPageController::class, 'updateSeo'])->name('pages.updateSeo');
 
-    // Events CRUD Manager
+    // Blog Manager & Categories
+    Route::get('/blog', [AdminBlogController::class, 'index'])->name('blog.index');
+    Route::get('/blog/categories', [AdminBlogController::class, 'categories'])->name('blog.categories');
+    Route::post('/blog/categories', [AdminBlogController::class, 'storeCategory'])->name('blog.categories.store');
+    Route::put('/blog/categories/{id}', [AdminBlogController::class, 'updateCategory'])->whereNumber('id')->name('blog.categories.update');
+    Route::delete('/blog/categories/{id}', [AdminBlogController::class, 'destroyCategory'])->whereNumber('id')->name('blog.categories.destroy');
+    Route::get('/blog/create', [AdminBlogController::class, 'create'])->name('blog.create');
+    Route::post('/blog', [AdminBlogController::class, 'store'])->name('blog.store');
+    Route::get('/blog/{id}/edit', [AdminBlogController::class, 'edit'])->whereNumber('id')->name('blog.edit');
+    Route::put('/blog/{id}', [AdminBlogController::class, 'update'])->whereNumber('id')->name('blog.update');
+    Route::delete('/blog/{id}', [AdminBlogController::class, 'destroy'])->whereNumber('id')->name('blog.destroy');
+
+    // Events / Workshops CRUD Manager
     Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');
     Route::get('/events/create', [AdminEventController::class, 'create'])->name('events.create');
     Route::post('/events', [AdminEventController::class, 'store'])->name('events.store');
@@ -76,13 +156,79 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Media Library & Image Upload Manager
     Route::get('/media', [AdminMediaController::class, 'index'])->name('media.index');
     Route::post('/media/upload', [AdminMediaController::class, 'upload'])->name('media.upload');
-    // Media delete endpoint with safe filename validation
     Route::delete('/media/{filename}', [AdminMediaController::class, 'destroy'])->name('media.destroy');
 
     // Security & Login Audit Manager
     Route::get('/security', [AdminSecurityController::class, 'index'])->name('security.index');
     Route::post('/security/block-ip', [AdminSecurityController::class, 'blockIp'])->name('security.blockIp');
     Route::post('/security/unblock-ip', [AdminSecurityController::class, 'unblockIp'])->name('security.unblockIp');
+
+    // ─── Admin LMS Suite (Students, Courses, Materials, Assignments & Grading) ──
+    Route::prefix('lms')->name('lms.')->group(function () {
+        Route::get('/students', [AdminLmsController::class, 'students'])->name('students');
+        Route::get('/students/create', [AdminLmsController::class, 'createStudent'])->name('students.create');
+        Route::post('/students', [AdminLmsController::class, 'storeStudent'])->name('students.store');
+        Route::get('/students/{id}', [AdminLmsController::class, 'showStudent'])->whereNumber('id')->name('students.show');
+        Route::get('/students/{id}/edit', [AdminLmsController::class, 'editStudent'])->whereNumber('id')->name('students.edit');
+        Route::put('/students/{id}', [AdminLmsController::class, 'updateStudent'])->whereNumber('id')->name('students.update');
+        Route::delete('/students/{id}', [AdminLmsController::class, 'destroyStudent'])->whereNumber('id')->name('students.destroy');
+        Route::post('/students/{studentId}/enroll', [AdminLmsController::class, 'enrollStudent'])->whereNumber('studentId')->name('students.enroll');
+        Route::patch('/enrollments/{enrollmentId}', [AdminLmsController::class, 'updateEnrollmentProgress'])->whereNumber('enrollmentId')->name('enrollments.update');
+        Route::delete('/enrollments/{enrollmentId}', [AdminLmsController::class, 'unenrollStudent'])->whereNumber('enrollmentId')->name('enrollments.destroy');
+        Route::post('/students/{studentId}/certificate', [AdminLmsController::class, 'issueCertificate'])->whereNumber('studentId')->name('students.certificate');
+        Route::delete('/certificates/{certificateId}', [AdminLmsController::class, 'revokeCertificate'])->whereNumber('certificateId')->name('certificates.destroy');
+
+        Route::get('/certificates', [AdminCertificateController::class, 'index'])->name('certificates.index');
+        Route::get('/certificates/create', [AdminCertificateController::class, 'create'])->name('certificates.create');
+        Route::post('/certificates/templates', [AdminCertificateController::class, 'storeTemplate'])->name('certificates.templates.store');
+        Route::get('/certificates/templates/{id}/edit', [AdminCertificateController::class, 'editTemplate'])->whereNumber('id')->name('certificates.templates.edit');
+        Route::put('/certificates/templates/{id}', [AdminCertificateController::class, 'updateTemplate'])->whereNumber('id')->name('certificates.templates.update');
+        Route::patch('/certificates/templates/{id}/default', [AdminCertificateController::class, 'setDefaultTemplate'])->whereNumber('id')->name('certificates.templates.default');
+        Route::delete('/certificates/templates/{id}', [AdminCertificateController::class, 'destroyTemplate'])->whereNumber('id')->name('certificates.templates.destroy');
+        Route::get('/certificates/{id}/view', [AdminCertificateController::class, 'showCertificate'])->whereNumber('id')->name('certificates.show');
+
+        Route::get('/instructors', [AdminInstructorController::class, 'index'])->name('instructors');
+        Route::get('/instructors/create', [AdminInstructorController::class, 'create'])->name('instructors.create');
+        Route::post('/instructors', [AdminInstructorController::class, 'store'])->name('instructors.store');
+        Route::get('/instructors/{id}/edit', [AdminInstructorController::class, 'edit'])->whereNumber('id')->name('instructors.edit');
+        Route::put('/instructors/{id}', [AdminInstructorController::class, 'update'])->whereNumber('id')->name('instructors.update');
+        Route::delete('/instructors/{id}', [AdminInstructorController::class, 'destroy'])->whereNumber('id')->name('instructors.destroy');
+
+        Route::get('/courses', [AdminLmsController::class, 'courses'])->name('courses');
+        Route::get('/courses/create', [AdminLmsController::class, 'createCourse'])->name('courses.create');
+        Route::post('/courses', [AdminLmsController::class, 'storeCourse'])->name('courses.store');
+        Route::get('/courses/{id}', [AdminLmsController::class, 'showCourse'])->whereNumber('id')->name('courses.show');
+        Route::get('/courses/{id}/edit', [AdminLmsController::class, 'editCourse'])->whereNumber('id')->name('courses.edit');
+        Route::put('/courses/{id}', [AdminLmsController::class, 'updateCourse'])->whereNumber('id')->name('courses.update');
+        Route::patch('/courses/{id}/assign-instructor', [AdminLmsController::class, 'assignCourseInstructor'])->whereNumber('id')->name('courses.assignInstructor');
+        Route::delete('/courses/{id}', [AdminLmsController::class, 'destroyCourse'])->whereNumber('id')->name('courses.destroy');
+
+        Route::post('/courses/{courseId}/lessons', [AdminLmsController::class, 'storeLesson'])->whereNumber('courseId')->name('courses.lessons.store');
+        Route::put('/courses/{courseId}/lessons/{lessonId}', [AdminLmsController::class, 'updateLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.update');
+        Route::patch('/courses/{courseId}/lessons/{lessonId}/reorder', [AdminLmsController::class, 'reorderLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.reorder');
+        Route::delete('/courses/{courseId}/lessons/{lessonId}', [AdminLmsController::class, 'destroyLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.destroy');
+
+        Route::get('/categories', [AdminLmsController::class, 'categories'])->name('categories');
+        Route::post('/categories', [AdminLmsController::class, 'storeCategory'])->name('categories.store');
+        Route::put('/categories/{id}', [AdminLmsController::class, 'updateCategory'])->whereNumber('id')->name('categories.update');
+        Route::delete('/categories/{id}', [AdminLmsController::class, 'destroyCategory'])->whereNumber('id')->name('categories.destroy');
+        Route::post('/course-meta-options', [AdminLmsController::class, 'storeCourseMetaOption'])->name('courseMetaOptions.store');
+
+        Route::get('/materials', [AdminLmsController::class, 'materials'])->name('materials');
+        Route::post('/materials', [AdminLmsController::class, 'storeMaterial'])->name('materials.store');
+        Route::put('/materials/{id}', [AdminLmsController::class, 'updateMaterial'])->name('materials.update');
+        Route::get('/materials/{id}/download', [AdminLmsController::class, 'downloadMaterial'])->name('materials.download');
+        Route::delete('/materials/{id}', [AdminLmsController::class, 'destroyMaterial'])->name('materials.destroy');
+
+        Route::get('/assignments', [AdminLmsController::class, 'assignments'])->name('assignments');
+        Route::post('/assignments', [AdminLmsController::class, 'storeAssignment'])->name('assignments.store');
+        Route::put('/assignments/{id}', [AdminLmsController::class, 'updateAssignment'])->name('assignments.update');
+        Route::get('/assignments/{id}/download', [AdminLmsController::class, 'downloadAssignment'])->name('assignments.download');
+        Route::delete('/assignments/{id}', [AdminLmsController::class, 'destroyAssignment'])->name('assignments.destroy');
+        Route::get('/submissions/{submissionId}/download', [AdminLmsController::class, 'downloadSubmission'])->name('submissions.download');
+        Route::patch('/submissions/{submissionId}/grade', [AdminLmsController::class, 'gradeSubmission'])->name('submissions.grade');
+        Route::patch('/projects/{projectId}/review', [AdminLmsController::class, 'reviewProject'])->name('projects.review');
+    });
 
     // SEO & Sitemap Manager
     Route::get('/seo', [AdminSeoController::class, 'index'])->name('seo.index');
@@ -100,11 +246,29 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/profile/users/{id}', [AdminProfileController::class, 'deleteAdmin'])->name('profile.users.destroy');
 });
 
-// Redirect legacy dashboard to new admin panel
-Route::redirect('/dashboard', '/admin')->name('dashboard');
+// Role-aware dashboard redirect
+Route::middleware('auth')->get('/dashboard', function (Request $request) {
+    return $request->user()->is_admin
+        ? redirect()->route('admin.dashboard')
+        : redirect()->route('student.dashboard');
+})->name('dashboard');
 
-// Load authentication routes (disabled register but keeps login)
-require __DIR__.'/auth.php';
+// Load authentication routes
+require __DIR__ . '/auth.php';
 
-// Dynamic Catch-all route for custom user-created pages (must be at the very bottom!)
-Route::get('/{slug}', [PublicController::class, 'dynamicPage'])->name('page.dynamic');
+// Custom Admin Portal Login Routes (when custom_admin_slug is configured)
+Route::middleware('guest')->group(function () {
+    Route::get('/{adminSlug}/login', [\App\Http\Controllers\Auth\AdminAuthenticatedSessionController::class, 'createCustom'])
+        ->where('adminSlug', '[A-Za-z0-9\-_]+')
+        ->name('admin.custom.login');
+    Route::post('/{adminSlug}/login', [\App\Http\Controllers\Auth\AdminAuthenticatedSessionController::class, 'storeCustom'])
+        ->where('adminSlug', '[A-Za-z0-9\-_]+')
+        ->middleware('throttle:10,1')
+        ->name('admin.custom.login.store');
+});
+
+
+// Dynamic Catch-all route for custom user-created CMS pages (supports nested slugs)
+Route::get('/{slug}', [PublicController::class, 'dynamicPage'])
+    ->where('slug', '^(?!admin|student|api|login|logout|register|password|verify-email|confirm-password|up).*$')
+    ->name('page.dynamic');

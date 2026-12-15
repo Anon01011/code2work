@@ -7,22 +7,22 @@ export default function Error404({ status, message }) {
     const { settings } = usePage().props;
     const [searchQuery, setSearchQuery] = useState('');
 
-    const accentColor = settings?.primary_color || '#c5a880';
+    const accentColor = settings?.primary_color || 'var(--accent-gold, #ff0000)';
 
     const handleSearch = (e) => {
         e.preventDefault();
         if (searchQuery.trim()) {
-            router.get('/events', { search: searchQuery });
+            router.get('/blog', { search: searchQuery });
         }
     };
 
     const formattedMessage = (!message || message.includes('No query results') || message.includes('NotFound'))
-        ? 'The event, experience, or page you requested could not be located. It may have been rescheduled, renamed, or archived.'
+        ? 'The CODE2WORK page, guide, or program you requested could not be located.'
         : message;
 
     return (
         <PublicLayout>
-            <Head title="404 - Page Not Found | Lumira" />
+            <Head title="404 - Page Not Found | CODE2WORK" />
 
             {/* Keyframe Animation & Mobile Responsiveness Styles */}
             <style>{`
@@ -46,7 +46,7 @@ export default function Error404({ status, message }) {
                 .floating-particle {
                     position: absolute;
                     border-radius: 50%;
-                    background: radial-gradient(circle, rgba(197, 168, 128, 0.8) 0%, rgba(197, 168, 128, 0) 70%);
+                    background: radial-gradient(circle, var(--accent-gold) 0%, transparent 70%);
                     pointer-events: none;
                     animation: particleRise linear infinite;
                 }
@@ -107,7 +107,7 @@ export default function Error404({ status, message }) {
                     width: '100%',
                     maxWidth: '1100px',
                     height: '750px',
-                    background: `radial-gradient(circle at 50% 30%, rgba(197, 168, 128, 0.22) 0%, rgba(197, 168, 128, 0.04) 55%, rgba(0,0,0,0) 80%)`,
+                    background: `radial-gradient(circle at 50% 30%, var(--accent-gold-subtle) 0%, transparent 80%)`,
                     pointerEvents: 'none',
                     animation: 'pulseSpotlight 8s ease-in-out infinite'
                 }} />
@@ -145,15 +145,15 @@ export default function Error404({ status, message }) {
                     gap: '0.5rem',
                     padding: '0.45rem 1.1rem',
                     borderRadius: '50px',
-                    background: 'rgba(197, 168, 128, 0.08)',
-                    border: '1px solid rgba(197, 168, 128, 0.25)',
+                    background: 'var(--accent-gold-subtle)',
+                    border: '1px solid var(--accent-soft-border)',
                     color: accentColor,
                     fontSize: '0.78rem',
                     fontWeight: 700,
                     letterSpacing: '0.12em',
                     textTransform: 'uppercase',
                     marginBottom: '1.5rem',
-                    boxShadow: '0 4px 12px rgba(197, 168, 128, 0.1)'
+                    boxShadow: '0 4px 12px var(--accent-gold-subtle)'
                 }}>
                     <Sparkles size={14} color={accentColor} />
                     <span>Error Code 404 • Page Not Found</span>
@@ -170,7 +170,7 @@ export default function Error404({ status, message }) {
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
                     letterSpacing: '-0.03em',
-                    filter: 'drop-shadow(0 15px 35px rgba(197, 168, 128, 0.25))'
+                    filter: 'drop-shadow(0 15px 35px var(--accent-soft-border))'
                 }}>
                     404
                 </h1>
@@ -182,7 +182,7 @@ export default function Error404({ status, message }) {
                     margin: '0 0 1rem 0',
                     letterSpacing: '-0.01em'
                 }}>
-                    Event Experience Not Found
+                    Route Not Found (404)
                 </h2>
 
                 <p style={{
@@ -227,8 +227,8 @@ export default function Error404({ status, message }) {
                     />
                     <button type="submit" style={{
                         padding: '0.65rem 1.35rem',
-                        background: accentColor,
-                        color: '#111',
+                        background: 'var(--btn-primary-bg, var(--accent-gold))',
+                        color: 'var(--btn-primary-text, #ffffff)',
                         border: 'none',
                         borderRadius: '50px',
                         fontWeight: 700,
@@ -237,7 +237,7 @@ export default function Error404({ status, message }) {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '0.35rem',
-                        boxShadow: '0 4px 12px rgba(197, 168, 128, 0.3)',
+                        boxShadow: '0 4px 12px var(--accent-soft-border)',
                         flexShrink: 0
                     }}>
                         Search <ArrowRight size={14} />
@@ -253,10 +253,10 @@ export default function Error404({ status, message }) {
                     maxWidth: '820px'
                 }}>
                     {[
-                        { title: 'Return Home', desc: 'Back to main landing page', icon: Home, link: '/' },
-                        { title: 'Browse Events', desc: 'Discover upcoming events', icon: Calendar, link: '/events' },
-                        { title: 'Contact Support', desc: 'Get in touch with our team', icon: Mail, link: '/contact' },
-                        { title: 'About Us', desc: 'Learn more about Lumira', icon: Compass, link: '/about' },
+                        { title: 'Return Home', desc: 'Back to CODE2WORK home', icon: Home, link: '/' },
+                        { title: 'Programs', desc: 'Full Stack & Data Science', icon: Calendar, link: '/programs' },
+                        { title: 'Contact Support', desc: 'Talk with an advisor', icon: Mail, link: '/contact' },
+                        { title: 'Learning Resources', desc: 'Python, React, SQL & more', icon: Compass, link: '/learning-resources' },
                     ].map((item, idx) => (
                         <Link
                             key={idx}
@@ -275,7 +275,7 @@ export default function Error404({ status, message }) {
                                 transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
                             }}
                             onMouseEnter={e => {
-                                e.currentTarget.style.background = 'rgba(197, 168, 128, 0.08)';
+                                e.currentTarget.style.background = 'var(--accent-gold-subtle)';
                                 e.currentTarget.style.borderColor = accentColor;
                                 e.currentTarget.style.transform = 'translateY(-4px)';
                                 e.currentTarget.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.3)';

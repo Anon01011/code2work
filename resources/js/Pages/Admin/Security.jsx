@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
+import DOMPurify from 'dompurify';
 import AdminLayout from '@/Layouts/AdminLayout';
 import {
     ShieldCheck, ShieldAlert, AlertTriangle, Lock, Bot, Globe,
     Search, MapPin, ExternalLink, Ban, CheckCircle2, RefreshCw, XCircle, UserX, User, Info, Plus
 } from 'lucide-react';
 
-const ACCENT = '#c5a880';
+const ACCENT = 'var(--accent-gold, #ff0000)';
 
 export default function Security({ attempts, stats, blockedIps, filters }) {
     const [search, setSearch] = useState(filters?.search || '');
@@ -289,7 +290,7 @@ export default function Security({ attempts, stats, blockedIps, filters }) {
                                     <Link
                                         key={idx}
                                         href={link.url || '#'}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(link.label) }}
                                         style={{
                                             padding: '0.3rem 0.65rem', borderRadius: '5px', fontSize: '0.75rem',
                                             textDecoration: 'none', fontWeight: 600,

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,9 +18,9 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_students_can_authenticate_using_student_login_screen(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_admin' => false]);
 
         $response = $this->post('/login', [
             'email' => $user->email,
@@ -27,7 +28,72 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('student.dashboard', absolute: false));
+    }
+
+    public function test_admins_cannot_authenticate_via_student_login_screen(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $response = $this->from('/login')->post('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_admins_authenticate_via_admin_login_screen(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->get('/admin/login')->assertStatus(200);
+
+        $response = $this->post('/admin/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect(route('admin.dashboard', absolute: false));
+    }
+
+    public function test_students_cannot_authenticate_via_admin_login_screen(): void
+    {
+        $student = User::factory()->create(['is_admin' => false]);
+
+        $response = $this->from('/admin/login')->post('/admin/login', [
+            'email' => $student->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_custom_admin_slug_and_secret_key_protect_admin_login(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        Setting::updateOrCreate(['key' => 'custom_admin_slug'], ['value' => 'vault-panel']);
+        Setting::updateOrCreate(['key' => 'admin_login_key'], ['value' => 'topsecret99']);
+
+        // Default admin paths are hidden with 404 when custom slug/key is enabled
+        $this->get('/admin')->assertStatus(404);
+        $this->get('/admin/login')->assertStatus(404);
+
+        // Missing or wrong secret key on custom admin portal returns 404
+        $this->get('/vault-panel/login')->assertStatus(404);
+        $this->get('/vault-panel/login?secret=wrong')->assertStatus(404);
+
+        // Valid custom slug + secret key allows login
+        $this->get('/vault-panel/login?secret=topsecret99')->assertStatus(200);
+        $this->post('/vault-panel/login?secret=topsecret99', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertRedirect(route('admin.dashboard', absolute: false));
+
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

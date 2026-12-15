@@ -1,13 +1,37 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-
         @php
             $settings = $page['props']['settings'] ?? [];
             $siteUrl  = rtrim($settings['site_url'] ?? config('app.url', url('/')), '/');
-            $siteName = $settings['site_name'] ?? 'Lumira Media';
+            $sanitizeHex = static function (?string $val, string $fallback): string {
+                return $val && preg_match('/^#[0-9a-fA-F]{3,8}$/', trim($val)) ? trim($val) : $fallback;
+            };
+            $siteTheme    = ($settings['site_theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
+            $primaryColor = $sanitizeHex($settings['primary_color'] ?? null, '#ff0000');
+            $btnBgColor   = $sanitizeHex($settings['global_button_bg'] ?? null, '#ff0000');
+            $btnTextColor = $sanitizeHex($settings['global_button_text'] ?? null, '#ffffff');
+            $bgPrimary    = $siteTheme === 'dark' ? '#0b1120' : $sanitizeHex($settings['global_bg_color'] ?? null, '#ffffff');
+            $textPrimary  = $siteTheme === 'dark' ? '#f8fafc' : $sanitizeHex($settings['global_text_color'] ?? null, '#000000');
+        @endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ $siteTheme }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <style>
+            :root {
+                --accent-gold: {{ $primaryColor }};
+                --accent-gold-hover: color-mix(in srgb, {{ $primaryColor }} 82%, #000000);
+                --accent-gold-bright: color-mix(in srgb, {{ $primaryColor }} 65%, #ffffff);
+                --accent-gold-subtle: color-mix(in srgb, {{ $primaryColor }} 12%, transparent);
+                --btn-primary-bg: {{ $btnBgColor }};
+                --btn-primary-text: {{ $btnTextColor }};
+                --bg-primary: {{ $bgPrimary }};
+                --text-primary: {{ $textPrimary }};
+            }
+        </style>
+
+        @php
+            $siteName = $settings['site_name'] ?? 'CODE2WORK';
 
             // Resolve page/event meta
             $metaTitle = $page['props']['page']['meta_title'] 
@@ -38,8 +62,8 @@
             $currentPath   = request()->getPathInfo();
             $canonicalUrl  = $canonicalBase . ($currentPath === '/' ? '' : $currentPath);
 
-            // Noindex logic for admin routes or when configured
-            $isAdminRoute = request()->is('admin*') || request()->is('login') || request()->is('register');
+            // Noindex logic for admin/student/auth routes or when configured
+            $isAdminRoute = request()->is('admin*') || request()->is('student*') || request()->is('login') || request()->is('register');
             $shouldNoindex = $isAdminRoute && (($settings['noindex_admin'] ?? '1') !== '0');
         @endphp
 
@@ -92,14 +116,18 @@
             <link rel="icon" href="/favicon.ico">
         @endif
 
+        @php
+            $gaId = $settings['google_analytics_id'] ?? '';
+            $isValidGa = preg_match('/^(G-[A-Z0-9]+|UA-\d+-\d+)$/i', $gaId) === 1;
+        @endphp
         <!-- Google Analytics 4 -->
-        @if(!empty($settings['google_analytics_id']))
-            <script async src="https://www.googletagmanager.com/gtag/js?id={{ $settings['google_analytics_id'] }}"></script>
+        @if($isValidGa)
+            <script async src="https://www.googletagmanager.com/gtag/js?id={{ $gaId }}"></script>
             <script>
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){dataLayer.push(arguments);}
                 gtag('js', new Date());
-                gtag('config', '{{ $settings['google_analytics_id'] }}');
+                gtag('config', @json($gaId));
             </script>
         @endif
 

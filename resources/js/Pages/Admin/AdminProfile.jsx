@@ -7,7 +7,7 @@ import {
     Mail, Shield, Bot, Key, Check
 } from 'lucide-react';
 
-const ACCENT = '#c5a880';
+const ACCENT = 'var(--accent-gold, #ff0000)';
 
 // ── Tab 1: Profile Info Form ───────────────────────────────────────────────────
 function ProfileInfoForm({ user }) {

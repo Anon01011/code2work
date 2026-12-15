@@ -1,90 +1,179 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import ThemeProvider from '@/Components/ThemeProvider';
+import BlockRenderer from '@/Components/BlockRenderer';
 import {
-    LayoutDashboard, Edit3, Plus, LogOut, User, Sparkles,
+    Edit3, Plus, LogOut, User, Terminal,
     Sliders, Layers, Menu, X, ChevronDown, Mail, Phone,
-    Share2, Globe, Heart, MapPin, ArrowRight, ExternalLink
+    MapPin, ArrowRight, GraduationCap, ShieldCheck, CheckCircle2
 } from 'lucide-react';
 
-import BlockRenderer from '@/Components/BlockRenderer';
+function formatDynamicCopyright(rawText, siteName) {
+    const year = String(new Date().getFullYear());
+    if (!rawText || !String(rawText).trim()) {
+        return `© ${year} ${siteName} Academy. All Rights Reserved.`;
+    }
+    return String(rawText)
+        .replace(/\{year\}/gi, year)
+        .replace(/©\s*\d{4}/, `© ${year}`);
+}
 
 export default function PublicLayout({ children, page }) {
-    const { settings, menus, flash, auth, headerPageId, footerPageId, headerBlocks, footerBlocks, headerWrapperStyles, footerWrapperStyles } = usePage().props;
+    const {
+        settings,
+        menus,
+        flash,
+        auth,
+        headerBlocks = [],
+        footerBlocks = [],
+        courses = [],
+    } = usePage().props;
     const { url } = usePage();
     const [showFlash, setShowFlash] = useState(true);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [openDropdown, setOpenDropdown] = useState(null);
+    const [mobileExpanded, setMobileExpanded] = useState({});
     const [scrolled, setScrolled] = useState(false);
     const headerRef = useRef(null);
 
-    const initialTheme = () => {
-        if (typeof window !== 'undefined') {
-            const stored = localStorage.getItem('lumira_theme');
-            if (stored) return stored;
-        }
-        return settings?.site_theme || 'light';
-    };
-    const [themeMode, setThemeMode] = useState(initialTheme);
-
-    useEffect(() => {
-        document.documentElement.setAttribute('data-theme', themeMode);
-        localStorage.setItem('lumira_theme', themeMode);
-    }, [themeMode]);
-
-    useEffect(() => {
-        if (settings?.site_theme) {
-            setThemeMode(settings.site_theme);
-        }
-    }, [settings?.site_theme]);
-
-    const dynamicThemeStyles = `
-        :root {
-            ${settings?.primary_color ? `--accent-gold: ${settings.primary_color}; --color-primary: ${settings.primary_color};` : ''}
-            ${settings?.global_text_color ? `--text-primary: ${settings.global_text_color};` : ''}
-            ${settings?.global_heading_color ? `--font-title-color: ${settings.global_heading_color};` : ''}
-            ${settings?.global_button_bg ? `--btn-primary-bg: ${settings.global_button_bg};` : ''}
-            ${settings?.global_button_text ? `--btn-primary-text: ${settings.global_button_text};` : ''}
-            ${settings?.global_bg_color ? `--bg-primary: ${settings.global_bg_color};` : ''}
-            ${settings?.h1_size ? `--h1-font-size: ${settings.h1_size};` : ''}
-            ${settings?.h2_size ? `--h2-font-size: ${settings.h2_size};` : ''}
-            ${settings?.h3_size ? `--h3-font-size: ${settings.h3_size};` : ''}
-            ${settings?.h4_size ? `--h4-font-size: ${settings.h4_size};` : ''}
-            ${settings?.h5_size ? `--h5-font-size: ${settings.h5_size};` : ''}
-            ${settings?.h6_size ? `--h6-font-size: ${settings.h6_size};` : ''}
-        }
-        h1, .h1 { font-size: var(--h1-font-size, 2.5rem); color: var(--font-title-color, inherit); }
-        h2, .h2, .section-title { font-size: var(--h2-font-size, 2rem); color: var(--font-title-color, inherit); }
-        h3, .h3 { font-size: var(--h3-font-size, 1.5rem); color: var(--font-title-color, inherit); }
-        h4, .h4 { font-size: var(--h4-font-size, 1.25rem); color: var(--font-title-color, inherit); }
-        h5, .h5 { font-size: var(--h5-font-size, 1.1rem); color: var(--font-title-color, inherit); }
-        h6, .h6 { font-size: var(--h6-font-size, 1.0rem); color: var(--font-title-color, inherit); }
-        .btn-primary { background: var(--btn-primary-bg, var(--accent-gold, #b8860b)) !important; color: var(--btn-primary-text, #ffffff) !important; }
-    `;
-
-
+    const newsletterForm = useForm({ email: '' });
 
     const currentPage = page || usePage().props.page;
-    const siteName = settings?.site_name || 'Lumira Media';
-    const siteTagline = settings?.site_tagline || 'Visuals That Elevate';
-    const email = settings?.contact_email || 'hello@lumiramedia.com';
-    const phone = settings?.contact_phone || '+1 (800) 555-0199';
-    const address = settings?.address || 'New York, NY 10001';
+    const siteName = settings?.site_name || 'CODE2WORK';
+    const siteTagline = settings?.site_tagline || 'From Code to Career';
+    const email = settings?.contact_email || 'admissions@code2work.io';
+    const phone = settings?.contact_phone || '+1 (800) 555-0248';
+    const address = settings?.address || '450 Mission Street, Suite 400, San Francisco, CA';
 
-    const headerMenuItems = menus?.header || [
+    const defaultHeaderMenu = [
         { label: 'Home', url: '/' },
+        {
+            label: 'Programs',
+            url: '/programs',
+            children: [
+                { label: 'Full Stack Development', url: '/programs/full-stack-development', description: '24-week React, Node, Java & SQL track' },
+                { label: 'Data Science', url: '/programs/data-science', description: '20-week Python, ML & Applied AI track' },
+                { label: 'Pricing & Scholarships', url: '/pricing-scholarships', description: 'Tuition plans, 0% EMI & up to 40% merit aid' },
+            ],
+        },
+        {
+            label: 'Experience',
+            url: '/learning-experience',
+            children: [
+                { label: 'How It Works', url: '/learning-experience/how-it-works', description: 'Weekly concept sprints & code reviews' },
+                { label: 'Live Projects', url: '/learning-experience/live-projects', description: 'Production codebases & team capstones' },
+                { label: 'Hybrid Learning', url: '/learning-experience/hybrid-learning', description: 'Live classes + flexible portal labs' },
+                { label: 'Mentors', url: '/learning-experience/mentors', description: 'Learn from senior engineers & data leads' },
+            ],
+        },
+        {
+            label: 'Career Support',
+            url: '/career-support',
+            children: [
+                { label: 'Career Preparation', url: '/career-support/career-preparation', description: 'Mock interviews & system design prep' },
+                { label: 'Resume Building', url: '/career-support/resume-building', description: 'ATS resumes & GitHub portfolio polish' },
+                { label: 'Student Success Stories', url: '/career-support/student-success-stories', description: 'Verified alumni placements & outcomes' },
+            ],
+        },
+        {
+            label: 'Resources',
+            url: '/learning-resources',
+            children: [
+                { label: 'Python', url: '/learning-resources/python', description: 'Backend scripting & Pandas' },
+                { label: 'JavaScript', url: '/learning-resources/javascript', description: 'ES2024 & async Node.js' },
+                { label: 'React', url: '/learning-resources/react', description: 'Hooks & UI architecture' },
+                { label: 'Java', url: '/learning-resources/java', description: 'OOP & Spring Boot APIs' },
+                { label: 'SQL', url: '/learning-resources/sql', description: 'CTEs, joins & indexing' },
+                { label: 'Data Science', url: '/learning-resources/data-science', description: 'ML modeling & MLOps' },
+                { label: 'Engineering Blog', url: '/blog', description: 'Articles & hiring deep dives' },
+                { label: 'Workshops & Demo Days', url: '/events', description: 'Free live clinics & demos' },
+            ],
+        },
+        {
+            label: 'About',
+            url: '/about',
+            children: [
+                { label: 'About Us', url: '/about', description: 'Mission, academy story & values' },
+                { label: 'Pricing & Scholarships', url: '/pricing-scholarships', description: 'Tuition tiers & financial aid' },
+                { label: 'Contact Admissions', url: '/contact', description: 'Schedule a 1-on-1 counselor call' },
+            ],
+        },
+    ];
+
+    const headerMenuItems = Array.isArray(menus?.header) && menus.header.length > 0 ? menus.header : defaultHeaderMenu;
+
+    const cleanUrl = (url || '/').split('?')[0];
+    const sectionSubNav = cleanUrl.startsWith('/programs') || cleanUrl === '/pricing-scholarships'
+        ? {
+            title: 'Programs & Tuition',
+            links: [
+                { label: 'All Programs', url: '/programs' },
+                { label: 'Full Stack Development', url: '/programs/full-stack-development' },
+                { label: 'Data Science & AI', url: '/programs/data-science' },
+                { label: 'Pricing & Scholarships', url: '/pricing-scholarships' },
+            ],
+        }
+        : cleanUrl.startsWith('/learning-experience')
+        ? {
+            title: 'Learning Experience',
+            links: [
+                { label: 'Overview', url: '/learning-experience' },
+                { label: 'How It Works', url: '/learning-experience/how-it-works' },
+                { label: 'Live Projects', url: '/learning-experience/live-projects' },
+                { label: 'Hybrid Learning', url: '/learning-experience/hybrid-learning' },
+                { label: 'Mentors', url: '/learning-experience/mentors' },
+            ],
+        }
+        : cleanUrl.startsWith('/career-support')
+        ? {
+            title: 'Career Support',
+            links: [
+                { label: 'Overview', url: '/career-support' },
+                { label: 'Career Preparation', url: '/career-support/career-preparation' },
+                { label: 'Resume Building', url: '/career-support/resume-building' },
+                { label: 'Student Success Stories', url: '/career-support/student-success-stories' },
+            ],
+        }
+        : cleanUrl.startsWith('/learning-resources') || cleanUrl.startsWith('/blog') || cleanUrl.startsWith('/events')
+        ? {
+            title: cleanUrl.startsWith('/learning-resources') ? 'Learning Library' : 'Resources & Community',
+            links: cleanUrl.startsWith('/learning-resources') ? [
+                { label: 'All Tracks', url: '/learning-resources' },
+                { label: 'Python', url: '/learning-resources/python' },
+                { label: 'JavaScript', url: '/learning-resources/javascript' },
+                { label: 'React', url: '/learning-resources/react' },
+                { label: 'Java', url: '/learning-resources/java' },
+                { label: 'SQL', url: '/learning-resources/sql' },
+                { label: 'Data Science', url: '/learning-resources/data-science' },
+            ] : [
+                { label: 'Learning Resources', url: '/learning-resources' },
+                { label: 'Engineering Blog', url: '/blog' },
+                { label: 'Workshops & Demo Days', url: '/events' },
+            ],
+        }
+        : cleanUrl === '/about' || cleanUrl === '/contact'
+        ? {
+            title: 'CODE2WORK Academy',
+            links: [
+                { label: 'About Us', url: '/about' },
+                { label: 'Pricing & Scholarships', url: '/pricing-scholarships' },
+                { label: 'Contact Admissions', url: '/contact' },
+            ],
+        }
+        : null;
+
+    const rawFooterMenu = Array.isArray(menus?.footer) && menus.footer.length > 0 ? menus.footer : [
+        { label: 'Programs', url: '/programs' },
+        { label: 'Full Stack Track', url: '/programs/full-stack-development' },
+        { label: 'Data Science & AI', url: '/programs/data-science' },
+        { label: 'Learning Resources', url: '/learning-resources' },
         { label: 'About Us', url: '/about' },
-        { label: 'Events', url: '/events' },
         { label: 'Contact', url: '/contact' },
     ];
-
-    const footerMenuItems = menus?.footer || [
-        { label: 'Home', url: '/' },
-        { label: 'About Us', url: '/about' },
-        { label: 'Events Portfolio', url: '/events' },
-        { label: 'Get in Touch', url: '/contact' },
-    ];
+    const footerMenuItems = rawFooterMenu.slice(0, 8);
 
     useEffect(() => {
-        const onScroll = () => setScrolled(window.scrollY > 40);
+        const onScroll = () => setScrolled(window.scrollY > 30);
         window.addEventListener('scroll', onScroll, { passive: true });
         return () => window.removeEventListener('scroll', onScroll);
     }, []);
@@ -97,496 +186,678 @@ export default function PublicLayout({ children, page }) {
         }
     }, [flash]);
 
-    // Close mobile menu on route change
-    useEffect(() => { setMobileOpen(false); }, [url]);
-
     const isActive = (itemUrl) => url === itemUrl || (itemUrl !== '/' && url.startsWith(itemUrl));
+    const isAdmin = Boolean(auth?.user?.is_admin);
+
+    useEffect(() => {
+        setMobileOpen(false);
+        setOpenDropdown(null);
+    }, [url]);
+
+    useEffect(() => {
+        const idx = headerMenuItems.findIndex(
+            item => Array.isArray(item.children) && item.children.some(sub => isActive(sub.url))
+        );
+        if (idx !== -1) {
+            setMobileExpanded(prev => ({ ...prev, [idx]: true }));
+        }
+    }, [url]);
+
+    useEffect(() => {
+        const handleOutside = (e) => {
+            if (headerRef.current && !headerRef.current.contains(e.target)) {
+                setOpenDropdown(null);
+                setMobileOpen(false);
+            }
+        };
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') {
+                setOpenDropdown(null);
+                setMobileOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('keydown', handleEsc);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('keydown', handleEsc);
+        };
+    }, []);
+
+    const handleNewsletterSubmit = (e) => {
+        e.preventDefault();
+        newsletterForm.post('/newsletter/subscribe', {
+            preserveScroll: true,
+            onSuccess: () => newsletterForm.reset(),
+        });
+    };
 
     return (
-        <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-primary, #fcfbfa)', color: 'var(--text-primary, #1a1a18)', fontFamily: 'var(--font-body)' }}>
-            <style>{dynamicThemeStyles}</style>
+        <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)', fontFamily: 'var(--font-body)' }}>
+            <ThemeProvider />
 
-            {/* ─── WordPress-Style Admin Toolbar ─── */}
-            {auth?.user && (
+            {/* ─── Admin-Only Sticky CMS Bar ─── */}
+            {isAdmin && (
                 <div style={{
-                    height: '38px', backgroundColor: '#1a1c20', color: '#f0f6fc',
+                    height: '38px', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f1f5f9',
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '0 1.25rem', fontSize: '0.78rem', fontWeight: 500,
+                    padding: '0 1rem', fontSize: '0.78rem', fontWeight: 500,
                     position: 'sticky', top: 0, zIndex: 99999,
-                    borderBottom: '1px solid #2c3338', gap: '1rem',
-                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+                    borderBottom: '1px solid #1e293b', gap: '1rem',
+                    overflowX: 'auto', whiteSpace: 'nowrap', scrollbarWidth: 'none',
                 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', overflow: 'hidden' }}>
-                        <Link href="/admin" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#c5a880', textDecoration: 'none', fontWeight: 700, fontSize: '0.82rem', flexShrink: 0 }}>
-                            <Sparkles size={14} color="#c5a880" /><span>Lumira Admin</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexShrink: 0 }}>
+                        <Link href="/admin" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold-bright)', textDecoration: 'none', fontWeight: 700, flexShrink: 0 }}>
+                            <ShieldCheck size={14} /><span>CODE2WORK Admin</span>
                         </Link>
-                        <div style={{ height: '14px', width: '1px', backgroundColor: '#3c434a', flexShrink: 0 }} />
+                        <div style={{ height: '14px', width: '1px', backgroundColor: '#334155', flexShrink: 0 }} />
                         {currentPage?.id ? (
-                            <>
-                                <a href={`/admin/pages/${currentPage.id}/edit`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#fff', textDecoration: 'none' }}>
-                                    <Edit3 size={13} color="#4ade80" /><span style={{ fontWeight: 600 }}>Edit Page ↗</span>
-                                </a>
-                                <div style={{ height: '14px', width: '1px', backgroundColor: '#3c434a', flexShrink: 0 }} />
-                                <Link href="/admin/menus" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#60a5fa', textDecoration: 'none' }}>
-                                    <Sliders size={13} color="#60a5fa" /><span style={{ fontWeight: 600 }}>Manage Menus ↗</span>
-                                </Link>
-                                <div style={{ height: '14px', width: '1px', backgroundColor: '#3c434a', flexShrink: 0 }} />
-                                <Link href="/admin/settings" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#f59e0b', textDecoration: 'none' }}>
-                                    <Sparkles size={13} color="#f59e0b" /><span style={{ fontWeight: 600 }}>Site Settings ↗</span>
-                                </Link>
-                            </>
+                            <a href={`/admin/pages/${currentPage.id}/edit`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#4ade80', textDecoration: 'none', fontWeight: 600 }}>
+                                <Edit3 size={13} /><span>Edit Page ↗</span>
+                            </a>
                         ) : (
-                            <Link href="/admin/pages" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#d0d7de', textDecoration: 'none' }}>
+                            <Link href="/admin/pages" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#cbd5e1', textDecoration: 'none' }}>
                                 <Layers size={13} /><span>Pages</span>
                             </Link>
                         )}
-                        <div style={{ height: '14px', width: '1px', backgroundColor: '#3c434a', flexShrink: 0 }} />
-                        <Link href="/admin/pages/create" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#d0d7de', textDecoration: 'none' }}>
-                            <Plus size={13} /><span>New Page</span>
-                        </Link>
-                        <Link href="/admin/menus" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#d0d7de', textDecoration: 'none' }}>
+                        <Link href="/admin/lms/students" style={{ color: '#cbd5e1', textDecoration: 'none' }}>LMS</Link>
+                        <Link href="/admin/blog" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Blog</Link>
+                        <Link href="/admin/menus" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#cbd5e1', textDecoration: 'none' }}>
                             <Sliders size={13} /><span>Menus</span>
                         </Link>
+                        <Link href="/admin/pages/create" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: '#cbd5e1', textDecoration: 'none' }}>
+                            <Plus size={13} /><span>New Page</span>
+                        </Link>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexShrink: 0 }}>
-                        <span style={{ color: '#8c8f94', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexShrink: 0 }}>
+                        <span className="c2w-admin-user-label" style={{ color: '#94a3b8', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                             <User size={12} /> <strong style={{ color: '#fff' }}>{auth.user.name}</strong>
                         </span>
-                        <Link href="/logout" method="post" as="button" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '0.75rem' }}>
+                        <Link href="/logout" method="post" as="button" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '0.75rem', padding: 0 }}>
                             <LogOut size={12} /> Log Out
                         </Link>
                     </div>
                 </div>
             )}
 
-            {/* ─── Static Luxury Header ─── */}
+            {/* ─── Main CODE2WORK Header (Dynamic Page-Builder Blocks or Simple Header) ─── */}
             {!currentPage?.hide_header && (
-                <header ref={headerRef} style={{
+                Array.isArray(headerBlocks) && headerBlocks.length > 0 ? (
+                    <header className="c2w-site-header" style={{ position: 'sticky', top: isAdmin ? '38px' : '0', zIndex: 9000 }}>
+                        <BlockRenderer blocks={headerBlocks} courses={courses} isPublic={true} />
+                    </header>
+                ) : (
+                <header ref={headerRef} className="c2w-site-header" style={{
                     position: 'sticky',
-                    top: auth?.user ? '38px' : '0',
+                    top: isAdmin ? '38px' : '0',
                     zIndex: 9000,
-                    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    backgroundColor: scrolled ? 'rgba(18, 18, 16, 0.96)' : 'rgba(18, 18, 16, 0.92)',
-                    backdropFilter: 'blur(20px)',
-                    WebkitBackdropFilter: 'blur(20px)',
-                    borderBottom: '1px solid rgba(197, 168, 128, 0.18)',
-                    boxShadow: scrolled ? '0 10px 30px rgba(0,0,0,0.5)' : 'none',
+                    transition: 'background 0.25s ease, box-shadow 0.25s ease',
+                    background: scrolled
+                        ? 'rgba(11, 17, 32, 0.96)'
+                        : '#0b1120',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                    boxShadow: scrolled ? '0 8px 24px rgba(2, 6, 23, 0.28)' : 'none',
                 }}>
-                    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '76px' }}>
-
-                        {/* Column 1: Brand Logo (Left) */}
-                        <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.7rem', flexShrink: 0 }}>
+                    {/* Clean Single-Row Simple Header */}
+                    <div className="c2w-header-inner" style={{
+                        maxWidth: '1320px', margin: '0 auto', padding: '0 clamp(1rem, 2.5vw, 2rem)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        height: '64px', gap: '1.25rem',
+                    }}>
+                        {/* Brand Logo */}
+                        <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
                             {settings?.header_logo ? (
-                                <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '42px', objectFit: 'contain' }} />
+                                <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '36px', maxWidth: '165px', objectFit: 'contain' }} />
                             ) : (
                                 <>
                                     <div style={{
-                                        width: '40px', height: '40px', borderRadius: '8px',
-                                        background: 'linear-gradient(135deg, #c5a880 0%, #8c734b 100%)',
+                                        width: '34px', height: '34px', borderRadius: '9px',
+                                        background: 'var(--brand-gradient)',
                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        fontWeight: 900, fontSize: '1.2rem', color: '#111110',
-                                        fontFamily: 'var(--font-title)', letterSpacing: '-0.02em',
-                                        boxShadow: '0 4px 14px rgba(197, 168, 128, 0.3)',
-                                    }}>L</div>
-                                    <div>
-                                        <div style={{ fontSize: '0.98rem', fontWeight: 800, letterSpacing: '0.18em', color: '#ffffff', fontFamily: 'var(--font-title)', lineHeight: 1 }}>
-                                            LUMIRA <span style={{ color: '#c5a880' }}>MEDIA</span>
-                                        </div>
-                                        <div style={{ fontSize: '0.6rem', color: '#c5a880', letterSpacing: '0.14em', textTransform: 'uppercase', marginTop: '2px', fontWeight: 600 }}>
-                                            {siteTagline}
-                                        </div>
+                                        color: '#ffffff', flexShrink: 0,
+                                    }}>
+                                        <Terminal size={17} strokeWidth={2.5} />
                                     </div>
+                                    <span style={{ fontSize: '1.02rem', fontWeight: 800, letterSpacing: '0.05em', color: '#ffffff', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap' }}>
+                                        CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK
+                                    </span>
                                 </>
                             )}
                         </Link>
 
-                        {/* Column 2: Navigation Links (Center) */}
-                        <nav style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }} className="desktop-nav-menu" aria-label="Main navigation">
+                        {/* Simple Flat Navigation */}
+                        <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.25rem', flex: 1, minWidth: 0 }} className="desktop-nav-menu" aria-label="Main navigation">
                             {headerMenuItems.map((item, idx) => {
-                                const active = isActive(item.url);
+                                const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                                const active = isActive(item.url) || (hasChildren && item.children.some(sub => isActive(sub.url)));
+                                const isOpen = openDropdown === idx;
+                                const alignRight = idx >= headerMenuItems.length - 2;
+
                                 return (
-                                    <Link
+                                    <div
                                         key={idx}
-                                        href={item.url}
-                                        style={{
-                                            padding: '0.5rem 1rem',
-                                            fontSize: '0.82rem',
-                                            fontWeight: 600,
-                                            letterSpacing: '0.06em',
-                                            textTransform: 'uppercase',
-                                            color: active ? '#c5a880' : '#ffffff',
-                                            textDecoration: 'none',
-                                            borderRadius: '4px',
-                                            transition: 'all 0.2s ease',
-                                            position: 'relative',
-                                            opacity: active ? 1 : 0.88,
-                                            borderBottom: active ? '2px solid #c5a880' : '2px solid transparent',
-                                        }}
-                                        onMouseEnter={e => { e.currentTarget.style.color = '#c5a880'; e.currentTarget.style.opacity = '1'; e.currentTarget.style.background = 'rgba(197, 168, 128, 0.08)'; }}
-                                        onMouseLeave={e => { e.currentTarget.style.color = active ? '#c5a880' : '#ffffff'; e.currentTarget.style.opacity = active ? '1' : '0.88'; e.currentTarget.style.background = 'transparent'; }}
+                                        style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+                                        onMouseEnter={() => hasChildren && setOpenDropdown(idx)}
+                                        onMouseLeave={() => hasChildren && setOpenDropdown(null)}
                                     >
-                                        {item.label}
-                                    </Link>
+                                        <div style={{
+                                            display: 'inline-flex', alignItems: 'center', borderRadius: '8px',
+                                            background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
+                                            transition: 'background 0.15s ease',
+                                        }}>
+                                            <Link
+                                                href={item.url}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center',
+                                                    padding: hasChildren ? '0.42rem 0.3rem 0.42rem 0.72rem' : '0.42rem 0.75rem',
+                                                    fontSize: '0.85rem', fontWeight: active ? 700 : 500,
+                                                    color: active ? 'var(--accent-gold-bright)' : '#e2e8f0',
+                                                    textDecoration: 'none', whiteSpace: 'nowrap',
+                                                }}
+                                            >
+                                                {item.label}
+                                            </Link>
+                                            {hasChildren && (
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Toggle ${item.label} submenu`}
+                                                    aria-expanded={isOpen}
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        setOpenDropdown(isOpen ? null : idx);
+                                                    }}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '0.42rem 0.5rem 0.42rem 0.1rem',
+                                                        color: active ? 'var(--accent-gold-bright)' : '#94a3b8',
+                                                        display: 'inline-flex', alignItems: 'center',
+                                                    }}
+                                                >
+                                                    <ChevronDown size={13} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {hasChildren && isOpen && (
+                                            <div
+                                                role="menu"
+                                                style={{
+                                                    position: 'absolute',
+                                                    top: '100%',
+                                                    left: alignRight ? 'auto' : 0,
+                                                    right: alignRight ? 0 : 'auto',
+                                                    minWidth: '235px',
+                                                    paddingTop: '0.45rem',
+                                                    zIndex: 9999,
+                                                }}
+                                            >
+                                                <div style={{
+                                                    backgroundColor: '#0f172a',
+                                                    border: '1px solid rgba(255,255,255,0.12)',
+                                                    borderRadius: '12px',
+                                                    padding: '0.4rem',
+                                                    boxShadow: '0 16px 36px rgba(2, 6, 23, 0.55)',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: '0.15rem',
+                                                }}>
+                                                    {item.children.map((sub, sIdx) => (
+                                                        <Link
+                                                            key={sIdx}
+                                                            href={sub.url}
+                                                            style={{
+                                                                display: 'block', padding: '0.5rem 0.75rem',
+                                                                borderRadius: '8px', textDecoration: 'none',
+                                                                fontSize: '0.82rem', fontWeight: isActive(sub.url) ? 700 : 500,
+                                                                color: isActive(sub.url) ? 'var(--accent-gold-bright)' : '#e2e8f0',
+                                                                background: isActive(sub.url) ? 'var(--accent-gold-subtle)' : 'transparent',
+                                                            }}
+                                                        >
+                                                            {sub.label}
+                                                        </Link>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
                                 );
                             })}
                         </nav>
 
-                        {/* Column 3: Actions & CTA Button (Right) */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }} className="desktop-nav-actions">
-                            {auth?.user && (
-                                <Link href="/admin" style={{
-                                    padding: '0.45rem 1rem',
-                                    background: 'rgba(197, 168, 128, 0.12)',
-                                    border: '1px solid rgba(197, 168, 128, 0.4)',
-                                    color: '#c5a880', borderRadius: '4px',
-                                    fontSize: '0.76rem', fontWeight: 700, letterSpacing: '0.06em',
-                                    textTransform: 'uppercase', textDecoration: 'none',
-                                    transition: 'all 0.2s',
+                        {/* Right Action CTA + Mobile Toggle */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }} className="desktop-nav-actions">
+                            <Link
+                                href="/contact"
+                                className="header-portal-cta"
+                                style={{
+                                    padding: '0.46rem 0.85rem',
+                                    border: '1px solid rgba(255,255,255,0.18)',
+                                    color: '#f8fafc', borderRadius: '8px',
+                                    fontSize: '0.78rem', fontWeight: 600,
+                                    textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                    whiteSpace: 'nowrap',
                                 }}
-                                    onMouseEnter={e => { e.currentTarget.style.background = 'rgba(197, 168, 128, 0.25)'; }}
-                                    onMouseLeave={e => { e.currentTarget.style.background = 'rgba(197, 168, 128, 0.12)'; }}
-                                >
-                                    Dashboard
-                                </Link>
-                            )}
-
-                            <Link href="/contact" style={{
-                                padding: '0.48rem 1.25rem',
-                                background: '#c5a880',
-                                color: '#111110', borderRadius: '4px',
-                                fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.06em',
-                                textTransform: 'uppercase', textDecoration: 'none',
-                                boxShadow: '0 4px 14px rgba(197, 168, 128, 0.25)',
-                                transition: 'transform 0.2s, box-shadow 0.2s, background 0.2s',
-                                display: 'flex', alignItems: 'center', gap: '0.35rem'
-                            }}
-                                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.background = '#d8b990'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(197, 168, 128, 0.4)'; }}
-                                onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.background = '#c5a880'; e.currentTarget.style.boxShadow = '0 4px 14px rgba(197, 168, 128, 0.25)'; }}
                             >
-                                Book Now <ArrowRight size={13} />
+                                <Phone size={13} />
+                                <span>Admissions</span>
                             </Link>
 
-                            {/* Mobile Hamburger Button */}
+                            <Link
+                                href={auth?.user ? (isAdmin ? '/admin' : '/student') : '/login'}
+                                className="header-portal-cta"
+                                style={{
+                                    padding: '0.48rem 0.95rem',
+                                    background: 'var(--btn-primary-bg, var(--brand-gradient))',
+                                    color: 'var(--btn-primary-text, #ffffff)', borderRadius: '8px',
+                                    fontSize: '0.78rem', fontWeight: 700,
+                                    textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                <GraduationCap size={14} />
+                                <span>{auth?.user ? (isAdmin ? 'Admin' : 'Portal') : 'Student Login'}</span>
+                            </Link>
+
                             <button
+                                type="button"
                                 onClick={() => setMobileOpen(v => !v)}
                                 aria-label="Toggle mobile menu"
+                                aria-expanded={mobileOpen}
                                 style={{
                                     display: 'none',
-                                    background: 'transparent', border: '1px solid rgba(197, 168, 128, 0.4)',
-                                    color: '#c5a880', borderRadius: '4px', padding: '0.4rem',
-                                    cursor: 'pointer', transition: 'all 0.2s',
+                                    background: 'rgba(255,255,255,0.08)',
+                                    border: '1px solid var(--accent-soft-border)',
+                                    color: 'var(--accent-gold-bright)', borderRadius: '8px', padding: '0.45rem',
+                                    cursor: 'pointer', alignItems: 'center', justifyContent: 'center',
                                 }}
                                 className="mobile-menu-toggle"
                             >
-                                {mobileOpen ? <X size={22} /> : <Menu size={22} />}
+                                {mobileOpen ? <X size={20} /> : <Menu size={20} />}
                             </button>
                         </div>
                     </div>
 
-                    {/* Mobile Dropdown Drawer */}
+                    {/* Mobile / Tablet Slide Drawer */}
                     <div style={{
-                        maxHeight: mobileOpen ? '500px' : '0',
-                        overflow: 'hidden',
-                        transition: 'max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
-                        background: '#121210',
-                        borderTop: mobileOpen ? '1px solid rgba(197,168,128,0.18)' : 'none',
+                        maxHeight: mobileOpen ? 'calc(100vh - 64px)' : '0',
+                        overflowY: mobileOpen ? 'auto' : 'hidden',
+                        transition: 'max-height 0.28s ease',
+                        background: '#0f172a',
+                        borderTop: mobileOpen ? '1px solid var(--accent-soft-border)' : 'none',
                     }}>
-                        <div style={{ padding: '1rem 2rem 1.5rem' }}>
-                            {headerMenuItems.map((item, idx) => (
+                        <div style={{ padding: '0.9rem 1.25rem 1.5rem', maxWidth: '680px', margin: '0 auto' }}>
+                            {headerMenuItems.map((item, idx) => {
+                                const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                                const expanded = !!mobileExpanded[idx];
+
+                                return (
+                                    <div key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                                            <Link
+                                                href={item.url}
+                                                style={{
+                                                    flex: 1, padding: '0.78rem 0.25rem',
+                                                    color: isActive(item.url) ? 'var(--accent-gold-bright)' : '#f8fafc',
+                                                    textDecoration: 'none', fontSize: '0.92rem', fontWeight: isActive(item.url) ? 700 : 600,
+                                                }}
+                                            >
+                                                {item.label}
+                                            </Link>
+                                            {hasChildren && (
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Expand ${item.label}`}
+                                                    onClick={() => setMobileExpanded(prev => ({ ...prev, [idx]: !prev[idx] }))}
+                                                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '6px', color: '#cbd5e1', padding: '0.38rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <ChevronDown size={16} style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                                                </button>
+                                            )}
+                                        </div>
+                                        {hasChildren && expanded && (
+                                            <div style={{ padding: '0.15rem 0 0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.3rem', borderLeft: '2px solid var(--accent-soft-border)', marginLeft: '0.35rem', marginBottom: '0.45rem' }}>
+                                                {item.children.map((sub, sIdx) => (
+                                                    <Link key={sIdx} href={sub.url} style={{ color: isActive(sub.url) ? 'var(--accent-gold-bright)' : '#cbd5e1', textDecoration: 'none', fontSize: '0.84rem', fontWeight: isActive(sub.url) ? 700 : 500, padding: '0.32rem 0.35rem', borderRadius: '6px', background: isActive(sub.url) ? 'var(--accent-gold-subtle)' : 'transparent' }}>
+                                                        → {sub.label}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                            <div style={{ display: 'flex', gap: '0.6rem', marginTop: '1rem', flexWrap: 'wrap' }}>
                                 <Link
-                                    key={idx}
-                                    href={item.url}
+                                    href={auth?.user ? (isAdmin ? '/admin' : '/student') : '/login'}
                                     style={{
-                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                        padding: '0.9rem 0',
-                                        color: isActive(item.url) ? '#c5a880' : '#ffffff',
-                                        textDecoration: 'none',
-                                        fontSize: '0.95rem', fontWeight: 600,
-                                        borderBottom: '1px solid rgba(255,255,255,0.06)',
-                                        transition: 'color 0.2s',
+                                        flex: 1, minWidth: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem',
+                                        padding: '0.78rem 1rem', background: 'var(--btn-primary-bg, var(--brand-gradient))',
+                                        color: 'var(--btn-primary-text, #ffffff)', borderRadius: '8px', fontWeight: 700, fontSize: '0.88rem', textDecoration: 'none',
                                     }}
                                 >
-                                    {item.label}
-                                    <ArrowRight size={15} style={{ opacity: 0.5 }} />
+                                    <GraduationCap size={16} />
+                                    {auth?.user ? (isAdmin ? 'Open Admin Panel' : 'Open Student Portal') : 'Student Login'}
                                 </Link>
-                            ))}
-                            <Link href="/contact" style={{
-                                marginTop: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
-                                padding: '0.75rem', background: '#c5a880',
-                                color: '#111110', borderRadius: '4px', fontWeight: 700, fontSize: '0.85rem',
-                                textTransform: 'uppercase', letterSpacing: '0.06em', textDecoration: 'none',
-                            }}>
-                                Book Now <ArrowRight size={14} />
-                            </Link>
+                                <Link
+                                    href="/contact"
+                                    style={{
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        padding: '0.78rem 1rem', border: '1px solid var(--accent-soft-border)',
+                                        color: 'var(--accent-gold-bright)', borderRadius: '8px', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none',
+                                    }}
+                                >
+                                    Contact Admissions
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </header>
+                )
             )}
 
             {/* ─── Flash Messages ─── */}
             {showFlash && (flash?.success || flash?.error) && (
                 <div style={{
-                    position: 'fixed', top: auth?.user ? '110px' : '80px', right: '1.5rem',
+                    position: 'fixed', top: isAdmin ? '120px' : '84px', right: '1.5rem',
                     zIndex: 9999, maxWidth: '420px', width: '90%',
                 }}>
                     <div style={{
-                        padding: '0.9rem 1.25rem',
-                        background: flash.success ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-                        border: `1px solid ${flash.success ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
-                        borderRadius: '10px', color: flash.success ? '#4ade80' : '#f87171',
+                        padding: '0.9rem 1.2rem',
+                        background: flash.success ? '#064e3b' : '#7f1d1d',
+                        border: `1px solid ${flash.success ? '#10b981' : '#ef4444'}`,
+                        borderRadius: '10px', color: '#ffffff',
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem',
-                        backdropFilter: 'blur(12px)', boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                        fontSize: '0.88rem', fontWeight: 500,
-                        animation: 'elemSlideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.28)', fontSize: '0.86rem', fontWeight: 500,
                     }}>
-                        <span>{flash.success || flash.error}</span>
-                        <button onClick={() => setShowFlash(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.7, fontSize: '1.1rem', lineHeight: 1, padding: '0 0.2rem' }}>×</button>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            {flash.success && <CheckCircle2 size={16} color="#34d399" />}
+                            {flash.success || flash.error}
+                        </span>
+                        <button onClick={() => setShowFlash(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#fff', fontSize: '1.1rem', lineHeight: 1 }}>×</button>
+                    </div>
+                </div>
+            )}
+
+            {/* ─── Sticky Section Sub-Header Bar ─── */}
+            {!currentPage?.hide_header && sectionSubNav && (
+                <div
+                    className="c2w-section-subheader"
+                    style={{
+                        position: 'sticky',
+                        top: isAdmin ? '102px' : '64px',
+                        zIndex: 8500,
+                        background: 'color-mix(in srgb, var(--bg-card) 92%, transparent)',
+                        backdropFilter: 'blur(14px)',
+                        WebkitBackdropFilter: 'blur(14px)',
+                        borderBottom: '1px solid var(--border-color)',
+                        boxShadow: scrolled ? '0 8px 24px rgba(15, 23, 42, 0.08)' : 'none',
+                        padding: '0.62rem 0',
+                        transition: 'box-shadow 0.2s ease',
+                    }}
+                >
+                    <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>
+                            {sectionSubNav.title}
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            {sectionSubNav.links.map(subLink => {
+                                const isSubActive = cleanUrl === subLink.url;
+                                return (
+                                    <Link
+                                        key={subLink.url}
+                                        href={subLink.url}
+                                        style={{
+                                            padding: '0.35rem 0.9rem',
+                                            borderRadius: '20px',
+                                            fontSize: '0.78rem',
+                                            fontWeight: isSubActive ? 700 : 600,
+                                            textDecoration: 'none',
+                                            background: isSubActive ? 'var(--btn-primary-bg, var(--accent-gold))' : 'var(--bg-primary)',
+                                            color: isSubActive ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-secondary)',
+                                            border: `1px solid ${isSubActive ? 'var(--accent-gold)' : 'var(--border-color)'}`,
+                                        }}
+                                    >
+                                        {subLink.label}
+                                    </Link>
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>
             )}
 
             {/* ─── Main Content ─── */}
-            <main style={{ flex: 1 }}>
+            <main id="main-content" style={{ flex: 1, minWidth: 0, overflowX: 'clip' }}>
                 {children}
             </main>
 
-            {/* ─── Static Luxury Footer ─── */}
+            {/* ─── CODE2WORK Footer (Dynamic Page-Builder Blocks or Refined 4-Col Footer) ─── */}
             {!currentPage?.hide_footer && (
+                Array.isArray(footerBlocks) && footerBlocks.length > 0 ? (
+                    <footer style={{ background: '#090e1a', borderTop: '1px solid rgba(255,255,255,0.08)', color: '#94a3b8' }}>
+                        <BlockRenderer blocks={footerBlocks} courses={courses} isPublic={true} />
+                        {!footerBlocks.some(b => b.type === 'footer_copyright') && (
+                            <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: '#060a13', padding: '1.15rem 2rem' }}>
+                                <div style={{ maxWidth: '1320px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.82rem', color: '#94a3b8' }}>
+                                    <span>{formatDynamicCopyright(settings?.footer_text, siteName)}</span>
+                                    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+                                        <Link href="/programs" style={{ color: '#94a3b8', textDecoration: 'none' }}>Programs</Link>
+                                        <Link href="/pricing-scholarships" style={{ color: '#94a3b8', textDecoration: 'none' }}>Scholarships</Link>
+                                        <Link href="/contact" style={{ color: '#94a3b8', textDecoration: 'none' }}>Contact Admissions</Link>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </footer>
+                ) : (
                 <footer style={{
-                    background: 'linear-gradient(180deg, #0e0d0b 0%, #080807 100%)',
-                    borderTop: '1px solid rgba(197, 168, 128, 0.15)',
-                    paddingTop: '4.5rem',
-                    color: '#aaa9a5',
+                    background: 'linear-gradient(180deg, #0b1120 0%, #050811 100%)',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    paddingTop: '2.75rem',
+                    color: '#94a3b8',
                 }}>
-                    {/* Footer Top Grid */}
-                    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 2rem 3.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '2.5rem 3rem' }}>
+                    {/* Sleek Top CTA Banner Strip */}
+                    <div style={{ maxWidth: '1320px', margin: '0 auto 2.75rem', padding: '0 clamp(1.25rem, 3vw, 2rem)' }}>
+                        <div style={{
+                            padding: '1.35rem 1.75rem',
+                            borderRadius: '16px',
+                            background: 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%)',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: '1rem',
+                        }}>
+                            <div>
+                                <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', marginBottom: '0.2rem' }}>
+                                    NEXT COHORT ADMISSIONS OPEN
+                                </div>
+                                <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#ffffff' }}>
+                                    Ready to turn real software engineering into your career?
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                                <Link
+                                    href="/contact"
+                                    style={{
+                                        padding: '0.6rem 1.15rem',
+                                        borderRadius: '9px',
+                                        background: 'var(--btn-primary-bg, var(--brand-gradient))',
+                                        color: 'var(--btn-primary-text, #ffffff)',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.4rem',
+                                    }}
+                                >
+                                    <span>Enroll / Talk to Advisor</span>
+                                    <ArrowRight size={14} />
+                                </Link>
+                                <Link
+                                    href={auth?.user ? (isAdmin ? '/admin' : '/student') : '/login'}
+                                    style={{
+                                        padding: '0.6rem 1.05rem',
+                                        borderRadius: '9px',
+                                        border: '1px solid rgba(255,255,255,0.18)',
+                                        color: '#f8fafc',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 600,
+                                        textDecoration: 'none',
+                                    }}
+                                >
+                                    {auth?.user ? (isAdmin ? 'Admin Panel' : 'Student Portal') : 'Student Login'}
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
 
-                        {/* Column 1: Brand Column */}
-                        <div style={{ gridColumn: 'span 1' }}>
-                            <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <div className="c2w-footer-grid" style={{ maxWidth: '1320px', margin: '0 auto', padding: '0 clamp(1.25rem, 3vw, 2rem) 2.75rem', display: 'grid', gridTemplateColumns: 'minmax(240px, 1.2fr) minmax(170px, 0.85fr) minmax(210px, 1fr) minmax(250px, 1.15fr)', gap: '2.25rem' }}>
+                        {/* Column 1: Brand & Social */}
+                        <div>
+                            <div style={{ marginBottom: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                                 {settings?.footer_logo ? (
-                                    <img src={settings.footer_logo} alt={siteName} style={{ maxHeight: '38px', objectFit: 'contain' }} />
+                                    <img src={settings.footer_logo} alt={siteName} style={{ maxHeight: '36px', objectFit: 'contain' }} />
                                 ) : (
                                     <>
                                         <div style={{
-                                            width: '36px', height: '36px', borderRadius: '7px',
-                                            background: 'linear-gradient(135deg, #c5a880, #8c734b)',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            fontWeight: 900, fontSize: '1.1rem', color: '#111110',
-                                            fontFamily: 'var(--font-title)',
-                                        }}>L</div>
+                                            width: '36px', height: '36px', borderRadius: '9px',
+                                            background: 'var(--brand-gradient)',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff',
+                                        }}>
+                                            <Terminal size={18} strokeWidth={2.5} />
+                                        </div>
                                         <div>
-                                            <div style={{ fontSize: '0.9rem', fontWeight: 800, letterSpacing: '0.18em', color: '#ffffff', fontFamily: 'var(--font-title)' }}>
-                                                LUMIRA <span style={{ color: '#c5a880' }}>MEDIA</span>
+                                            <div style={{ fontSize: '1rem', fontWeight: 800, letterSpacing: '0.06em', color: '#ffffff', fontFamily: 'var(--font-title)' }}>
+                                                CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK
+                                            </div>
+                                            <div style={{ fontSize: '0.6rem', color: '#94a3b8', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                                                {siteTagline}
                                             </div>
                                         </div>
                                     </>
                                 )}
                             </div>
-                            <p style={{ color: '#888885', fontSize: '0.88rem', lineHeight: 1.75, marginBottom: '1.5rem', maxWidth: '270px' }}>
-                                {settings?.footer_description || 'Creating dynamic visual productions and premium experiences that engage, captivate, and elevate your brand.'}
+                            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.65, marginBottom: '1.15rem', maxWidth: '295px' }}>
+                                {settings?.footer_description || 'CODE2WORK equips aspiring developers and data scientists with production coding skills, mentor reviews, and job placement support.'}
                             </p>
-
-                            {/* Social Links */}
                             {settings?.show_footer_social !== '0' && (
-                                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                                     {[
-                                        {
-                                            icon: (
-                                                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                                                    <path d="M18 2h-3a5 5 0 0 0 -5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                                                </svg>
-                                            ),
-                                            href: settings?.facebook_link || '#',
-                                            show: settings?.show_facebook_footer !== '0',
-                                            title: 'Facebook'
-                                        },
-                                        {
-                                            icon: (
-                                                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                                                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                                                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                                                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                                                </svg>
-                                            ),
-                                            href: settings?.instagram_link || '#',
-                                            show: settings?.show_instagram_footer !== '0',
-                                            title: 'Instagram'
-                                        },
-                                        {
-                                            icon: (
-                                                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                                                    <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
-                                                    <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
-                                                </svg>
-                                            ),
-                                            href: settings?.youtube_link || '#',
-                                            show: settings?.show_youtube_footer !== '0',
-                                            title: 'YouTube'
-                                        },
-                                        {
-                                            icon: (
-                                                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                                                    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-                                                    <rect x="2" y="9" width="4" height="12" />
-                                                    <circle cx="4" cy="4" r="2" />
-                                                </svg>
-                                            ),
-                                            href: settings?.linkedin_link || '#',
-                                            show: settings?.show_linkedin_footer !== '0',
-                                            title: 'LinkedIn'
-                                        },
-                                        {
-                                            icon: (
-                                                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                                                    <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z" />
-                                                </svg>
-                                            ),
-                                            href: settings?.twitter_link || '#',
-                                            show: settings?.show_twitter_footer !== '0',
-                                            title: 'Twitter'
-                                        },
-                                    ].filter(item => item.show).map(({ icon, href, title }) => (
-                                        <a key={title} href={href} target="_blank" rel="noopener noreferrer" aria-label={title} title={title} style={{
-                                            width: '36px', height: '36px', borderRadius: '6px',
-                                            border: '1px solid rgba(197,168,128,0.2)',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            color: '#aaa9a5', transition: 'all 0.25s',
-                                            textDecoration: 'none',
-                                        }}
-                                            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(197,168,128,0.12)'; e.currentTarget.style.color = '#c5a880'; e.currentTarget.style.borderColor = 'rgba(197,168,128,0.5)'; }}
-                                            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#aaa9a5'; e.currentTarget.style.borderColor = 'rgba(197,168,128,0.2)'; }}
-                                        >
-                                            {icon}
+                                        { label: 'LinkedIn', href: settings?.linkedin_link || settings?.linkedin },
+                                        { label: 'Instagram', href: settings?.instagram_link || settings?.instagram },
+                                        { label: 'YouTube', href: settings?.youtube_link || settings?.youtube },
+                                        { label: 'X', href: settings?.twitter_link || settings?.twitter },
+                                    ].filter(s => s.href).map(s => (
+                                        <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" style={{
+                                            padding: '0.32rem 0.65rem', borderRadius: '99px',
+                                            border: '1px solid rgba(255,255,255,0.14)',
+                                            background: 'rgba(255,255,255,0.04)',
+                                            color: '#e2e8f0', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none',
+                                        }}>
+                                            {s.label}
                                         </a>
                                     ))}
                                 </div>
                             )}
                         </div>
 
-                        {/* Column 2: Navigation */}
+                        {/* Column 2: Compact Quick Links (Proper Footer Menu) */}
                         <div>
-                            <h4 style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#c5a880', marginBottom: '1.25rem', fontFamily: 'var(--font-body)' }}>
-                                Quick Navigation
+                            <h4 style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', marginBottom: '0.95rem' }}>
+                                Quick Links
                             </h4>
-                            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
                                 {footerMenuItems.map((item, idx) => (
                                     <li key={idx}>
-                                        <Link href={item.url} style={{
-                                            color: '#888885', fontSize: '0.9rem', textDecoration: 'none',
-                                            display: 'flex', alignItems: 'center', gap: '0.4rem',
-                                            transition: 'color 0.2s',
-                                        }}
-                                            onMouseEnter={e => { e.currentTarget.style.color = '#c5a880'; }}
-                                            onMouseLeave={e => { e.currentTarget.style.color = '#888885'; }}
-                                        >
-                                            <ArrowRight size={13} style={{ opacity: 0.5, color: '#c5a880' }} />
-                                            {item.label}
+                                        <Link href={item.url} style={{ color: '#cbd5e1', fontSize: '0.84rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                                            <ArrowRight size={11} style={{ color: 'var(--accent-gold-bright)', opacity: 0.75, flexShrink: 0 }} />
+                                            <span>{item.label}</span>
                                         </Link>
                                     </li>
                                 ))}
                             </ul>
                         </div>
 
-                        {/* Column 3: Contact */}
+                        {/* Column 3: Admissions & Support */}
                         <div>
-                            <h4 style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#c5a880', marginBottom: '1.25rem', fontFamily: 'var(--font-body)' }}>
-                                Get in Touch
+                            <h4 style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', marginBottom: '0.95rem' }}>
+                                Admissions &amp; Campus
                             </h4>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                                <a href={`mailto:${email}`} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', color: '#888885', textDecoration: 'none', fontSize: '0.88rem', transition: 'color 0.2s', lineHeight: 1.5 }}
-                                    onMouseEnter={e => e.currentTarget.style.color = '#c5a880'}
-                                    onMouseLeave={e => e.currentTarget.style.color = '#888885'}
-                                >
-                                    <Mail size={15} style={{ marginTop: '2px', flexShrink: 0, color: '#c5a880' }} />
-                                    {email}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.84rem' }}>
+                                <a href={`mailto:${email}`} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#cbd5e1', textDecoration: 'none' }}>
+                                    <Mail size={14} style={{ color: 'var(--accent-gold-bright)', flexShrink: 0 }} /> {email}
                                 </a>
-                                <a href={`tel:${phone}`} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', color: '#888885', textDecoration: 'none', fontSize: '0.88rem', transition: 'color 0.2s', lineHeight: 1.5 }}
-                                    onMouseEnter={e => e.currentTarget.style.color = '#c5a880'}
-                                    onMouseLeave={e => e.currentTarget.style.color = '#888885'}
-                                >
-                                    <Phone size={15} style={{ marginTop: '2px', flexShrink: 0, color: '#c5a880' }} />
-                                    {phone}
+                                <a href={`tel:${phone}`} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#cbd5e1', textDecoration: 'none' }}>
+                                    <Phone size={14} style={{ color: 'var(--accent-gold-bright)', flexShrink: 0 }} /> {phone}
                                 </a>
-                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', color: '#888885', fontSize: '0.88rem', lineHeight: 1.5 }}>
-                                    <MapPin size={15} style={{ marginTop: '2px', flexShrink: 0, color: '#c5a880' }} />
-                                    {address}
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', color: '#94a3b8', lineHeight: 1.5 }}>
+                                    <MapPin size={14} style={{ color: 'var(--accent-gold-bright)', flexShrink: 0, marginTop: '3px' }} /> {address}
                                 </div>
                             </div>
                         </div>
 
-                        {/* Column 4: Newsletter */}
-                        <div>
-                            <h4 style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#c5a880', marginBottom: '1.25rem', fontFamily: 'var(--font-body)' }}>
-                                Stay Updated
+                        {/* Column 4: Carded Newsletter */}
+                        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.09)', borderRadius: '14px', padding: '1.25rem' }}>
+                            <h4 style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', margin: '0 0 0.55rem' }}>
+                                Weekly Tech Digest
                             </h4>
-                            <p style={{ color: '#888885', fontSize: '0.88rem', marginBottom: '1rem', lineHeight: 1.6 }}>
-                                Get exclusive event previews, behind-the-scenes content, and early access.
+                            <p style={{ color: '#94a3b8', fontSize: '0.81rem', marginBottom: '0.85rem', lineHeight: 1.5 }}>
+                                Free Python, React &amp; SQL guides, workshops, and scholarship alerts.
                             </p>
-                            <form onSubmit={e => e.preventDefault()} style={{ display: 'flex', gap: '0.5rem', flexDirection: 'column' }}>
+                            <form onSubmit={handleNewsletterSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                                 <input
                                     type="email"
-                                    placeholder="your@email.com"
+                                    required
+                                    value={newsletterForm.data.email}
+                                    onChange={e => newsletterForm.setData('email', e.target.value)}
+                                    placeholder="you@domain.com"
                                     style={{
-                                        padding: '0.65rem 0.9rem',
-                                        background: 'rgba(255,255,255,0.03)',
-                                        border: '1px solid rgba(197,168,128,0.2)',
-                                        borderRadius: '4px', color: '#fff',
-                                        fontSize: '0.85rem', outline: 'none',
-                                        transition: 'border-color 0.2s',
+                                        padding: '0.62rem 0.9rem',
+                                        background: 'rgba(15,23,42,0.7)',
+                                        border: '1px solid rgba(255,255,255,0.14)',
+                                        borderRadius: '8px', color: '#fff', fontSize: '0.84rem', outline: 'none',
                                     }}
-                                    onFocus={e => e.currentTarget.style.borderColor = 'rgba(197,168,128,0.6)'}
-                                    onBlur={e => e.currentTarget.style.borderColor = 'rgba(197,168,128,0.2)'}
                                 />
-                                <button type="submit" style={{
-                                    padding: '0.65rem',
-                                    background: '#c5a880',
-                                    color: '#111110', borderRadius: '4px',
-                                    border: 'none', fontWeight: 700, fontSize: '0.8rem',
-                                    letterSpacing: '0.08em', textTransform: 'uppercase',
-                                    cursor: 'pointer', transition: 'opacity 0.2s',
-                                }}
-                                    onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
-                                    onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+                                {newsletterForm.errors.email && (
+                                    <span style={{ color: '#f87171', fontSize: '0.75rem' }}>{newsletterForm.errors.email}</span>
+                                )}
+                                <button
+                                    type="submit"
+                                    disabled={newsletterForm.processing}
+                                    style={{
+                                        padding: '0.64rem',
+                                        background: 'var(--btn-primary-bg, var(--brand-gradient))',
+                                        color: 'var(--btn-primary-text, #ffffff)', borderRadius: '8px', border: 'none',
+                                        fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer',
+                                    }}
                                 >
-                                    Subscribe
+                                    {newsletterForm.processing ? 'Subscribing...' : 'Subscribe Free'}
                                 </button>
                             </form>
                         </div>
                     </div>
 
-                    {/* Footer Bottom Copyright Bar */}
-                    <div style={{
-                        borderTop: '1px solid rgba(255,255,255,0.06)',
-                        padding: '1.25rem 2rem',
-                    }}>
-                        <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                            <p style={{ color: '#666663', fontSize: '0.8rem', margin: 0 }}>
-                                {settings?.footer_text || `© ${new Date().getFullYear()} ${siteName}. All Rights Reserved.`}
-                            </p>
-                            <p style={{ color: '#666663', fontSize: '0.78rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-
-                                <span style={{ opacity: 0.5 }}>•</span>
-                                <span>Built with</span>
-                                <Heart size={12} style={{ color: '#c5a880' }} />
-                                <span>by the FST QATAR </span>
-                            </p>
+                    {/* Dedicated Bottom Footer Bar with Dynamic Year & All Rights Reserved */}
+                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: '#03060c', padding: '1.1rem clamp(1.25rem, 3vw, 2rem)' }}>
+                        <div style={{ maxWidth: '1320px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.8rem', color: '#94a3b8' }}>
+                            <span>{formatDynamicCopyright(settings?.footer_text, siteName)}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+                                <Link href="/blog" style={{ color: '#94a3b8', textDecoration: 'none' }}>Blog</Link>
+                                <Link href="/events" style={{ color: '#94a3b8', textDecoration: 'none' }}>Workshops</Link>
+                                <Link href="/pricing-scholarships" style={{ color: '#94a3b8', textDecoration: 'none' }}>Scholarships</Link>
+                                <Link href="/contact" style={{ color: '#94a3b8', textDecoration: 'none' }}>Admissions</Link>
+                            </div>
                         </div>
                     </div>
                 </footer>
+                )
             )}
-
-            {/* Responsive styles injected inline */}
-            <style>{`
-                @media (max-width: 868px) {
-                    .mobile-menu-toggle { display: flex !important; }
-                    .desktop-nav-menu { display: none !important; }
-                    .desktop-nav-actions a:not(.mobile-menu-toggle) { display: none !important; }
-                }
-                @media (min-width: 869px) {
-                    .mobile-menu-toggle { display: none !important; }
-                }
-            `}</style>
         </div>
     );
 }

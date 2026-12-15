@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import DOMPurify from 'dompurify';
 
 import {
@@ -7,8 +7,221 @@ import {
     Music, Calendar, MapPin, User, CheckCircle2, ArrowRight,
     ChevronRight, Clock, Mail, Phone, Share2, Heart, Sliders,
     Layers, Search, Plus, ExternalLink, X, ChevronDown, Check,
-    Quote, Tag, TrendingUp, Ticket
+    Quote, Tag, TrendingUp, Ticket, GraduationCap, BookOpen, Code2, FileCode2
 } from 'lucide-react';
+
+function CourseEnrollModal({
+    open,
+    onClose,
+    courses = [],
+    initialCourse = null,
+    modalTitle = '',
+    modalSubtitle = '',
+    contactPhone = '+1 (800) 555-0248',
+    contactEmail = 'admissions@code2work.io',
+}) {
+    const defaultCourseId = initialCourse?.id ? String(initialCourse.id) : (courses[0]?.id ? String(courses[0].id) : '');
+    const { data, setData, post, processing, errors, reset, wasSuccessful } = useForm({
+        name: '',
+        email: '',
+        phone: '',
+        course_id: defaultCourseId,
+        subject: initialCourse?.title ? `Course Enrollment & Details Inquiry — ${initialCourse.title}` : 'Course Enrollment & Details Inquiry',
+        message: initialCourse?.title
+            ? `Hi Admissions team, please send me the full syllabus, upcoming cohort dates, and enrollment steps for ${initialCourse.title}.`
+            : 'Hi Admissions team, please contact me with course details and enrollment guidance.',
+    });
+
+    React.useEffect(() => {
+        if (!open) return;
+        const cid = initialCourse?.id ? String(initialCourse.id) : (courses[0]?.id ? String(courses[0].id) : '');
+        const chosen = courses.find(c => String(c.id) === cid) || initialCourse;
+        setData(prev => ({
+            ...prev,
+            course_id: cid,
+            subject: chosen?.title ? `Course Enrollment & Details Inquiry — ${chosen.title}` : prev.subject,
+            message: chosen?.title
+                ? `Hi Admissions team, please send me the full syllabus, upcoming cohort dates, and enrollment steps for ${chosen.title}.`
+                : prev.message,
+        }));
+    }, [open, initialCourse?.id]);
+
+    if (!open) return null;
+
+    const selectedCourse = courses.find(c => String(c.id) === String(data.course_id)) || initialCourse;
+    const safePhoneHref = `tel:${String(contactPhone || '+18005550248').replace(/[^0-9+]/g, '')}`;
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        post('/contact/submit', {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset('name', 'email', 'phone');
+            },
+        });
+    };
+
+    return (
+        <div
+            role="dialog"
+            aria-modal="true"
+            onClick={onClose}
+            style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(2, 6, 23, 0.72)',
+                backdropFilter: 'blur(5px)',
+                zIndex: 99999,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '1rem',
+                overflowY: 'auto',
+            }}
+        >
+            <div
+                onClick={e => e.stopPropagation()}
+                style={{
+                    width: '100%',
+                    maxWidth: '820px',
+                    maxHeight: '92vh',
+                    overflowY: 'auto',
+                    background: 'var(--bg-card, #ffffff)',
+                    color: 'var(--text-primary, #0f172a)',
+                    border: '1px solid var(--border-color, #e2e8f0)',
+                    borderRadius: '18px',
+                    padding: '1.65rem',
+                    boxShadow: '0 25px 60px rgba(2, 6, 23, 0.45)',
+                }}
+            >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem' }}>
+                    <div>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--accent-gold, #ff0000)' }}>
+                            COURSE DETAILS &amp; ADMISSIONS ENQUIRY
+                        </span>
+                        <h3 style={{ margin: '0.2rem 0 0', fontSize: '1.35rem', fontWeight: 800, fontFamily: 'var(--font-title)' }}>
+                            {modalTitle || (selectedCourse ? `Enroll in ${selectedCourse.title}` : 'Request Course Details & Enrollment')}
+                        </h3>
+                        <p style={{ margin: '0.3rem 0 0', fontSize: '0.84rem', color: 'var(--text-secondary, #475569)' }}>
+                            {modalSubtitle || 'Submit your details below. Your inquiry will be emailed to our admissions team and saved for enrollment assignment.'}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close enrollment form"
+                        style={{ background: 'transparent', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: '0.4rem', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: selectedCourse ? 'minmax(230px, 0.9fr) 1.25fr' : '1fr', gap: '1.35rem', alignItems: 'start' }} className="c2w-template-customizer-grid">
+                    {selectedCourse && (
+                        <div style={{ background: 'var(--hero-surface, #0f172a)', color: '#f8fafc', borderRadius: '14px', padding: '1.25rem', border: '1px solid rgba(255,255,255,0.1)' }}>
+                            <div style={{ fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--accent-gold-bright, #34d399)', marginBottom: '0.3rem' }}>
+                                {selectedCourse.category}
+                            </div>
+                            <h4 style={{ margin: '0 0 0.65rem', fontSize: '1.08rem', fontWeight: 800, color: '#ffffff' }}>
+                                {selectedCourse.title}
+                            </h4>
+                            <p style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.55, margin: '0 0 0.9rem' }}>
+                                {selectedCourse.description}
+                            </p>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.8rem', color: '#e2e8f0', marginBottom: '1rem' }}>
+                                <div><Clock size={13} style={{ verticalAlign: 'middle', marginRight: '0.35rem', color: 'var(--accent-gold-bright)' }} /> Duration: <strong>{selectedCourse.duration}</strong></div>
+                                <div><Layers size={13} style={{ verticalAlign: 'middle', marginRight: '0.35rem', color: 'var(--accent-gold-bright)' }} /> {selectedCourse.total_lessons} Lessons • {selectedCourse.level}</div>
+                                <div><User size={13} style={{ verticalAlign: 'middle', marginRight: '0.35rem', color: 'var(--accent-gold-bright)' }} /> Faculty: {selectedCourse.instructor_name}</div>
+                            </div>
+                            {Array.isArray(selectedCourse.modules) && selectedCourse.modules.length > 0 && (
+                                <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: '0.75rem' }}>
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#94a3b8', marginBottom: '0.4rem' }}>Key Modules</div>
+                                    {selectedCourse.modules.slice(0, 4).map((m, i) => (
+                                        <div key={i} style={{ fontSize: '0.76rem', color: '#cbd5e1', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                            <CheckCircle2 size={12} color="#10b981" style={{ flexShrink: 0 }} /> <span>{m}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.78rem' }}>
+                                <a href={safePhoneHref} style={{ color: 'var(--accent-gold-bright, #34d399)', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                    <Phone size={13} /> Call Admissions: {contactPhone}
+                                </a>
+                                <span style={{ color: '#94a3b8', fontSize: '0.74rem' }}>Notifies {contactEmail}</span>
+                            </div>
+                        </div>
+                    )}
+
+                    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                        {wasSuccessful && (
+                            <div style={{ padding: '0.75rem 0.9rem', borderRadius: '10px', background: 'rgba(16,185,129,0.12)', border: '1px solid #10b981', color: '#065f46', fontSize: '0.82rem', fontWeight: 600 }}>
+                                Inquiry received! An email has been dispatched to our admissions team ({contactEmail}) and your enrollment request is queued.
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="form-label">Full Name *</label>
+                            <input type="text" required className="form-control" value={data.name} onChange={e => setData('name', e.target.value)} placeholder="Your full name" />
+                            {errors.name && <div style={{ color: 'var(--error)', fontSize: '0.76rem' }}>{errors.name}</div>}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                            <div>
+                                <label className="form-label">Email Address *</label>
+                                <input type="email" required className="form-control" value={data.email} onChange={e => setData('email', e.target.value)} placeholder="you@example.com" />
+                                {errors.email && <div style={{ color: 'var(--error)', fontSize: '0.76rem' }}>{errors.email}</div>}
+                            </div>
+                            <div>
+                                <label className="form-label">Phone Number *</label>
+                                <input type="text" required className="form-control" value={data.phone} onChange={e => setData('phone', e.target.value)} placeholder="+1 (555) 012-3456" />
+                                {errors.phone && <div style={{ color: 'var(--error)', fontSize: '0.76rem' }}>{errors.phone}</div>}
+                            </div>
+                        </div>
+
+                        {courses.length > 0 && (
+                            <div>
+                                <label className="form-label">Select Course Program *</label>
+                                <select
+                                    className="form-control"
+                                    value={data.course_id}
+                                    onChange={e => {
+                                        const cid = e.target.value;
+                                        const c = courses.find(item => String(item.id) === cid);
+                                        setData(prev => ({
+                                            ...prev,
+                                            course_id: cid,
+                                            subject: c ? `Course Enrollment & Details Inquiry — ${c.title}` : prev.subject,
+                                        }));
+                                    }}
+                                >
+                                    <option value="">General Program Guidance</option>
+                                    {courses.map(c => (
+                                        <option key={c.id} value={c.id}>{c.title} ({c.duration})</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="form-label">Enrollment Questions / Preferred Batch</label>
+                            <textarea rows={3} required className="form-control" value={data.message} onChange={e => setData('message', e.target.value)} />
+                            {errors.message && <div style={{ color: 'var(--error)', fontSize: '0.76rem' }}>{errors.message}</div>}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap', paddingTop: '0.25rem' }}>
+                            <a href={safePhoneHref} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', textDecoration: 'none' }}>
+                                <Phone size={13} /> Call Now
+                            </a>
+                            <button type="submit" disabled={processing} className="btn btn-primary" style={{ flex: 1, minWidth: '200px' }}>
+                                {processing ? 'Sending Inquiry...' : 'Submit Enrollment Inquiry'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 // Icon Map helper for icon_box
 const ICON_MAP = {
@@ -62,6 +275,8 @@ export default function BlockRenderer({
     blocks,
     featuredEvents,
     events,
+    courses,
+    latestPosts,
     filters,
     contactForm,
     onSearchChange,
@@ -73,13 +288,41 @@ export default function BlockRenderer({
     onSelectWidget = null,
     selectedWidgetId = null
 }) {
-    const { settings } = usePage().props;
+    const pageProps = usePage().props;
+    const { settings, auth } = pageProps;
+    const liveCourses = Array.isArray(courses) ? courses : (pageProps.courses || []);
+    const liveInstructors = Array.isArray(pageProps.instructors) ? pageProps.instructors : [];
+    const livePosts = Array.isArray(latestPosts) ? latestPosts : (pageProps.latestPosts || []);
+    const liveFeaturedEvents = Array.isArray(featuredEvents) ? featuredEvents : (pageProps.featuredEvents || []);
+    const liveMaterials = pageProps.materials || [];
+    const liveSelectedCourse = pageProps.selectedCourse || null;
+    const liveSectionSlug = pageProps.sectionSlug || null;
+    const liveActiveTopic = pageProps.activeTopic || null;
 
     // Keep track of expanded FAQ questions. Key format: `${blockId}-${itemIndex}`
     const [expandedFaqs, setExpandedFaqs] = useState({});
 
     // Slide index state: key format: `${blockId}`
     const [slideIndices, setSlideIndices] = useState({});
+
+    // Interactive Course Details & Enrollment Inquiry Modal state
+    const [enrollModal, setEnrollModal] = useState({
+        open: false,
+        course: null,
+        modalTitle: '',
+        modalSubtitle: '',
+        phone: '',
+    });
+
+    const openEnrollModal = (courseObj = null, opts = {}) => {
+        setEnrollModal({
+            open: true,
+            course: courseObj || liveSelectedCourse || liveCourses[0] || null,
+            modalTitle: opts.modalTitle || '',
+            modalSubtitle: opts.modalSubtitle || '',
+            phone: opts.phone || '',
+        });
+    };
 
     if (!blocks || !Array.isArray(blocks)) return null;
 
@@ -207,7 +450,7 @@ export default function BlockRenderer({
                 if (styles.box_shadow === 'subtle') boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
                 else if (styles.box_shadow === 'deep') boxShadow = '0 20px 50px rgba(0,0,0,0.6)';
                 else if (styles.box_shadow === 'glass') boxShadow = '0 8px 32px 0 rgba(0,0,0,0.37)';
-                else if (styles.box_shadow === 'glow') boxShadow = '0 0 25px rgba(197,168,128,0.35)';
+                else if (styles.box_shadow === 'glow') boxShadow = '0 0 25px var(--accent-soft-border)';
 
                 const fontFamily = styles.font_family === 'serif' ? 'var(--font-title, serif)' : styles.font_family === 'mono' ? 'monospace' : styles.font_family === 'sans' ? 'sans-serif' : 'inherit';
 
@@ -242,19 +485,21 @@ export default function BlockRenderer({
                 const hasCustomTextColor = !!(styles.text_color && styles.text_color !== 'inherit');
                 const userTextColor = hasCustomTextColor ? styles.text_color : null;
 
+                const isDefaultTransparent = resolvedBgColor === 'transparent' && !styles.bg_image && !styles.bg_gradient;
+
                 const resolvedTextColor = userTextColor
                     ? userTextColor
-                    : (isDarkBlockBg ? '#fcfbfa' : '#1a1a18');
+                    : (isDarkBlockBg ? '#fcfbfa' : (isDefaultTransparent ? 'var(--text-primary)' : '#0f172a'));
 
                 const primaryColor = userTextColor
                     ? userTextColor
-                    : (isDarkBlockBg ? '#fcfbfa' : '#1a1a18');
+                    : (isDarkBlockBg ? '#fcfbfa' : (isDefaultTransparent ? 'var(--text-primary)' : '#0f172a'));
 
                 const secondaryColor = userTextColor
                     ? (userTextColor.startsWith('#') && userTextColor.length === 7 ? `${userTextColor}cc` : userTextColor)
-                    : (isDarkBlockBg ? '#c5bda8' : '#5f5a4e');
+                    : (isDarkBlockBg ? '#cbd5e1' : (isDefaultTransparent ? 'var(--text-secondary)' : '#475569'));
 
-                const borderColor = isDarkBlockBg ? '#3b3520' : 'var(--border-color, #e6e4df)';
+                const borderColor = isDarkBlockBg ? 'rgba(255,255,255,0.14)' : 'var(--border-color, #e2e8f0)';
 
                 const resolvedBgPosition = styles.bg_position === 'custom'
                     ? `${styles.bg_pos_x !== undefined ? styles.bg_pos_x : 50}% ${styles.bg_pos_y !== undefined ? styles.bg_pos_y : 50}%`
@@ -381,12 +626,12 @@ export default function BlockRenderer({
 
                                                         <div>
                                                             {colTitle && (
-                                                                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--accent-gold, #c5a880)', marginBottom: '0.5rem', fontFamily: 'var(--font-title)' }}>
+                                                                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: '0.5rem', fontFamily: 'var(--font-title)' }}>
                                                                     {colTitle}
                                                                 </h3>
                                                             )}
                                                             {colText && (
-                                                                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary, #ccc)', lineHeight: 1.6, marginBottom: '1rem' }}>
+                                                                <p style={{ fontSize: '0.9rem', color: secondaryColor, lineHeight: 1.6, marginBottom: '1rem' }}>
                                                                     {colText}
                                                                 </p>
                                                             )}
@@ -404,12 +649,12 @@ export default function BlockRenderer({
                                                                 alignItems: 'center',
                                                                 justifyContent: 'center',
                                                                 minHeight: '120px',
-                                                                border: '2px dashed rgba(197,168,128,0.25)',
+                                                                border: '2px dashed var(--accent-soft-border)',
                                                                 borderRadius: '6px',
                                                                 padding: '1rem',
                                                                 textAlign: 'center',
-                                                                background: 'rgba(197,168,128,0.02)',
-                                                                color: 'var(--accent-gold, #c5a880)',
+                                                                background: 'var(--accent-gold-subtle)',
+                                                                color: 'var(--accent-gold)',
                                                                 transition: 'all 0.2s',
                                                                 cursor: 'pointer'
                                                             }}
@@ -418,7 +663,7 @@ export default function BlockRenderer({
                                                                 width: '34px',
                                                                 height: '34px',
                                                                 borderRadius: '50%',
-                                                                border: '1.5px solid var(--accent-gold, #c5a880)',
+                                                                border: '1.5px solid var(--accent-gold)',
                                                                 display: 'flex',
                                                                 alignItems: 'center',
                                                                 justifyContent: 'center',
@@ -445,7 +690,7 @@ export default function BlockRenderer({
 
                         case 'hero': {
                             const hasBgImg = !!styles.bg_image;
-                            const badgeText = block.data.badge || 'LUXURY EVENT PRODUCTION';
+                            const badgeText = block.data.badge || 'CODE2WORK • TECH ACADEMY';
                             return (
                                 <div className="container" style={{ position: 'relative', zIndex: 2, textAlign: styles.align || 'center', maxWidth: '1050px', margin: '0 auto' }}>
                                     {badgeText && (
@@ -455,15 +700,15 @@ export default function BlockRenderer({
                                             gap: '0.55rem',
                                             padding: '0.45rem 1.25rem',
                                             borderRadius: '30px',
-                                            background: hasBgImg ? 'rgba(255, 255, 255, 0.12)' : 'rgba(184, 134, 11, 0.12)',
+                                            background: hasBgImg ? 'rgba(255, 255, 255, 0.12)' : 'var(--accent-gold-subtle)',
                                             backdropFilter: 'blur(12px)',
-                                            border: hasBgImg ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid rgba(184, 134, 11, 0.35)',
-                                            color: hasBgImg ? '#ffffff' : '#b8860b',
-                                            fontSize: '0.78rem',
+                                            border: hasBgImg ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid var(--accent-soft-border)',
+                                            color: hasBgImg ? '#ffffff' : (isDarkBlockBg ? 'var(--accent-gold-bright)' : 'var(--accent-gold)'),
+                                            fontSize: '0.76rem',
                                             fontWeight: 700,
                                             letterSpacing: '0.12em',
                                             textTransform: 'uppercase',
-                                            marginBottom: '1.75rem',
+                                            marginBottom: '1.5rem',
                                             boxShadow: '0 4px 20px rgba(0,0,0,0.15)'
                                         }}>
                                             <Sparkles size={14} className="spin-slow" />
@@ -471,11 +716,11 @@ export default function BlockRenderer({
                                         </div>
                                     )}
                                     <h1 className="hero-title" style={{
-                                        fontFamily: 'var(--font-title, "Cormorant Garamond", serif)',
-                                        fontSize: 'clamp(2.6rem, 5vw, 4.8rem)',
-                                        fontWeight: 700,
-                                        lineHeight: 1.1,
-                                        letterSpacing: '-0.01em',
+                                        fontFamily: 'var(--font-title)',
+                                        fontSize: 'clamp(2.3rem, 4.6vw, 4.1rem)',
+                                        fontWeight: 800,
+                                        lineHeight: 1.12,
+                                        letterSpacing: '-0.02em',
                                         color: hasBgImg ? '#ffffff' : primaryColor,
                                         textShadow: hasBgImg ? '0 2px 24px rgba(0, 0, 0, 0.85)' : 'none',
                                         marginBottom: '1.25rem'
@@ -607,8 +852,8 @@ export default function BlockRenderer({
                                                             <img src={event.image_path} alt={event.title} className="event-card-img" />
                                                         ) : (
                                                             <div className="event-card-placeholder">
-                                                                <Calendar size={28} style={{ marginBottom: '0.4rem', color: 'var(--accent-gold, #b8860b)' }} />
-                                                                <span>LUMIRA PRODUCTION</span>
+                                                                <Calendar size={28} style={{ marginBottom: '0.4rem', color: 'var(--accent-gold)' }} />
+                                                                <span>CODE2WORK WORKSHOP</span>
                                                             </div>
                                                         )}
                                                         <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: isDarkBlockBg ? '#161107' : 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${isDarkBlockBg ? '#3b3520' : 'rgba(184,134,11,0.3)'}`, padding: '0.3rem 0.7rem', borderRadius: '20px', fontSize: '0.72rem', color: 'var(--accent-gold, #b8860b)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
@@ -646,13 +891,13 @@ export default function BlockRenderer({
                             const textPrimary = isDark ? '#fcfbfa' : '#1a1612';
                             const textSecond = isDark ? 'rgba(252,251,250,0.68)' : '#4a4540';
                             const cardBg = isDark ? 'rgba(255,255,255,0.05)' : '#ffffff';
-                            const cardBorder = isDark ? 'rgba(214,194,154,0.18)' : '#e8e4dd';
-                            const iconBg = isDark ? 'rgba(177,97,67,0.18)' : 'rgba(177,97,67,0.08)';
-                            const iconColor = '#b16143';
-                            const inputBg = isDark ? 'rgba(255,255,255,0.07)' : '#f9f7f4';
-                            const inputBorder = isDark ? 'rgba(214,194,154,0.2)' : '#ddd9d3';
-                            const accentGold = '#D6C29A';
-                            const burn = '#b16143';
+                            const cardBorder = isDark ? 'var(--accent-soft-border)' : 'var(--border-color, #e2e8f0)';
+                            const iconBg = 'var(--accent-gold-subtle)';
+                            const iconColor = 'var(--accent-gold)';
+                            const inputBg = isDark ? 'rgba(255,255,255,0.07)' : 'var(--bg-secondary, #f4f4f5)';
+                            const inputBorder = isDark ? 'var(--accent-soft-border)' : 'var(--border-color, #e2e8f0)';
+                            const accentGold = 'var(--accent-gold-bright)';
+                            const burn = 'var(--accent-gold)';
 
                             const contactItems = [
                                 block.data.address ? { icon: <MapPin size={18} />, label: 'Headquarters', value: block.data.address } : null,
@@ -739,20 +984,46 @@ export default function BlockRenderer({
                                                     {block.data.form_subtitle && (
                                                         <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.82rem', color: textSecond, margin: '0 0 1.75rem', fontWeight: 300 }}>{block.data.form_subtitle}</p>
                                                     )}
-                                                    <form onSubmit={e => { e.preventDefault(); alert('Thank you! Your inquiry has been submitted.'); }}>
+                                                    <form onSubmit={e => {
+                                                        e.preventDefault();
+                                                        const fd = new FormData(e.currentTarget);
+                                                        router.post('/contact/submit', {
+                                                            name: fd.get('name'),
+                                                            email: fd.get('email'),
+                                                            phone: fd.get('phone') || '',
+                                                            course_id: fd.get('course_id') || '',
+                                                            subject: fd.get('subject'),
+                                                            message: fd.get('message'),
+                                                        }, {
+                                                            preserveScroll: true,
+                                                            onSuccess: () => e.currentTarget.reset(),
+                                                        });
+                                                    }}>
                                                         {[
-                                                            { label: 'Full Name', type: 'text', placeholder: 'Your full name' },
-                                                            { label: 'Email Address', type: 'email', placeholder: 'your@email.com' },
-                                                            { label: 'Subject', type: 'text', placeholder: 'How can we help?' },
+                                                            { name: 'name', label: 'Full Name', type: 'text', placeholder: 'Your full name' },
+                                                            { name: 'email', label: 'Email Address', type: 'email', placeholder: 'your@email.com' },
+                                                            { name: 'phone', label: 'Phone (Optional)', type: 'text', placeholder: '+1 (555) 012-3456', optional: true },
+                                                            { name: 'subject', label: 'Subject', type: 'text', placeholder: 'Program or inquiry topic' },
                                                         ].map((f, fi) => (
                                                             <div key={fi} style={{ marginBottom: '1rem' }}>
                                                                 <label style={{ display: 'block', marginBottom: '0.3rem', fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890' }}>{f.label}</label>
-                                                                <input type={f.type} required placeholder={f.placeholder} style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', outline: 'none' }} />
+                                                                <input name={f.name} type={f.type} required={!f.optional} placeholder={f.placeholder} style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', outline: 'none' }} />
                                                             </div>
                                                         ))}
+                                                        {liveCourses.length > 0 && (
+                                                            <div style={{ marginBottom: '1rem' }}>
+                                                                <label style={{ display: 'block', marginBottom: '0.3rem', fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890' }}>Interested Program</label>
+                                                                <select name="course_id" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', outline: 'none' }}>
+                                                                    <option value="">General Admissions Inquiry</option>
+                                                                    {liveCourses.map(c => (
+                                                                        <option key={c.id} value={c.id}>{c.title}</option>
+                                                                    ))}
+                                                                </select>
+                                                            </div>
+                                                        )}
                                                         <div style={{ marginBottom: '1.5rem' }}>
                                                             <label style={{ display: 'block', marginBottom: '0.3rem', fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890' }}>Message</label>
-                                                            <textarea required placeholder="Tell us about your project..." style={{ width: '100%', minHeight: '110px', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', resize: 'vertical', outline: 'none' }} />
+                                                            <textarea name="message" required placeholder="Tell us about your learning goals..." style={{ width: '100%', minHeight: '110px', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', resize: 'vertical', outline: 'none' }} />
                                                         </div>
                                                         <button type="submit" style={{ width: '100%', padding: '0.88rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', border: 'none', borderRadius: '8px', fontFamily: 'Montserrat, sans-serif', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', boxShadow: '0 8px 24px rgba(177,97,67,0.35)' }}>
                                                             <span>Send Inquiry</span>
@@ -769,28 +1040,28 @@ export default function BlockRenderer({
                         }
 
                         case 'site_logo': {
-
-                            const { logo_url, logo_text, tagline, href } = block.data || {};
+                            const { logo_url, logo_image, logo_text, brand_name, tagline, href, logo_link, show_tagline } = block.data || {};
+                            const resolvedLogo = logo_url || logo_image;
+                            const resolvedName = logo_text || brand_name || 'CODE2WORK';
                             return (
                                 <div className="container" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0' }}>
-                                    <a href={href || '/'} style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                                        {logo_url ? (
-                                            <img src={logo_url} alt={logo_text || 'Logo'} style={{ maxHeight: '42px', objectFit: 'contain' }} />
+                                    <Link href={href || logo_link || '/'} style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                        {resolvedLogo ? (
+                                            <img src={resolvedLogo} alt={resolvedName} style={{ maxHeight: '42px', objectFit: 'contain' }} />
                                         ) : (
                                             <>
                                                 <div style={{
                                                     width: '38px', height: '38px', borderRadius: '8px',
-                                                    background: 'linear-gradient(135deg, #b8860b, #996e06)',
+                                                    background: 'var(--brand-gradient)',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    fontWeight: 900, fontSize: '1.15rem', color: '#ffffff',
+                                                    fontWeight: 900, fontSize: '0.9rem', color: '#ffffff',
                                                     fontFamily: 'var(--font-title)',
-                                                    boxShadow: '0 4px 12px rgba(184, 134, 11, 0.3)',
-                                                }}>L</div>
+                                                }}>C2W</div>
                                                 <div>
-                                                    <div style={{ fontSize: '0.95rem', fontWeight: 800, letterSpacing: '0.18em', color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1 }}>
-                                                        {logo_text || 'LUMIRA MEDIA'}
+                                                    <div style={{ fontSize: '0.95rem', fontWeight: 800, letterSpacing: '0.12em', color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1 }}>
+                                                        {resolvedName}
                                                     </div>
-                                                    {tagline && (
+                                                    {show_tagline !== false && tagline && (
                                                         <div style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: '2px' }}>
                                                             {tagline}
                                                         </div>
@@ -798,29 +1069,7 @@ export default function BlockRenderer({
                                                 </div>
                                             </>
                                         )}
-                                    </a>
-                                </div>
-                            );
-                        }
-
-                        case 'site_logo': {
-                            const { logo_image, brand_name, tagline, logo_link, show_tagline } = block.data || {};
-                            return (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                    <a href={logo_link || '/'} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', textDecoration: 'none' }}>
-                                        {logo_image ? (
-                                            <img src={logo_image} alt={brand_name || 'Logo'} style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
-                                        ) : (
-                                            <span style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '0.12em', color: '#fff' }}>
-                                                {brand_name || 'LUMIRA MEDIA'}
-                                            </span>
-                                        )}
-                                        {show_tagline !== false && tagline && (
-                                            <span style={{ fontSize: '0.62rem', color: '#c5a880', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 600, borderLeft: '1px solid #444', paddingLeft: '0.65rem' }}>
-                                                {tagline}
-                                            </span>
-                                        )}
-                                    </a>
+                                    </Link>
                                 </div>
                             );
                         }
@@ -829,21 +1078,30 @@ export default function BlockRenderer({
                             const { items, cta_text, cta_url } = block.data || {};
                             const menuItems = items || [
                                 { label: 'Home', url: '/' },
+                                { label: 'Programs', url: '/programs' },
                                 { label: 'About Us', url: '/about' },
-                                { label: 'Events', url: '/events' },
-                                { label: 'Contact', url: '/contact' }
+                                { label: 'Workshops', url: '/events' },
+                                { label: 'Contact', url: '/contact' },
                             ];
                             return (
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', padding: '0 1rem' }}>
-                                    <nav style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+                                <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+                                    <nav style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                                         {menuItems.map((item, mi) => (
-                                            <a key={mi} href={item.url} style={{ padding: '0.4rem 0.85rem', fontSize: '0.82rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#ffffff', textDecoration: 'none', borderRadius: '4px', opacity: 0.85 }}>
+                                            <a
+                                                key={mi}
+                                                href={item.url}
+                                                style={{
+                                                    padding: '0.45rem 0.8rem', fontSize: '0.82rem', fontWeight: 600,
+                                                    letterSpacing: '0.03em', color: primaryColor, textDecoration: 'none',
+                                                    borderRadius: '6px', border: '1px solid transparent',
+                                                }}
+                                            >
                                                 {item.label}
                                             </a>
                                         ))}
                                     </nav>
                                     {cta_text && (
-                                        <a href={cta_url || '/contact'} style={{ display: 'inline-block', padding: '0.45rem 1.1rem', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#111110', background: '#c5a880', borderRadius: '4px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                        <a href={cta_url || '/contact'} style={{ display: 'inline-block', padding: '0.5rem 1.15rem', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--btn-primary-text, #ffffff)', background: 'var(--btn-primary-bg, var(--accent-gold))', borderRadius: '6px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                             {cta_text}
                                         </a>
                                     )}
@@ -854,16 +1112,20 @@ export default function BlockRenderer({
                         case 'footer_copyright': {
                             const { copyright, links } = block.data || {};
                             const footerLinks = links || [
-                                { label: 'Privacy Policy', url: '#' },
-                                { label: 'Terms of Service', url: '#' }
+                                { label: 'Privacy Policy', url: '/contact' },
+                                { label: 'Terms of Service', url: '/about' }
                             ];
-                            const textCol = block.data?.styles?.text_color || '#888';
+                            const textCol = block.data?.styles?.text_color || '#94a3b8';
+                            const year = String(new Date().getFullYear());
+                            const renderedCopyright = (copyright || `© {year} CODE2WORK Academy. All Rights Reserved.`)
+                                .replace(/\{year\}/gi, year)
+                                .replace(/©\s*\d{4}/, `© ${year}`);
                             return (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 1rem', fontSize: '0.78rem', color: textCol, flexWrap: 'wrap', gap: '0.75rem' }}>
-                                    <div>{copyright || `\u00a9 ${new Date().getFullYear()} Lumira Media. All rights reserved.`}</div>
-                                    <div style={{ display: 'flex', gap: '1.25rem' }}>
+                                <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 1rem', fontSize: '0.8rem', color: textCol, flexWrap: 'wrap', gap: '0.75rem' }}>
+                                    <div>{renderedCopyright}</div>
+                                    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
                                         {footerLinks.map((l, li) => (
-                                            <a key={li} href={l.url} style={{ color: textCol, textDecoration: 'none', opacity: 0.8 }}>{l.label}</a>
+                                            <a key={li} href={l.url} style={{ color: textCol, textDecoration: 'none', opacity: 0.85 }}>{l.label}</a>
                                         ))}
                                     </div>
                                 </div>
@@ -917,7 +1179,7 @@ export default function BlockRenderer({
                                                                     <line x1="8" y1="2" x2="8" y2="6"></line>
                                                                     <line x1="3" y1="10" x2="21" y2="10"></line>
                                                                 </svg>
-                                                                <span>LUMIRA SPECTACLE</span>
+                                                                <span>CODE2WORK WORKSHOP</span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -1030,7 +1292,7 @@ export default function BlockRenderer({
                                                     </div>
                                                 )}
                                                 <h2 style={{ fontSize: '2.4rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#ffffff', marginBottom: '1rem', lineHeight: 1.2, textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>{renderHTML(title || 'Elevate Your Next Gala')}</h2>
-                                                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.05rem', lineHeight: 1.7, marginBottom: '2rem' }}>{renderHTML(text || 'Partner with Lumira for bespoke stage engineering, spatial acoustics, and high-impact visual design.')}</div>
+                                                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.05rem', lineHeight: 1.7, marginBottom: '2rem' }}>{renderHTML(text || 'Partner with CODE2WORK for career-ready engineering skills, mentor code reviews, and job placement support.')}</div>
                                                 <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                                                     {cta_text && (
                                                         <Link href={cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 2rem', fontSize: '0.95rem' }}>
@@ -1178,21 +1440,21 @@ export default function BlockRenderer({
                             const textPrimary = isDark ? '#fcfbfa' : '#1a1612';
                             const textSecond = isDark ? 'rgba(252,251,250,0.68)' : '#4a4540';
                             const cardBg = isDark ? 'rgba(255,255,255,0.05)' : '#ffffff';
-                            const cardBorder = isDark ? 'rgba(214,194,154,0.18)' : '#e8e4dd';
-                            const activeBorder = '#b16143';
+                            const cardBorder = isDark ? 'var(--accent-soft-border)' : 'var(--border-color, #e2e8f0)';
+                            const activeBorder = 'var(--accent-gold)';
                             return (
                                 <div className="container" style={{ maxWidth: '820px' }}>
                                     {block.data.title && (
                                         <div style={{ textAlign: 'center', marginBottom: '0.75rem' }}>
                                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
-                                                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: '#b16143' }}>FAQ</span>
-                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
+                                                <div style={{ width: '20px', height: '1px', background: 'var(--accent-gold)' }} />
+                                                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>FAQ</span>
+                                                <div style={{ width: '20px', height: '1px', background: 'var(--accent-gold)' }} />
                                             </div>
                                             <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(1.8rem, 3vw, 2.6rem)', fontWeight: 400, fontStyle: 'italic', color: textPrimary, margin: '0 0 0.5rem', lineHeight: 1.15 }}>
                                                 {renderHTML(block.data.title)}
                                             </h2>
-                                            <div style={{ width: '40px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', margin: '0 auto 1rem' }} />
+                                            <div style={{ width: '40px', height: '2px', background: 'var(--brand-gradient)', margin: '0 auto 1rem' }} />
                                             {block.data.subtitle && (
                                                 <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.9rem', color: textSecond, fontWeight: 300, maxWidth: '560px', margin: '0 auto 2.5rem', lineHeight: 1.75 }}>{renderHTML(block.data.subtitle)}</div>
                                             )}
@@ -1202,14 +1464,14 @@ export default function BlockRenderer({
                                         {(block.data.items || []).map((faq, idx) => {
                                             const isOpen = !!expandedFaqs[`${block.id}-${idx}`];
                                             return (
-                                                <div key={idx} style={{ background: cardBg, border: `1px solid ${isOpen ? activeBorder : cardBorder}`, borderRadius: '10px', overflow: 'hidden', transition: 'border-color 0.3s ease', backdropFilter: isDark ? 'blur(8px)' : 'none', boxShadow: isOpen ? `0 8px 24px rgba(177,97,67,0.15)` : 'none' }}>
+                                                <div key={idx} style={{ background: cardBg, border: `1px solid ${isOpen ? activeBorder : cardBorder}`, borderRadius: '10px', overflow: 'hidden', transition: 'border-color 0.3s ease', backdropFilter: isDark ? 'blur(8px)' : 'none', boxShadow: isOpen ? '0 8px 24px var(--accent-gold-subtle)' : 'none' }}>
                                                     <button
                                                         type="button"
                                                         onClick={() => toggleFaq(block.id, idx)}
                                                         style={{ width: '100%', padding: '1.25rem 1.5rem', background: 'transparent', border: 'none', color: textPrimary, fontSize: '0.95rem', fontWeight: 600, fontFamily: 'Montserrat, sans-serif', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}
                                                     >
                                                         <span>{renderHTML(faq.question)}</span>
-                                                        <ChevronDown size={18} style={{ color: '#b16143', transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease', flexShrink: 0 }} />
+                                                        <ChevronDown size={18} style={{ color: 'var(--accent-gold)', transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease', flexShrink: 0 }} />
                                                     </button>
                                                     {isOpen && (
                                                         <div className="tab-content-anim" style={{ padding: '0 1.5rem 1.25rem 1.5rem', color: textSecond, fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', lineHeight: 1.78, borderTop: `1px solid ${cardBorder}`, fontWeight: 300 }}>
@@ -1280,74 +1542,78 @@ export default function BlockRenderer({
                             const justifyMap = { left: 'flex-start', center: 'center', right: 'flex-end' };
                             const layoutPreset = block.data.layout || 'full_slider';
 
-                            // ── PRESET 2: Split Showcase Hero ──
+                            // ── PRESET 2: Split Showcase Hero (CODE2WORK Modern Engineering Aesthetic) ──
                             if (layoutPreset === 'split_showcase') {
                                 return (
-                                    <div className="slider-widget-container" style={{ position: 'relative', width: '100%', minHeight: '90vh', overflow: 'hidden', display: 'flex', alignItems: 'center', background: '#0e0c07' }}>
-                                        <div style={{ position: 'absolute', inset: 0, backgroundImage: activeSlide.bg_image ? `url(${activeSlide.bg_image})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.25, filter: 'blur(10px)' }} />
-                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(14,12,7,0.95) 0%, rgba(22,17,7,0.85) 100%)' }} />
+                                    <div className="slider-widget-container" style={{ position: 'relative', width: '100%', minHeight: '88vh', overflow: 'hidden', display: 'flex', alignItems: 'center', background: 'var(--hero-surface)' }}>
+                                        <div style={{ position: 'absolute', inset: 0, backgroundImage: activeSlide.bg_image ? `url(${activeSlide.bg_image})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.16, filter: 'blur(6px)' }} />
+                                        <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at top right, var(--accent-gold-subtle) 0%, rgba(15,23,42,0.92) 65%)' }} />
 
-                                        <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '6rem', paddingBottom: '6rem' }}>
-                                            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: '4rem', alignItems: 'center' }}>
+                                        <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '5rem', paddingBottom: '5rem' }}>
+                                            <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: '3.5rem', alignItems: 'center' }}>
                                                 {/* Left Column: Content */}
                                                 <div>
                                                     {activeSlide.label && (
-                                                        <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.45rem 1.25rem', borderRadius: '30px', background: 'rgba(197,168,128,0.15)', backdropFilter: 'blur(12px)', border: '1px solid rgba(197,168,128,0.35)', color: '#c5a880', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: '1.5rem' }}>
-                                                            <Sparkles size={14} />
+                                                        <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.42rem 1rem', borderRadius: '30px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '1.35rem' }}>
+                                                            <Sparkles size={13} />
                                                             <span>{activeSlide.label}</span>
                                                         </div>
                                                     )}
-                                                    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.5rem, 5vw, 4.5rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: activeSlide.text_color || '#fcfbfa', margin: '0 0 1rem' }}>
-                                                        {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                                    <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(2.4rem, 4.6vw, 4rem)', fontWeight: 800, lineHeight: 1.08, color: activeSlide.text_color || '#f8fafc', margin: '0 0 1rem' }}>
+                                                        {renderHTML(activeSlide.title || 'From First Line of Code to Hired Engineer')}
                                                     </h1>
-                                                    <div style={{ width: '60px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', marginBottom: '1.5rem' }} />
-                                                    <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.8)', marginBottom: '2rem', maxWidth: '520px' }}>
-                                                        {renderHTML(activeSlide.subtitle || 'Bespoke event production, design & management for extraordinary occasions.')}
+                                                    <div style={{ width: '64px', height: '3px', background: 'var(--brand-gradient)', marginBottom: '1.4rem', borderRadius: '2px' }} />
+                                                    <p style={{ fontSize: '1.02rem', lineHeight: 1.75, color: 'rgba(241,245,249,0.84)', marginBottom: '1.75rem', maxWidth: '540px' }}>
+                                                        {renderHTML(activeSlide.subtitle || 'Master Full Stack Development & Data Science through live projects, mentor reviews, and career support.')}
                                                     </p>
 
                                                     {/* Bullet Points List */}
-                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2.5rem' }}>
-                                                        {['360° Projection Mapping & 4K LED Staging', 'Dolby Spatial Audio Engineering & Rigging', 'VIP Hospitality Concierge & Global Operations'].map((bullet, bi) => (
-                                                            <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#D6C29A', fontSize: '0.85rem', fontWeight: 600 }}>
-                                                                <CheckCircle2 size={16} color="#c5a880" />
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginBottom: '2.25rem' }}>
+                                                        {(activeSlide.bullets || [
+                                                            'Live Mentor Code Reviews & Hybrid Cohort Sprints',
+                                                            'Full Stack (React, Node, Java, SQL) & Data Science (Python, AI)',
+                                                            'ATS Resume Engineering, Mock Interviews & 180+ Hiring Partners',
+                                                        ]).map((bullet, bi) => (
+                                                            <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#e2e8f0', fontSize: '0.88rem', fontWeight: 600 }}>
+                                                                <CheckCircle2 size={16} style={{ color: 'var(--accent-gold-bright)' }} />
                                                                 <span>{bullet}</span>
                                                             </div>
                                                         ))}
                                                     </div>
 
                                                     {/* CTA Row */}
-                                                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                                    <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
                                                         {activeSlide.cta_text && (
-                                                            <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px rgba(197,168,128,0.3)', transition: 'all 0.3s' }}>
+                                                            <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.88rem 1.9rem', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontSize: '0.84rem', fontWeight: 700, letterSpacing: '0.04em', borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
                                                                 <span>{activeSlide.cta_text}</span>
                                                                 <ArrowRight size={15} />
                                                             </Link>
                                                         )}
                                                         {activeSlide.cta2_text && (
-                                                            <Link href={activeSlide.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: 'transparent', color: '#ffffff', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.3)', backdropFilter: 'blur(8px)' }}>
+                                                            <Link href={activeSlide.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.88rem 1.7rem', background: 'rgba(255,255,255,0.08)', color: '#ffffff', textDecoration: 'none', fontSize: '0.84rem', fontWeight: 700, borderRadius: '8px', border: '1px solid rgba(255,255,255,0.22)' }}>
                                                                 <span>{activeSlide.cta2_text}</span>
                                                             </Link>
                                                         )}
                                                     </div>
                                                 </div>
 
-                                                {/* Right Column: 3D Arched Photo Card */}
+                                                {/* Right Column: Academy Visual Card */}
                                                 <div style={{ position: 'relative' }}>
-                                                    <div className="hover-float" style={{ borderRadius: '24px', overflow: 'hidden', border: '1px solid rgba(197,168,128,0.3)', boxShadow: '0 25px 60px rgba(0,0,0,0.6)', minHeight: '460px', position: 'relative' }}>
-                                                        <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80'} alt="Showcase" style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
-                                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(14,12,7,0.85) 0%, transparent 60%)' }} />
-                                                        <div style={{ position: 'absolute', bottom: '2rem', left: '2rem', right: '2rem', color: '#fff' }}>
-                                                            <div style={{ fontSize: '0.68rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: '#c5a880', fontWeight: 700, marginBottom: '0.3rem' }}>LUMIRA SHOWCASE</div>
-                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 700, color: '#fff' }}>{activeSlide.title || 'Grand Arena Gala'}</div>
+                                                    <div className="hover-float" style={{ borderRadius: '20px', overflow: 'hidden', border: '1px solid var(--accent-soft-border)', boxShadow: '0 25px 60px rgba(2,6,23,0.6)', minHeight: '430px', position: 'relative' }}>
+                                                        <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=900&q=80'} alt="CODE2WORK Engineering Cohort" style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
+                                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.15) 65%)' }} />
+                                                        <div style={{ position: 'absolute', bottom: '1.75rem', left: '1.75rem', right: '1.75rem', color: '#fff' }}>
+                                                            <div style={{ fontSize: '0.68rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700, marginBottom: '0.3rem' }}>CODE2WORK ACADEMY</div>
+                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 700, color: '#fff' }}>{activeSlide.title || 'Job-Ready Engineering Cohorts'}</div>
                                                         </div>
                                                     </div>
 
                                                     {/* Floating Stat Badge */}
-                                                    <div style={{ position: 'absolute', bottom: '-1.5rem', right: '-1.5rem', background: '#1c160d', border: '1px solid rgba(197,168,128,0.4)', borderRadius: '16px', padding: '1.25rem 1.5rem', boxShadow: '0 15px 35px rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                                        <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(197,168,128,0.2)', border: '1px solid #c5a880', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#c5a880', fontWeight: 800 }}>★</div>
+                                                    <div style={{ position: 'absolute', bottom: '-1.25rem', right: '-1rem', background: '#0f172a', border: '1px solid var(--accent-soft-border)', borderRadius: '14px', padding: '1rem 1.35rem', boxShadow: '0 15px 35px rgba(2,6,23,0.55)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                                                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(16,185,129,0.18)', border: '1px solid #10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#34d399', fontWeight: 800 }}>94%</div>
                                                         <div>
-                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.5rem', fontWeight: 700, color: '#c5a880', lineHeight: 1 }}>1,200+</div>
-                                                            <div style={{ fontSize: '0.6rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)', marginTop: '0.2rem' }}>Productions Delivered</div>
+                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc', lineHeight: 1 }}>2,400+</div>
+                                                            <div style={{ fontSize: '0.62rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#94a3b8', marginTop: '0.2rem' }}>Graduates Hired</div>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1366,47 +1632,47 @@ export default function BlockRenderer({
 
                                         <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '7rem', paddingBottom: '7rem', maxWidth: '900px', margin: '0 auto' }}>
                                             {/* Pulsing Badge */}
-                                            <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.45rem 1.25rem', borderRadius: '30px', background: 'rgba(197,168,128,0.15)', backdropFilter: 'blur(12px)', border: '1px solid rgba(197,168,128,0.35)', color: '#c5a880', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: '1.75rem' }}>
+                                            <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.45rem 1.25rem', borderRadius: '30px', background: 'var(--accent-gold-subtle)', backdropFilter: 'blur(12px)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: '1.75rem' }}>
                                                 <Sparkles size={14} />
-                                                <span>BESPOKE VISUAL ARCHITECTURE</span>
+                                                <span>CODE2WORK CAREER ACCELERATOR</span>
                                             </div>
 
                                             {/* Centered Title */}
-                                            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(3rem, 6.5vw, 5.5rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.05, color: '#ffffff', margin: '0 0 1.25rem', letterSpacing: '-0.01em' }}>
-                                                {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                            <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(2.6rem, 6vw, 4.8rem)', fontWeight: 800, lineHeight: 1.08, color: '#ffffff', margin: '0 0 1.25rem', letterSpacing: '-0.02em' }}>
+                                                {renderHTML(activeSlide.title || 'From Code to Career')}
                                             </h1>
 
-                                            <div style={{ width: '60px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', margin: '0 auto 1.75rem' }} />
+                                            <div style={{ width: '60px', height: '3px', background: 'var(--brand-gradient)', margin: '0 auto 1.75rem' }} />
 
                                             {/* Centered Subtitle */}
-                                            <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 'clamp(1rem, 1.8vw, 1.15rem)', lineHeight: 1.8, color: 'rgba(252,251,250,0.85)', margin: '0 auto 2.5rem', maxWidth: '720px', fontWeight: 300 }}>
-                                                {renderHTML(activeSlide.subtitle || 'Bespoke event production, design & management for extraordinary occasions.')}
+                                            <p style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(1rem, 1.8vw, 1.15rem)', lineHeight: 1.8, color: 'rgba(252,251,250,0.85)', margin: '0 auto 2.5rem', maxWidth: '720px', fontWeight: 400 }}>
+                                                {renderHTML(activeSlide.subtitle || 'Full Stack Development & Data Science cohorts backed by live mentorship and verified outcomes.')}
                                             </p>
 
                                             {/* CTA Buttons */}
                                             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '3.5rem' }}>
                                                 {activeSlide.cta_text && (
-                                                    <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.95rem 2.5rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px rgba(197,168,128,0.3)', transition: 'all 0.3s' }}>
+                                                    <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.95rem 2.5rem', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', textDecoration: 'none', fontFamily: 'var(--font-body)', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', borderRadius: '8px', transition: 'all 0.3s' }}>
                                                         <span>{activeSlide.cta_text}</span>
                                                         <ArrowRight size={15} />
                                                     </Link>
                                                 )}
-                                                <Link href="/events" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.95rem 2.5rem', background: 'rgba(255,255,255,0.08)', color: '#ffffff', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.25)', backdropFilter: 'blur(8px)' }}>
-                                                    <span>View Showcase</span>
+                                                <Link href="/programs" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.95rem 2.5rem', background: 'rgba(255,255,255,0.08)', color: '#ffffff', textDecoration: 'none', fontFamily: 'var(--font-body)', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.25)', backdropFilter: 'blur(8px)' }}>
+                                                    <span>Explore Tracks</span>
                                                 </Link>
                                             </div>
 
                                             {/* Bottom Stat Strip */}
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.5rem', borderTop: '1px solid rgba(197,168,128,0.2)', paddingTop: '2rem' }}>
+                                            <div className="c2w-responsive-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.5rem', borderTop: '1px solid var(--accent-soft-border)', paddingTop: '2rem' }}>
                                                 {[
-                                                    { num: '1,200+', label: 'Events Produced' },
-                                                    { num: '850+', label: 'Happy Clients' },
-                                                    { num: '28', label: 'Countries Covered' },
-                                                    { num: '47', label: 'Design Awards' },
+                                                    { num: '2,400+', label: 'Graduates Hired' },
+                                                    { num: '94%', label: 'Placement Rate' },
+                                                    { num: '35+', label: 'Live Capstones' },
+                                                    { num: '180+', label: 'Hiring Partners' },
                                                 ].map((st, sti) => (
                                                     <div key={sti} style={{ textAlign: 'center' }}>
-                                                        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.8rem', fontWeight: 700, color: '#c5a880', lineHeight: 1 }}>{st.num}</div>
-                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)', marginTop: '0.3rem' }}>{st.label}</div>
+                                                        <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--accent-gold-bright)', lineHeight: 1 }}>{st.num}</div>
+                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.65)', marginTop: '0.3rem' }}>{st.label}</div>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1439,13 +1705,13 @@ export default function BlockRenderer({
 
                                                 <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
                                                     {activeSlide.cta_text && (
-                                                        <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px rgba(197,168,128,0.3)' }}>
+                                                        <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px', boxShadow: '0 8px 24px var(--accent-soft-border)' }}>
                                                             <span>{activeSlide.cta_text}</span>
                                                             <ArrowRight size={15} />
                                                         </Link>
                                                     )}
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#ffffff', cursor: 'pointer', background: 'rgba(255,255,255,0.1)', padding: '0.6rem 1.2rem', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.2)', backdropFilter: 'blur(10px)' }}>
-                                                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#c5a880', color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', paddingLeft: '2px' }}>▶</div>
+                                                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', paddingLeft: '2px' }}>▶</div>
                                                         <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Watch Showreel (2:45)</span>
                                                     </div>
                                                 </div>
@@ -1462,22 +1728,22 @@ export default function BlockRenderer({
                                         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, #0e0c07 0%, #1e1a12 100%)' }} />
 
                                         <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '6rem', paddingBottom: '6rem' }}>
-                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center' }}>
+                                            <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center' }}>
                                                 <div>
-                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: '#c5a880', display: 'block', marginBottom: '1rem' }}>
+                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '1rem' }}>
                                                         MASTERCLASS PRODUCTION
                                                     </span>
                                                     <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 5.5vw, 4.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: '#ffffff', margin: '0 0 1rem' }}>
                                                         {renderHTML(activeSlide.title || 'Visuals That Elevate')}
                                                     </h1>
-                                                    <div style={{ width: '50px', height: '2px', background: '#c5a880', marginBottom: '1.5rem' }} />
+                                                    <div style={{ width: '50px', height: '2px', background: 'var(--accent-gold)', marginBottom: '1.5rem' }} />
                                                     <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.8)', marginBottom: '2rem' }}>
                                                         {renderHTML(activeSlide.subtitle || 'Engineering multi-sensory atmospheres across stadiums, galas, and luxury brand summits.')}
                                                     </p>
 
                                                     <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                                                         {activeSlide.cta_text && (
-                                                            <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: '#c5a880', color: '#111110', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px' }}>
+                                                            <Link href={activeSlide.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.9rem 2.2rem', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', borderRadius: '4px' }}>
                                                                 <span>{activeSlide.cta_text}</span>
                                                                 <ArrowRight size={15} />
                                                             </Link>
@@ -1488,14 +1754,14 @@ export default function BlockRenderer({
                                                 {/* Right: 3-Photo Staggered Mosaic */}
                                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'center' }}>
                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                                        <div style={{ borderRadius: '60px 60px 0 0', overflow: 'hidden', height: '220px', border: '1px solid rgba(197,168,128,0.3)' }}>
+                                                        <div style={{ borderRadius: '60px 60px 0 0', overflow: 'hidden', height: '220px', border: '1px solid var(--accent-soft-border)' }}>
                                                             <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80'} alt="Mosaic 1" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                         </div>
-                                                        <div style={{ borderRadius: '16px', overflow: 'hidden', height: '140px', border: '1px solid rgba(197,168,128,0.3)' }}>
+                                                        <div style={{ borderRadius: '16px', overflow: 'hidden', height: '140px', border: '1px solid var(--accent-soft-border)' }}>
                                                             <img src="https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=600&q=80" alt="Mosaic 2" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                         </div>
                                                     </div>
-                                                    <div style={{ borderRadius: '16px', overflow: 'hidden', height: '340px', border: '1px solid rgba(197,168,128,0.3)' }}>
+                                                    <div style={{ borderRadius: '16px', overflow: 'hidden', height: '340px', border: '1px solid var(--accent-soft-border)' }}>
                                                         <img src="https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80" alt="Mosaic 3" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     </div>
                                                 </div>
@@ -1544,16 +1810,16 @@ export default function BlockRenderer({
                                     {/* Top-left brand mark */}
                                     {block.data.show_brand_mark !== false && (
                                         <div style={{ position: 'absolute', top: '2rem', left: '2.5rem', zIndex: 5, display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid rgba(214,194,154,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
-                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.22em', color: 'rgba(214,194,154,0.7)', textTransform: 'uppercase' }}>LUMÉRA MEDIA</div>
+                                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid var(--accent-soft-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-title)', fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold-bright)' }}>C2W</div>
+                                            <div style={{ fontFamily: 'var(--font-body)', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.22em', color: 'rgba(248,250,252,0.75)', textTransform: 'uppercase' }}>CODE2WORK ACADEMY</div>
                                         </div>
                                     )}
 
                                     {/* Top-right slide counter */}
                                     {block.data.show_counter !== false && slides.length > 1 && (
                                         <div style={{ position: 'absolute', top: '2rem', right: '3.5rem', zIndex: 5, display: 'flex', alignItems: 'baseline', gap: '0.2rem' }}>
-                                            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.5rem', fontWeight: 700, color: '#D6C29A', lineHeight: 1 }}>{String(activeIdx + 1).padStart(2, '0')}</span>
-                                            <span style={{ fontSize: '0.6rem', color: 'rgba(214,194,154,0.4)', fontWeight: 300 }}>/ {String(slides.length).padStart(2, '0')}</span>
+                                            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.5rem', fontWeight: 700, color: 'var(--accent-gold-bright)', lineHeight: 1 }}>{String(activeIdx + 1).padStart(2, '0')}</span>
+                                            <span style={{ fontSize: '0.6rem', color: 'var(--accent-soft-border)', fontWeight: 300 }}>/ {String(slides.length).padStart(2, '0')}</span>
                                         </div>
                                     )}
 
@@ -1570,8 +1836,8 @@ export default function BlockRenderer({
                                             {/* Eyebrow label */}
                                             {activeSlide.label && (
                                                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.25rem' }}>
-                                                    <div style={{ width: '24px', height: '1px', background: '#D6C29A' }} />
-                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: '#D6C29A' }}>
+                                                    <div style={{ width: '24px', height: '1px', background: 'var(--accent-gold-bright)' }} />
+                                                    <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)' }}>
                                                         {activeSlide.label}
                                                     </span>
                                                 </div>
@@ -1591,10 +1857,10 @@ export default function BlockRenderer({
                                                 </h1>
                                             )}
 
-                                            {/* Gold rule */}
+                                            {/* Theme accent rule */}
                                             <div style={{
                                                 width: '52px', height: '2px',
-                                                background: 'linear-gradient(to right, #b16143, #D6C29A)',
+                                                background: 'var(--brand-gradient)',
                                                 margin: textAlign === 'center' ? '0 auto 1.5rem' : '0 0 1.5rem',
                                             }} />
 
@@ -1618,12 +1884,12 @@ export default function BlockRenderer({
                                                     <Link href={activeSlide.cta_url || '#'} style={{
                                                         display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
                                                         padding: '0.88rem 2.2rem',
-                                                        background: 'linear-gradient(135deg, #b16143, #8f4c33)',
-                                                        color: '#fcfbfa', textDecoration: 'none',
+                                                        background: 'var(--btn-primary-bg, var(--brand-gradient))',
+                                                        color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none',
                                                         fontFamily: 'Montserrat, sans-serif',
                                                         fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.15em',
                                                         textTransform: 'uppercase', borderRadius: '3px',
-                                                        boxShadow: '0 8px 28px rgba(177,97,67,0.4)',
+                                                        boxShadow: '0 8px 28px var(--accent-soft-border)',
                                                         transition: 'all 0.3s ease',
                                                     }}>
                                                         <span>{activeSlide.cta_text}</span>
@@ -1665,7 +1931,7 @@ export default function BlockRenderer({
                                                         width: '4px',
                                                         height: dotIdx === activeIdx ? '36px' : '12px',
                                                         borderRadius: '2px',
-                                                        background: dotIdx === activeIdx ? '#D6C29A' : 'rgba(252,251,250,0.22)',
+                                                        background: dotIdx === activeIdx ? 'var(--accent-gold-bright)' : 'rgba(252,251,250,0.22)',
                                                         border: 'none', cursor: 'pointer', padding: 0,
                                                         transition: 'all 0.4s cubic-bezier(0.4,0,0.2,1)',
                                                     }}
@@ -1678,19 +1944,19 @@ export default function BlockRenderer({
                                     <div style={{ position: 'absolute', bottom: '2.5rem', left: '2.5rem', right: '2.5rem', zIndex: 5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                         {/* Scroll indicator */}
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                                            <div style={{ width: '1px', height: '36px', background: 'linear-gradient(to bottom, transparent, rgba(214,194,154,0.5))', position: 'relative', overflow: 'hidden' }}>
-                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '40%', background: '#D6C29A', animation: 'scrollPulse 1.8s ease-in-out infinite' }} />
+                                            <div style={{ width: '1px', height: '36px', background: 'linear-gradient(to bottom, transparent, var(--accent-soft-border))', position: 'relative', overflow: 'hidden' }}>
+                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '40%', background: 'var(--accent-gold-bright)', animation: 'scrollPulse 1.8s ease-in-out infinite' }} />
                                             </div>
-                                            <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.5rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'rgba(214,194,154,0.5)', fontWeight: 600 }}>SCROLL</span>
+                                            <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.5rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>SCROLL</span>
                                         </div>
 
                                         {/* Prev / Next arrows */}
                                         {block.data.show_arrows !== false && slides.length > 1 && (
                                             <div style={{ display: 'flex', gap: '0.5rem' }}>
                                                 <button type="button" onClick={() => handlePrevSlide(block.id, slides.length)}
-                                                    style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(22,17,7,0.55)', backdropFilter: 'blur(12px)', border: '1px solid rgba(214,194,154,0.25)', color: '#D6C29A', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', transition: 'all 0.25s' }}>&#9664;</button>
+                                                    style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(15,23,42,0.65)', backdropFilter: 'blur(12px)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', transition: 'all 0.25s' }}>&#9664;</button>
                                                 <button type="button" onClick={() => handleNextSlide(block.id, slides.length)}
-                                                    style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(22,17,7,0.55)', backdropFilter: 'blur(12px)', border: '1px solid rgba(214,194,154,0.25)', color: '#D6C29A', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', transition: 'all 0.25s' }}>&#9654;</button>
+                                                    style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(15,23,42,0.65)', backdropFilter: 'blur(12px)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', transition: 'all 0.25s' }}>&#9654;</button>
                                             </div>
                                         )}
                                     </div>
@@ -1699,36 +1965,93 @@ export default function BlockRenderer({
                         }
 
                         case 'button': {
-                            const { label, url, size, variant, align } = block.data || {};
+                            const {
+                                label, url, size, variant, align,
+                                action_type, course_id, course_slug,
+                                modal_title, modal_subtitle, phone, icon,
+                            } = block.data || {};
                             const paddingMap = { small: '0.5rem 1.2rem', medium: '0.8rem 1.8rem', large: '1.05rem 2.5rem' };
                             const fontSizeMap = { small: '0.82rem', medium: '0.95rem', large: '1.1rem' };
 
                             const isOutline = variant === 'outline';
                             const isGhost = variant === 'ghost';
 
+                            const IconComp = icon === 'GraduationCap'
+                                ? GraduationCap
+                                : icon === 'Phone'
+                                ? Phone
+                                : icon === 'Mail'
+                                ? Mail
+                                : ArrowRight;
+
+                            const btnStyle = {
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                padding: paddingMap[size] || paddingMap.medium,
+                                fontSize: fontSizeMap[size] || fontSizeMap.medium,
+                                fontWeight: 700,
+                                borderRadius: '8px',
+                                textDecoration: 'none',
+                                transition: 'all 0.25s ease',
+                                cursor: 'pointer',
+                                backgroundColor: isGhost ? 'transparent' : isOutline ? 'transparent' : 'var(--btn-primary-bg, var(--accent-gold))',
+                                color: isGhost ? 'var(--accent-gold)' : isOutline ? 'var(--accent-gold)' : 'var(--btn-primary-text, #ffffff)',
+                                border: isGhost ? 'none' : isOutline ? '2px solid var(--accent-gold)' : 'none',
+                                boxShadow: !isGhost && !isOutline ? '0 8px 22px rgba(15, 23, 42, 0.18)' : 'none',
+                            };
+
+                            if (action_type === 'enroll_modal') {
+                                const targetCourse = (course_id && liveCourses.find(c => String(c.id) === String(course_id)))
+                                    || (course_slug && liveCourses.find(c => c.slug === course_slug))
+                                    || liveSelectedCourse
+                                    || liveCourses[0]
+                                    || null;
+
+                                return (
+                                    <div className="container" style={{ textAlign: align || 'center' }}>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                if (!isPublic) return;
+                                                e.stopPropagation();
+                                                openEnrollModal(targetCourse, {
+                                                    modalTitle: modal_title,
+                                                    modalSubtitle: modal_subtitle,
+                                                    phone,
+                                                });
+                                            }}
+                                            className="btn-shimmer hover-float"
+                                            style={btnStyle}
+                                        >
+                                            <IconComp size={16} />
+                                            <span>{label || 'Enroll / Request Course Details'}</span>
+                                        </button>
+                                    </div>
+                                );
+                            }
+
+                            if (action_type === 'call') {
+                                const telNum = String(phone || settings?.contact_phone || '+18005550248').replace(/[^0-9+]/g, '');
+                                return (
+                                    <div className="container" style={{ textAlign: align || 'center' }}>
+                                        <a href={`tel:${telNum}`} className="btn-shimmer hover-float" style={btnStyle}>
+                                            <Phone size={16} />
+                                            <span>{label || `Call Admissions: ${phone || settings?.contact_phone || '+1 (800) 555-0248'}`}</span>
+                                        </a>
+                                    </div>
+                                );
+                            }
+
                             return (
                                 <div className="container" style={{ textAlign: align || 'center' }}>
                                     <Link
                                         href={url || '#'}
                                         className="btn-shimmer hover-float"
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '0.5rem',
-                                            padding: paddingMap[size] || paddingMap.medium,
-                                            fontSize: fontSizeMap[size] || fontSizeMap.medium,
-                                            fontWeight: 700,
-                                            borderRadius: '8px',
-                                            textDecoration: 'none',
-                                            transition: 'all 0.25s ease',
-                                            backgroundColor: isGhost ? 'transparent' : isOutline ? 'transparent' : '#b8860b',
-                                            color: isGhost ? '#b8860b' : isOutline ? '#b8860b' : '#ffffff',
-                                            border: isGhost ? 'none' : isOutline ? '2px solid #b8860b' : 'none',
-                                            boxShadow: !isGhost && !isOutline ? '0 6px 20px rgba(184,134,11,0.3)' : 'none',
-                                        }}
+                                        style={btnStyle}
                                     >
                                         <span>{label || 'Click Here'}</span>
-                                        <ArrowRight size={16} />
+                                        <IconComp size={16} />
                                     </Link>
                                 </div>
                             );
@@ -1918,14 +2241,14 @@ export default function BlockRenderer({
                                     {block.data.title && (
                                         <div style={{ marginBottom: '0.75rem' }}>
                                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
-                                                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: '#b16143' }}>CONNECT</span>
-                                                <div style={{ width: '20px', height: '1px', background: '#b16143' }} />
+                                                <div style={{ width: '20px', height: '1px', background: 'var(--accent-gold)' }} />
+                                                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>CONNECT</span>
+                                                <div style={{ width: '20px', height: '1px', background: 'var(--accent-gold)' }} />
                                             </div>
                                             <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(1.8rem, 3vw, 2.4rem)', fontWeight: 400, fontStyle: 'italic', color: textPrimary, margin: '0 0 0.5rem' }}>
                                                 {block.data.title}
                                             </h2>
-                                            <div style={{ width: '40px', height: '2px', background: 'linear-gradient(to right, #b16143, #D6C29A)', margin: '0 auto 0.75rem' }} />
+                                            <div style={{ width: '40px', height: '2px', background: 'var(--brand-gradient)', margin: '0 auto 0.75rem' }} />
                                         </div>
                                     )}
                                     {block.data.subtitle && (
@@ -1945,9 +2268,9 @@ export default function BlockRenderer({
                                                     display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
                                                     padding: '0.8rem 1.75rem',
                                                     borderRadius: '6px',
-                                                    background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(177,97,67,0.07)',
-                                                    border: isDark ? '1px solid rgba(214,194,154,0.2)' : '1px solid rgba(177,97,67,0.2)',
-                                                    color: isDark ? '#D6C29A' : '#b16143',
+                                                    background: isDark ? 'rgba(255,255,255,0.06)' : 'var(--accent-gold-subtle)',
+                                                    border: '1px solid var(--accent-soft-border)',
+                                                    color: isDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)',
                                                     textDecoration: 'none',
                                                     fontFamily: 'Montserrat, sans-serif',
                                                     fontWeight: 700,
@@ -1970,7 +2293,7 @@ export default function BlockRenderer({
                         case 'event_schedule_timeline': {
                             const { title, subtitle, items, layout } = block.data || {};
                             const timelineItems = items || [
-                                { time: '09:00 AM', title: 'Registration & Welcome Gala', speaker: 'Lumira Host Team', location: 'Main Grand Hall', tag: 'Kickoff' },
+                                { time: '09:00 AM', title: 'Registration & Cohort Kickoff', speaker: 'CODE2WORK Mentor Team', location: 'Main Studio', tag: 'Kickoff' },
                                 { time: '11:00 AM', title: 'Immersive Projection Mapping Keynote', speaker: 'Marcus Delacroix', location: 'Stage Alpha', tag: 'Keynote' },
                                 { time: '02:30 PM', title: 'Spatial Audio & Live Sound Showcase', speaker: 'Dr. Priya Nair', location: 'Dome Theater', tag: 'Workshop' },
                                 { time: '07:00 PM', title: 'VIP Black-Tie Dinner & Award Ceremony', speaker: 'Isabella Fontaine', location: 'Skyline Ballroom', tag: 'Evening Gala' },
@@ -2184,7 +2507,7 @@ export default function BlockRenderer({
                                                 maxWidth: '250px',
                                                 width: '100%',
                                                 background: isDarkBlockBg ? '#1c1712' : 'var(--bg-card, #ffffff)',
-                                                border: '1px solid ' + (isDarkBlockBg ? 'rgba(197,168,128,0.25)' : 'var(--border-color, #e6e4df)'),
+                                                border: '1px solid ' + (isDarkBlockBg ? 'var(--accent-soft-border)' : 'var(--border-color, #e2e8f0)'),
                                                 borderRadius: '16px',
                                                 padding: '1.75rem 1.25rem',
                                                 textAlign: 'center',
@@ -2195,7 +2518,7 @@ export default function BlockRenderer({
                                                 justifyContent: 'center',
                                                 alignItems: 'center'
                                             }}>
-                                                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#b8860b', letterSpacing: '0.1em', fontFamily: 'var(--font-title)', marginBottom: '0.4rem' }}>
+                                                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--accent-gold)', letterSpacing: '0.1em', fontFamily: 'var(--font-title)', marginBottom: '0.4rem' }}>
                                                     {b.logo || b.name}
                                                 </div>
                                                 <div style={{ fontSize: '0.75rem', color: isDarkBlockBg ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary, #666)', fontWeight: 600 }}>{b.category || 'Global Partner'}</div>
@@ -2215,8 +2538,8 @@ export default function BlockRenderer({
                             ];
 
                             const isDark = isDarkBlockBg;
-                            const defaultCardBg = isDark ? '#1c1712' : 'var(--bg-card, #ffffff)';
-                            const cardBorderColor = isDark ? 'rgba(197,168,128,0.25)' : 'var(--border-color, #e6e4df)';
+                            const defaultCardBg = isDark ? '#0f172a' : 'var(--bg-card, #ffffff)';
+                            const cardBorderColor = isDark ? 'var(--accent-soft-border)' : 'var(--border-color, #e2e8f0)';
                             const cardTitleColor = isDark ? '#ffffff' : 'var(--text-primary, #1a1a18)';
                             const cardSubColor = isDark ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary, #666660)';
 
@@ -2231,16 +2554,16 @@ export default function BlockRenderer({
                                             <div className="hover-float" style={{ position: 'relative', borderRadius: '20px', overflow: 'hidden', minHeight: '380px', boxShadow: '0 12px 35px -8px rgba(0,0,0,0.3)', border: `1px solid ${cardBorderColor}` }}>
                                                 <img src={mainVenue.image} alt={mainVenue.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(18,18,16,0.92) 0%, rgba(18,18,16,0.4) 65%, transparent 100%)' }} />
-                                                <div style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#c5a880', color: '#111110', padding: '0.4rem 0.85rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 800, boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
+                                                <div style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', padding: '0.4rem 0.85rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 800, boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
                                                     Featured Venue • {mainVenue.capacity}
                                                 </div>
                                                 <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '2rem', color: '#ffffff', textAlign: styles.align || 'left' }}>
                                                     <h3 style={{ fontSize: '1.7rem', fontWeight: 800, fontFamily: 'var(--font-title)', marginBottom: '0.5rem', color: '#ffffff', textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>{mainVenue.name}</h3>
                                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: styles.align === 'center' ? 'center' : (styles.align === 'right' ? 'flex-end' : 'flex-start'), gap: '0.4rem', fontSize: '0.9rem', color: 'rgba(255,255,255,0.9)', marginBottom: '0.85rem', textShadow: '0 1px 5px rgba(0,0,0,0.8)' }}>
-                                                        <MapPin size={15} color="#c5a880" />
+                                                        <MapPin size={15} color="var(--accent-gold-bright)" />
                                                         <span>{mainVenue.location}</span>
                                                     </div>
-                                                    <div style={{ display: 'inline-block', background: 'rgba(197,168,128,0.25)', border: '1px solid #c5a880', color: '#ffffff', padding: '0.4rem 0.85rem', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
+                                                    <div style={{ display: 'inline-block', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-gold)', color: '#ffffff', padding: '0.4rem 0.85rem', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
                                                         {mainVenue.spec}
                                                     </div>
                                                 </div>
@@ -2254,7 +2577,7 @@ export default function BlockRenderer({
                                                         <div key={sIdx} className="hover-float" style={{ display: 'flex', flexDirection: rowDir, gap: '1rem', background: cardBg, border: `1px solid ${cardBorderColor}`, borderRadius: '16px', padding: '1rem', alignItems: 'center', transition: 'all 0.3s ease', boxShadow: '0 8px 25px rgba(0,0,0,0.15)' }}>
                                                             <img src={sv.image} alt={sv.name} style={{ width: '110px', height: '90px', borderRadius: '12px', objectFit: 'cover' }} />
                                                             <div style={{ flex: 1, textAlign: sv.img_align === 'right' ? 'right' : 'left' }}>
-                                                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#c5a880', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.2rem' }}>{sv.capacity}</div>
+                                                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.2rem' }}>{sv.capacity}</div>
                                                                 <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: cardTitleColor, marginBottom: '0.25rem', fontFamily: 'var(--font-title)' }}>{sv.name}</h4>
                                                                 <div style={{ fontSize: '0.78rem', color: cardSubColor }}>{sv.location}</div>
                                                             </div>
@@ -2284,17 +2607,17 @@ export default function BlockRenderer({
                                                 }}>
                                                     <div style={{ position: 'relative', height: '210px' }}>
                                                         <img src={v.image} alt={v.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                        <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'rgba(18,18,16,0.85)', backdropFilter: 'blur(8px)', border: '1px solid rgba(197,168,128,0.4)', padding: '0.35rem 0.75rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, color: '#c5a880' }}>
+                                                        <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'rgba(18,18,16,0.85)', backdropFilter: 'blur(8px)', border: '1px solid var(--accent-soft-border)', padding: '0.35rem 0.75rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-gold-bright)' }}>
                                                             {v.capacity}
                                                         </div>
                                                     </div>
                                                     <div style={{ padding: '1.5rem', textAlign: styles.align || 'left' }}>
                                                         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: cardTitleColor, marginBottom: '0.4rem', fontFamily: 'var(--font-title)' }}>{v.name}</h3>
                                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: styles.align === 'center' ? 'center' : (styles.align === 'right' ? 'flex-end' : 'flex-start'), gap: '0.4rem', color: cardSubColor, fontSize: '0.85rem', marginBottom: '0.75rem' }}>
-                                                            <MapPin size={14} color="#c5a880" />
+                                                            <MapPin size={14} color="var(--accent-gold)" />
                                                             <span>{v.location}</span>
                                                         </div>
-                                                        <div style={{ display: 'inline-block', background: 'rgba(197,168,128,0.15)', color: '#c5a880', border: '1px solid rgba(197,168,128,0.3)', padding: '0.3rem 0.7rem', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 700 }}>
+                                                        <div style={{ display: 'inline-block', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--accent-soft-border)', padding: '0.3rem 0.7rem', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 700 }}>
                                                             {v.spec}
                                                         </div>
                                                     </div>
@@ -2402,7 +2725,7 @@ export default function BlockRenderer({
                                                         <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'space-around', alignItems: 'center' }}>
                                                             <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#161107', color: '#ffffff' }}>
                                                                 <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: '#d6c29a', display: 'block', marginBottom: '0.25rem' }}>Primary</span>
-                                                                <div style={{ fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, letterSpacing: '0.1em' }}>LUMÉRA</div>
+                                                                <div style={{ fontFamily: 'var(--font-title)', fontSize: '1rem', fontWeight: 800, letterSpacing: '0.1em' }}>CODE2WORK</div>
                                                             </div>
                                                             <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#ffffff', color: '#161107' }}>
                                                                 <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: '#b16143', display: 'block', marginBottom: '0.25rem' }}>Alternate</span>
@@ -2442,9 +2765,9 @@ export default function BlockRenderer({
                                                         <img src={d.left_logo} alt="Logo" style={{ width: '80px', height: 'auto' }} />
                                                     ) : (
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                                                            <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2.5px solid var(--accent-gold, #b16143)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', fontWeight: 900, fontFamily: 'var(--font-title)', color: 'var(--accent-gold, #b16143)' }}>L</div>
-                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--accent-gold, #d6c29a)', marginTop: '0.5rem' }}>LUMÉRA MEDIA</div>
-                                                            <div style={{ fontSize: '0.5rem', letterSpacing: '0.2em', color: '#c5bda8', textTransform: 'uppercase' }}>Visuals That Elevate</div>
+                                                            <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2.5px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', fontWeight: 900, fontFamily: 'var(--font-title)', color: 'var(--accent-gold)' }}>C2W</div>
+                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--accent-gold)', marginTop: '0.5rem' }}>CODE2WORK</div>
+                                                            <div style={{ fontSize: '0.5rem', letterSpacing: '0.2em', color: '#c5bda8', textTransform: 'uppercase' }}>From Code to Career</div>
                                                         </div>
                                                     )}
                                                 </div>
@@ -2638,7 +2961,7 @@ export default function BlockRenderer({
                                                     ) : (
                                                         <div style={{ width: '85px', height: '110px', borderRadius: '10px', background: 'linear-gradient(135deg, #161107, #221c11)', border: '1px solid ' + borderColor, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#d6c29a', fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-title)', gap: '0.3rem', flexShrink: 0 }}>
                                                             <Sparkles size={16} color="#d6c29a" />
-                                                            <span>LUMÉRA</span>
+                                                            <span>CODE2WORK</span>
                                                         </div>
                                                     )}
                                                 </div>
@@ -2837,7 +3160,7 @@ export default function BlockRenderer({
                                                     {item.image ? (
                                                         <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s' }} className="zoom-hover" />
                                                     ) : (
-                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--accent-gold, #d6c29a)', fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 700 }}>LUMÉRA</div>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--accent-gold)', fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 700 }}>CODE2WORK</div>
                                                     )}
                                                 </div>
                                                 <div style={{ padding: '1.25rem', borderTop: '1px solid ' + borderColor }}>
@@ -2870,7 +3193,7 @@ export default function BlockRenderer({
                                                 </div>
                                             ) : (
                                                 <div style={{ height: '300px', background: '#161107', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid ' + borderColor }}>
-                                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', color: '#d6c29a' }}>LUMÉRA</span>
+                                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', color: 'var(--accent-gold)' }}>CODE2WORK</span>
                                                 </div>
                                             )}
                                         </div>
@@ -2994,9 +3317,9 @@ export default function BlockRenderer({
 
                                         {/* Row 2 Cell B: Logo card */}
                                         <div style={{ gridColumn: '2', gridRow: '2', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: '#161107', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.3rem', border: '1px solid rgba(214,194,154,0.15)', padding: '0.75rem 0.5rem', textAlign: 'center' }}>
-                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', border: '2px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1.3rem', fontWeight: 800, color: '#D6C29A', flexShrink: 0 }}>L</div>
-                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: '#D6C29A' }}>LUMÉRA</div>
-                                            <div style={{ fontSize: '0.48rem', letterSpacing: '0.04em', color: 'rgba(214,194,154,0.65)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>Visuals That Elevate</div>
+                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1rem', fontWeight: 800, color: 'var(--accent-gold)', flexShrink: 0 }}>C2W</div>
+                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>CODE2WORK</div>
+                                            <div style={{ fontSize: '0.48rem', letterSpacing: '0.04em', color: 'rgba(214,194,154,0.65)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>From Code to Career</div>
                                         </div>
 
                                         {/* Row 2 Cell C: Image */}
@@ -3009,15 +3332,15 @@ export default function BlockRenderer({
                                             {img4 ? <img src={img4} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', background: '#1c160d' }} />}
                                             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(22,17,7,0.7) 0%, transparent 60%)' }} />
                                             <div style={{ position: 'absolute', top: '50%', left: '2rem', transform: 'translateY(-50%)' }}>
-                                                <div style={{ fontSize: '0.58rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.4rem' }}>ELEVATING YOUR BRAND</div>
-                                                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.1, fontStyle: 'italic' }}>Cinematic.<br />Intentional.<br />Timeless.</div>
+                                                <div style={{ fontSize: '0.58rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.4rem' }}>ENGINEERING CAREER READINESS</div>
+                                                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.1, fontStyle: 'italic' }}>Build.<br />Ship.<br />Get Hired.</div>
                                             </div>
                                         </div>
 
                                         {/* Row 3 last cell: accent stat */}
-                                        <div style={{ gridColumn: '3', gridRow: '3', borderRadius: '12px', background: 'var(--accent-gold, #b16143)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', textAlign: 'center', padding: '1.5rem' }}>
-                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '3rem', fontWeight: 700, color: '#fcfbfa', lineHeight: 1 }}>120+</div>
-                                            <div style={{ fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', fontWeight: 700, color: 'rgba(252,251,250,0.85)', marginTop: '0.4rem' }}>PRODUCTIONS<br />DELIVERED</div>
+                                        <div style={{ gridColumn: '3', gridRow: '3', borderRadius: '12px', background: 'var(--accent-gold)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', textAlign: 'center', padding: '1.5rem' }}>
+                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '3rem', fontWeight: 700, color: '#fcfbfa', lineHeight: 1 }}>250+</div>
+                                            <div style={{ fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', fontWeight: 700, color: 'rgba(252,251,250,0.85)', marginTop: '0.4rem' }}>CAREER<br />PLACEMENTS</div>
                                         </div>
 
                                     </div>
@@ -3034,10 +3357,10 @@ export default function BlockRenderer({
                                         {/* Top header strip */}
                                         <div style={{ background: isDarkBlockBg ? '#0e0c07' : '#161107', padding: '0.85rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent-gold)' }}>C2W</div>
                                                 <div>
-                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.18em', color: '#D6C29A' }}>{d.brand_name || 'LUMÉRA MEDIA'}</div>
-                                                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.52rem', color: 'rgba(214,194,154,0.6)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'Visuals That Elevate'}</div>
+                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.18em', color: 'var(--accent-gold)' }}>{d.brand_name || 'CODE2WORK'}</div>
+                                                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.52rem', color: 'rgba(214,194,154,0.6)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'From Code to Career'}</div>
                                                 </div>
                                             </div>
                                             {d.website && <span style={{ fontSize: '0.52rem', color: 'rgba(214,194,154,0.5)', letterSpacing: '0.06em' }}>{d.website}</span>}
@@ -3166,79 +3489,24 @@ export default function BlockRenderer({
                             const d = block.data || {};
                             const isDark = isDarkBlockBg;
                             const cardBg = isDark ? '#1c1610' : '#ffffff';
-                            const brandBg = isDark ? '#0e0b06' : '#161107';
+                            const brandBg = isDark ? '#0b1120' : '#0f172a';
                             return (
                                 <div className="container" style={{ display: 'flex', justifyContent: 'center' }}>
-                                    <div className="email-signature-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', border: `1px solid ${borderColor}`, maxWidth: '620px', width: '100%' }}>
-                                        {/* Card 1: Cover */}
-                                        <div style={{ borderRadius: '12px', overflow: 'hidden', position: 'relative', minHeight: '380px', boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
-                                            {d.hero_image && <img src={d.hero_image} alt="cover" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(22,17,7,0.55), rgba(22,17,7,0.9))' }} />
-                                            <div style={{ position: 'relative', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                                                <div>
-                                                    {d.label && <div style={{ fontSize: '0.55rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '1rem' }}>{d.label}</div>}
-                                                    {d.title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.15, margin: '0 0 0.5rem' }}>{d.title}</h2>}
-                                                    {d.subtitle && <p style={{ fontSize: '0.72rem', color: 'rgba(252,251,250,0.65)', letterSpacing: '0.05em' }}>{d.subtitle}</p>}
-                                                </div>
-                                                <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1.5px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
-                                            </div>
-                                        </div>
-
-                                        {/* Card 2: Table of Contents */}
-                                        <div style={{ background: isDarkBlockBg ? '#1c160d' : '#fcfbfa', borderRadius: '12px', padding: '2rem', border: `1px solid ${borderColor}`, boxShadow: '0 10px 40px rgba(0,0,0,0.2)' }}>
-                                            {d.toc_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '1.25rem' }}>{d.toc_title}</h3>}
-                                            <ol style={{ listStyle: 'none', padding: 0, margin: 0, counterReset: 'toc' }}>
-                                                {(d.toc_items || []).map((item, ii) => (
-                                                    <li key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0', borderBottom: `1px solid ${borderColor}`, fontSize: '0.8rem', color: primaryColor }}>
-                                                        <span style={{ minWidth: '1.5rem', fontFamily: 'Cormorant Garamond', fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)' }}>{String(ii + 1).padStart(2, '0')}</span>
-                                                        {item}
-                                                    </li>
-                                                ))}
-                                            </ol>
-                                        </div>
-
-                                        {/* Card 3: Our Approach */}
-                                        <div style={{ background: isDarkBlockBg ? '#1a1410' : '#161107', borderRadius: '12px', padding: '2rem', boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}>
-                                            {d.approach_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.approach_title}</h3>}
-                                            {d.approach_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: 'rgba(252,251,250,0.7)', marginBottom: '1.5rem' }}>{d.approach_text}</p>}
-                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                                                {(d.approach_steps || []).map((step, si) => (
-                                                    <div key={si} style={{ textAlign: 'center', padding: '0.75rem', border: '1px solid rgba(214,194,154,0.2)', borderRadius: '8px' }}>
-                                                        <div style={{ fontSize: '1.2rem', marginBottom: '0.4rem', color: 'var(--accent-gold, #D6C29A)' }}>{IconMap2[step.icon] || '✦'}</div>
-                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 700, color: '#D6C29A', marginBottom: '0.3rem' }}>{step.label}</div>
-                                                        <p style={{ fontSize: '0.68rem', color: 'rgba(252,251,250,0.6)', lineHeight: 1.5, margin: 0 }}>{step.desc}</p>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        }
-
-                        case 'email_signature': {
-                            const d = block.data || {};
-                            const isDark = isDarkBlockBg;
-                            const cardBg = isDark ? '#1c1610' : '#ffffff';
-                            const brandBg = isDark ? '#0e0b06' : '#161107';
-                            return (
-                                <div className="container" style={{ display: 'flex', justifyContent: 'center' }}>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', border: `1px solid ${borderColor}`, maxWidth: '620px', width: '100%' }}>
+                                    <div className="email-signature-card" style={{ display: 'grid', gridTemplateColumns: '240px 1fr', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.2)', border: `1px solid ${borderColor}`, maxWidth: '620px', width: '100%' }}>
                                         {/* Left: Brand badge */}
                                         <div style={{ background: brandBg, padding: '2rem 1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem' }}>
                                             {d.logo_image ? (
                                                 <img src={d.logo_image} alt="logo" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
                                             ) : (
-                                                <div style={{ width: '56px', height: '56px', borderRadius: '50%', border: '2px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1.6rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                                <div style={{ width: '56px', height: '56px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-title)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent-gold)' }}>C2W</div>
                                             )}
                                             <div style={{ textAlign: 'center' }}>
-                                                <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.18em', color: '#D6C29A', marginBottom: '0.2rem' }}>{d.brand_name || 'LUMÉRA MEDIA'}</div>
-                                                <div style={{ fontFamily: 'Cormorant Garamond', fontSize: '0.58rem', color: 'rgba(214,194,154,0.6)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'VISUALS THAT ELEVATE'}</div>
+                                                <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', color: 'var(--accent-gold)', marginBottom: '0.2rem' }}>{d.brand_name || 'CODE2WORK'}</div>
+                                                <div style={{ fontSize: '0.62rem', color: 'rgba(248,250,252,0.7)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'FROM CODE TO CAREER'}</div>
                                             </div>
-                                            {/* Social icons row */}
                                             <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
                                                 {(d.social_links || []).map((link, li) => (
-                                                    <a key={li} href={link.url || '#'} target="_blank" rel="noopener" style={{ width: '26px', height: '26px', borderRadius: '50%', border: '1px solid rgba(214,194,154,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', color: '#D6C29A', textDecoration: 'none', letterSpacing: 0 }}>
+                                                    <a key={li} href={link.url || '#'} target="_blank" rel="noopener noreferrer" style={{ width: '26px', height: '26px', borderRadius: '50%', border: '1px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', color: 'var(--accent-gold)', textDecoration: 'none' }}>
                                                         {link.platform ? link.platform[0].toUpperCase() : '◉'}
                                                     </a>
                                                 ))}
@@ -3248,14 +3516,14 @@ export default function BlockRenderer({
                                         {/* Right: Contact details */}
                                         <div style={{ background: cardBg, padding: '1.75rem 1.5rem' }}>
                                             <div style={{ marginBottom: '1rem' }}>
-                                                <div style={{ fontFamily: 'Cormorant Garamond', fontSize: '1.35rem', fontWeight: 700, color: primaryColor, lineHeight: 1.1 }}>{d.person_name || 'Your Name'}</div>
-                                                <div style={{ fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginTop: '0.2rem' }}>{d.person_role || 'Creative Director'}</div>
+                                                <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.35rem', fontWeight: 700, color: primaryColor, lineHeight: 1.1 }}>{d.person_name || 'Alex Rivera'}</div>
+                                                <div style={{ fontSize: '0.65rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, marginTop: '0.2rem' }}>{d.person_role || 'Lead Engineering Mentor'}</div>
                                             </div>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                                                {d.phone && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>📞</span>{d.phone}</div>}
-                                                {d.email && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>✉</span>{d.email}</div>}
-                                                {d.website && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>🌐</span>{d.website}</div>}
-                                                {d.location && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}><span style={{ color: 'var(--accent-gold, #b16143)', fontSize: '0.8rem' }}>📍</span>{d.location}</div>}
+                                                {d.phone && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}>{d.phone}</div>}
+                                                {d.email && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}>{d.email}</div>}
+                                                {d.website && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}>{d.website}</div>}
+                                                {d.location && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: secondaryColor }}>{d.location}</div>}
                                             </div>
                                         </div>
                                     </div>
@@ -3265,8 +3533,8 @@ export default function BlockRenderer({
 
                         case 'portfolio_selected_work': {
                             const d = block.data || {};
-                            const accentGold = '#D6C29A';
-                            const burnGold = '#b16143';
+                            const accentGold = 'var(--accent-gold-bright)';
+                            const burnGold = 'var(--accent-gold)';
                             const dark = '#161107';
                             const mid = '#221c11';
                             const light = '#fcfbfa';
@@ -3465,9 +3733,9 @@ export default function BlockRenderer({
                         case 'hero_split': {
                             const d = block.data || {};
                             const layout = d.layout || 'image_right'; // image_right | image_left | image_overlay | split_tall
-                            const accent = '#D6C29A';
-                            const burn = '#b16143';
-                            const dark = '#161107';
+                            const accent = primaryColor || 'var(--accent-gold, #ff0000)';
+                            const burn = 'var(--accent-gold-hover, #cc0000)';
+                            const dark = '#0f172a';
 
                             // --- Layout: image_right / image_left (content + image side by side) ---
                             if (layout === 'image_right' || layout === 'image_left') {
@@ -3610,6 +3878,500 @@ export default function BlockRenderer({
                             );
                         }
 
+                        // ── NEW LMS & CODE2WORK ACADEMY WIDGETS ──
+                        case 'lms_courses_grid': {
+                            const d = block.data || {};
+                            const limit = parseInt(d.limit || 4, 10);
+                            const categoryFilter = (d.category_filter || '').trim().toLowerCase();
+                            const filtered = liveCourses
+                                .filter(c => !categoryFilter || (c.category || '').toLowerCase().includes(categoryFilter))
+                                .slice(0, limit);
+
+                            return (
+                                <div className="container">
+                                    {(d.badge || d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                            {d.badge && (
+                                                <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>
+                                                    {d.badge}
+                                                </span>
+                                            )}
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+
+                                    {filtered.length === 0 ? (
+                                        <div style={{ padding: '2.5rem', textAlign: 'center', border: `1px dashed ${borderColor}`, borderRadius: '14px', color: secondaryColor }}>
+                                            Published courses from Admin LMS appear here dynamically.
+                                        </div>
+                                    ) : (
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                            {filtered.map(course => (
+                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 8px 24px rgba(15,23,42,0.05)' }}>
+                                                    <div style={{ height: '180px', position: 'relative', background: '#0f172a' }}>
+                                                        {course.thumbnail && (
+                                                            <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.88 }} />
+                                                        )}
+                                                        <span style={{ position: 'absolute', top: '0.85rem', left: '0.85rem', padding: '0.25rem 0.7rem', borderRadius: '20px', background: 'rgba(15,23,42,0.9)', color: 'var(--accent-gold-bright)', border: '1px solid var(--accent-soft-border)', fontSize: '0.7rem', fontWeight: 700 }}>
+                                                            {course.duration} • {course.level}
+                                                        </span>
+                                                    </div>
+                                                    <div style={{ padding: '1.4rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                        <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.category}</div>
+                                                        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem' }}>{course.title}</h3>
+                                                        {(course.instructor?.name || course.instructor_name) && (
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.5rem' }}>
+                                                                <User size={12} style={{ color: 'var(--accent-gold)' }} />
+                                                                <span>{course.instructor?.name || course.instructor_name}</span>
+                                                                {course.instructor?.title && <span>• {course.instructor.title}</span>}
+                                                            </div>
+                                                        )}
+                                                        <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1rem', flex: 1 }}>{course.description}</p>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.85rem', borderTop: `1px solid ${borderColor}` }}>
+                                                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{course.total_lessons} Lessons</span>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        if (!isPublic) return;
+                                                                        e.stopPropagation();
+                                                                        openEnrollModal(course);
+                                                                    }}
+                                                                    style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--accent-soft-border)', borderRadius: '6px', padding: '0.3rem 0.65rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                                                                >
+                                                                    Enroll
+                                                                </button>
+                                                                <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                                    View Track <ArrowRight size={13} />
+                                                                </Link>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        }
+
+                        case 'lms_learning_tracks': {
+                            const d = block.data || {};
+                            const tracks = d.tracks || [
+                                { name: 'Python', slug: 'python', tag: 'Automation, FastAPI & ML', lessons: '18 Labs' },
+                                { name: 'JavaScript', slug: 'javascript', tag: 'ES2024, Async & Node.js', lessons: '22 Labs' },
+                                { name: 'React', slug: 'react', tag: 'Components, Hooks & UI', lessons: '20 Labs' },
+                                { name: 'Java', slug: 'java', tag: 'OOP & Spring Boot 3', lessons: '16 Labs' },
+                                { name: 'SQL', slug: 'sql', tag: 'CTEs, Indexes & Tuning', lessons: '14 Labs' },
+                                { name: 'Data Science', slug: 'data-science', tag: 'Pandas, ML & MLOps', lessons: '24 Labs' },
+                            ];
+
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '1rem' }}>
+                                        {tracks.map((tr, ti) => (
+                                            <Link key={ti} href={tr.url || `/learning-resources/${tr.slug || 'python'}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <Code2 size={20} style={{ color: 'var(--accent-gold)' }} />
+                                                    {tr.lessons && <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>{tr.lessons}</span>}
+                                                </div>
+                                                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', marginTop: '0.25rem' }}>{tr.name}</div>
+                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tr.tag}</div>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'mentor_team_grid': {
+                            const d = block.data || {};
+                            const mappedDbInstructors = liveInstructors.map(inst => ({
+                                name: inst.name,
+                                role: inst.title,
+                                company: inst.company,
+                                specialties: inst.specialties,
+                                bio: inst.bio,
+                                avatar: inst.avatar_url,
+                                linkedin_url: inst.linkedin_url,
+                                github_url: inst.github_url,
+                            }));
+                            const mentors = (Array.isArray(d.mentors) && d.mentors.length > 0)
+                                ? d.mentors
+                                : (mappedDbInstructors.length > 0 ? mappedDbInstructors : [
+                                    { name: 'Rohan Kulkarni', role: 'Principal Full Stack Architect', company: 'Ex-Stripe • 11 Yrs Exp', specialties: 'React, Node.js, System Design', bio: 'Leads live architecture clinics and production code reviews for Full Stack cohorts.' },
+                                    { name: 'Dr. Maya Lin', role: 'Lead Data Scientist & AI Mentor', company: 'Ex-Spotify ML • PhD CS', specialties: 'Python, Scikit-Learn, LLMs', bio: 'Mentors predictive modeling capstones, feature pipelines, and ML inference serving.' },
+                                    { name: 'Daniel Okafor', role: 'Staff Backend & SQL Engineer', company: 'Ex-Shopify • Distributed Data', specialties: 'Java, SQL, PostgreSQL, Docker', bio: 'Coaches database modeling, indexing strategy, and high-throughput API engineering.' },
+                                    { name: 'Sofia Alvarez', role: 'Director of Career Outcomes', company: '10+ Yrs Tech Recruiting', specialties: 'ATS Resumes, Mock Interviews', bio: 'Guides portfolio storytelling, recruiter referrals, and offer negotiations.' },
+                                ]);
+                            const safeHttpUrl = (val) => (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) ? val.trim() : null;
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
+                                        {mentors.map((m, mi) => {
+                                            const initials = (m.name || 'M').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+                                            const lnUrl = safeHttpUrl(m.linkedin_url);
+                                            const ghUrl = safeHttpUrl(m.github_url);
+                                            return (
+                                                <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', padding: '1.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                                                        {m.avatar ? (
+                                                            <img src={m.avatar} alt={m.name} style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                                                        ) : (
+                                                            <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--brand-gradient)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', flexShrink: 0 }}>{initials}</div>
+                                                        )}
+                                                        <div>
+                                                            <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{m.name}</div>
+                                                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)' }}>{m.role}</div>
+                                                        </div>
+                                                    </div>
+                                                    {m.company && <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', padding: '0.25rem 0.65rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', alignSelf: 'flex-start' }}>{m.company}</div>}
+                                                    {m.bio && <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{m.bio}</p>}
+                                                    {m.specialties && <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', paddingTop: '0.75rem', borderTop: `1px solid ${borderColor}` }}>Focus: <span style={{ color: 'var(--accent-gold)' }}>{m.specialties}</span></div>}
+                                                    {(lnUrl || ghUrl) && (
+                                                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                            {lnUrl && <a href={lnUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>LinkedIn ↗</a>}
+                                                            {ghUrl && <a href={ghUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub ↗</a>}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'curriculum_modules': {
+                            const d = block.data || {};
+                            const modules = d.modules || [
+                                { week: 'Weeks 1–4', title: 'Foundations & Clean Problem Solving', topics: 'Git workflows, CLI tooling, clean JavaScript/Python syntax, data structures', deliverable: 'CLI Automation Utility & Unit Test Suite' },
+                                { week: 'Weeks 5–10', title: 'Frontend Architecture with React & TypeScript', topics: 'Component patterns, hooks, form validation, accessibility, state machines', deliverable: 'Interactive Sprint & Analytics Dashboard' },
+                                { week: 'Weeks 11–18', title: 'Backend APIs, SQL & Security Engineering', topics: 'REST API design, PostgreSQL/SQL indexing, auth guards, OWASP defense', deliverable: 'Multi-Tenant SaaS Backend API' },
+                                { week: 'Weeks 19–24', title: 'Production Capstone, Cloud & Hiring Prep', topics: 'Docker deployment, CI/CD, mock system design interviews, Demo Day', deliverable: 'Deployed Team Capstone & Technical Defense' },
+                            ];
+                            return (
+                                <div className="container" style={{ maxWidth: '1020px' }}>
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                        {modules.map((mod, mi) => (
+                                            <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem 1.65rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'center' }}>
+                                                <div>
+                                                    <span style={{ display: 'inline-block', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800, marginBottom: '0.45rem' }}>{mod.week}</span>
+                                                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.35rem' }}>{mod.title}</h3>
+                                                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>{mod.topics}</p>
+                                                </div>
+                                                {mod.deliverable && (
+                                                    <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
+                                                        <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-gold)', marginBottom: '0.25rem' }}>Capstone Deliverable</div>
+                                                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{mod.deliverable}</div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'scholarship_plans': {
+                            const d = block.data || {};
+                            const tiers = d.tiers || [
+                                { name: 'Standard Tuition Plan', badge: 'Flexible Installments', price: '$3,900', period: 'or $650/mo for 6 months', highlighted: false, features: 'Full live curriculum + LMS portal, Weekly mentor code reviews, Portfolio & GitHub polish, Certificate of completion', cta_text: 'Apply Now', cta_url: '/contact' },
+                                { name: 'Merit & Career-Switcher Scholarship', badge: 'Up to 40% Tuition Support', price: '$2,340', period: 'after 40% scholarship grant', highlighted: true, features: 'Everything in Standard Plan, Priority 1-on-1 career coaching, Dedicated hiring partner referrals, Mock system design & DSA rounds', cta_text: 'Check Eligibility', cta_url: '/contact' },
+                                { name: 'Employer-Sponsored Seat', badge: 'Team Upskilling', price: 'Custom', period: 'company L&D invoice billing', highlighted: false, features: 'Progress reporting for managers, Custom team capstone tracks, Verified skill assessments, Multi-seat cohort discounts', cta_text: 'Request Team Quote', cta_url: '/contact' },
+                            ];
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                        {tiers.map((tier, ti) => (
+                                            <div key={ti} style={{
+                                                background: tier.highlighted ? 'var(--hero-surface)' : 'var(--bg-card)',
+                                                color: tier.highlighted ? '#ffffff' : 'var(--text-primary)',
+                                                border: tier.highlighted ? '2px solid var(--accent-gold)' : `1px solid ${borderColor}`,
+                                                borderRadius: '18px', padding: '2rem', display: 'flex', flexDirection: 'column',
+                                            }}>
+                                                {tier.badge && (
+                                                    <span style={{ alignSelf: 'flex-start', padding: '0.25rem 0.7rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, background: 'var(--accent-gold-subtle)', color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', marginBottom: '0.85rem' }}>
+                                                        {tier.badge}
+                                                    </span>
+                                                )}
+                                                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: tier.highlighted ? '#ffffff' : 'var(--text-primary)', margin: '0 0 0.5rem' }}>{tier.name}</h3>
+                                                <div style={{ fontSize: '2.25rem', fontWeight: 900, color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', lineHeight: 1.1 }}>{tier.price}</div>
+                                                <div style={{ fontSize: '0.8rem', color: tier.highlighted ? '#cbd5e1' : 'var(--text-secondary)', marginBottom: '1.35rem' }}>{tier.period}</div>
+                                                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', flex: 1 }}>
+                                                    {String(tier.features || '').split(',').map(f => f.trim()).filter(Boolean).map((feat, fi) => (
+                                                        <li key={fi} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: tier.highlighted ? '#e2e8f0' : 'var(--text-secondary)' }}>
+                                                            <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0 }} /> {feat}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                                <Link href={tier.cta_url || '/contact'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.8rem 1.2rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.86rem' }}>
+                                                    {tier.cta_text || 'Apply Now'} <ArrowRight size={14} />
+                                                </Link>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'blog_posts_feed': {
+                            const d = block.data || {};
+                            const limit = parseInt(d.limit || 3, 10);
+                            const catFilter = (d.category_filter || '').trim().toLowerCase();
+                            const postsToShow = livePosts
+                                .filter(p => !catFilter || (p.category || '').toLowerCase().includes(catFilter))
+                                .slice(0, limit);
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+                                            <div>
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.3rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p style={{ color: secondaryColor, margin: 0 }}>{renderHTML(d.subtitle)}</p>}
+                                            </div>
+                                            <Link href="/blog" style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                All Articles <ArrowRight size={14} />
+                                            </Link>
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                        {postsToShow.map(post => (
+                                            <Link key={post.id} href={`/blog/${post.slug}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column' }}>
+                                                {post.cover_image && <img src={post.cover_image} alt={post.title} style={{ width: '100%', height: '165px', objectFit: 'cover' }} />}
+                                                <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.45rem' }}>
+                                                        <span>{post.category}</span>
+                                                        <span style={{ color: 'var(--text-secondary)' }}>{post.read_time} min read</span>
+                                                    </div>
+                                                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem', lineHeight: 1.35 }}>{post.title}</h3>
+                                                    <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>{post.excerpt}</p>
+                                                </div>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'program_spotlight': {
+                            const d = block.data || {};
+                            const slugOverride = (d.course_slug || '').trim();
+                            const resolvedCourse = slugOverride
+                                ? liveCourses.find(c => c.slug === slugOverride)
+                                : liveSelectedCourse;
+
+                            if (resolvedCourse) {
+                                return (
+                                    <div className="container">
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem', alignItems: 'start' }}>
+                                            <div style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', padding: '2rem' }}>
+                                                <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--accent-gold)' }}>
+                                                    {d.badge || 'CURRICULUM SYLLABUS'}
+                                                </span>
+                                                <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0.4rem 0 0.9rem' }}>
+                                                    {d.title || resolvedCourse.title}
+                                                </h2>
+                                                <p style={{ color: 'var(--text-secondary)', lineHeight: 1.75, marginBottom: '1.5rem' }}>
+                                                    {d.subtitle || resolvedCourse.description}
+                                                </p>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                                    {(resolvedCourse.modules || []).map((mod, mIdx) => (
+                                                        <div key={mIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.9rem 1.05rem', borderRadius: '12px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
+                                                            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 800, fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                                {String(mIdx + 1).padStart(2, '0')}
+                                                            </div>
+                                                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.94rem' }}>{mod}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            <div style={{ background: 'var(--hero-surface)', color: '#f8fafc', borderRadius: '18px', padding: '2rem', border: '1px solid var(--accent-soft-border)' }}>
+                                                <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#ffffff', marginBottom: '1.15rem' }}>Program Snapshot</h3>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', marginBottom: '1.75rem', fontSize: '0.9rem' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#cbd5e1' }}>
+                                                        <Clock size={16} style={{ color: 'var(--accent-gold-bright)' }} /> <span>Duration: <strong style={{ color: '#fff' }}>{resolvedCourse.duration}</strong></span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#cbd5e1' }}>
+                                                        <Layers size={16} style={{ color: 'var(--accent-gold-bright)' }} /> <span>Units &amp; Labs: <strong style={{ color: '#fff' }}>{resolvedCourse.total_lessons} Interactive Lessons</strong></span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#cbd5e1' }}>
+                                                        <User size={16} style={{ color: 'var(--accent-gold-bright)' }} />
+                                                        <span>
+                                                            Lead Faculty:{' '}
+                                                            <strong style={{ color: '#fff' }}>{resolvedCourse.instructor?.name || resolvedCourse.instructor_name}</strong>
+                                                            {resolvedCourse.instructor?.title ? ` · ${resolvedCourse.instructor.title}` : ''}
+                                                        </span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#cbd5e1' }}>
+                                                        <CheckCircle2 size={16} color="#10b981" /> <span>Includes Career Coaching &amp; Certificate</span>
+                                                    </div>
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            if (!isPublic) return;
+                                                            e.stopPropagation();
+                                                            openEnrollModal(resolvedCourse);
+                                                        }}
+                                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.85rem', borderRadius: '10px', border: 'none', cursor: 'pointer', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', fontWeight: 700, fontSize: '0.9rem' }}
+                                                    >
+                                                        <GraduationCap size={16} /> Enroll / Request Course Details
+                                                    </button>
+                                                    <Link href={auth?.user ? '/student/courses' : (d.secondary_cta_url || '/pricing-scholarships')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.78rem', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.18)', color: '#e2e8f0', fontWeight: 600, textDecoration: 'none', fontSize: '0.86rem' }}>
+                                                        {auth?.user ? 'Open in Student Portal' : (d.secondary_cta_text || 'View Tuition & 40% Scholarships')}
+                                                    </Link>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                            {d.badge && <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>{d.badge}</span>}
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.75rem' }}>
+                                        {liveCourses.map(course => (
+                                            <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 30px rgba(15,23,42,0.05)' }}>
+                                                {course.thumbnail && <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '200px', objectFit: 'cover' }} />}
+                                                <div style={{ padding: '1.65rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.duration} • {course.level}</div>
+                                                    <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.6rem' }}>{course.title}</h3>
+                                                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '1.15rem' }}>{course.description}</p>
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '1.35rem', flex: 1 }}>
+                                                        {(course.modules || []).slice(0, 4).map((m, mi) => (
+                                                            <div key={mi} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
+                                                                <CheckCircle2 size={14} color="#10b981" /> {m}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                    <div style={{ display: 'flex', gap: '0.7rem', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
+                                                        <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
+                                                            View Program <ArrowRight size={14} />
+                                                        </Link>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                if (!isPublic) return;
+                                                                e.stopPropagation();
+                                                                openEnrollModal(course);
+                                                            }}
+                                                            style={{ padding: '0.72rem 1rem', borderRadius: '9px', border: `1px solid ${borderColor}`, background: 'transparent', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
+                                                        >
+                                                            Enroll / Inquire
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'learning_resource_lab': {
+                            const d = block.data || {};
+                            const topicDefaults = {
+                                python: { name: 'Python', summary: 'Clean Python syntax, comprehensions, FastAPI services, and Pandas pipelines.', code: `def cohort_pass_rate(scores: list[int]) -> float:\n    passed = [s for s in scores if s >= 75]\n    return round(len(passed) / len(scores) * 100, 1)\n\nprint(cohort_pass_rate([88, 94, 79, 97]))` },
+                                javascript: { name: 'JavaScript', summary: 'Modern ES2024 async/await, closures, array pipelines, and Node.js APIs.', code: `async function fetchCohortProjects(studentId) {\n  const res = await fetch(\`/api/students/\${studentId}/projects\`);\n  if (!res.ok) throw new Error('Failed to load projects');\n  return res.json();\n}` },
+                                react: { name: 'React', summary: 'Hooks, state composition, accessible components, and Inertia forms.', code: `export function ProgressBadge({ percent }) {\n  const color = percent >= 80 ? '#10b981' : 'var(--accent-gold)';\n  return (\n    <span style={{ color, fontWeight: 700 }}>\n      {percent}% Completed\n    </span>\n  );\n}` },
+                                java: { name: 'Java', summary: 'Strong OOP, Streams API, concurrency, and Spring Boot controllers.', code: `@RestController\n@RequestMapping("/api/courses")\npublic class CourseController {\n    @GetMapping\n    public List<CourseDto> listPublished() {\n        return courseService.findAllPublished();\n    }\n}` },
+                                sql: { name: 'SQL', summary: 'CTEs, window functions, composite indexing, and analytical data marts.', code: `WITH ranked_submissions AS (\n  SELECT user_id, assignment_id, score,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY score DESC) AS rn\n  FROM assignment_submissions\n)\nSELECT user_id, score FROM ranked_submissions WHERE rn = 1;` },
+                                'data-science': { name: 'Data Science', summary: 'Feature engineering, cross-validation, XGBoost, and MLOps serving.', code: `from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=200, random_state=42)\nscores = cross_val_score(model, X_train, y_train, cv=5, scoring="roc_auc")\nprint(f"Mean ROC-AUC: {scores.mean():.3f}")` },
+                            };
+                            const slugKey = (d.topic_slug || liveSectionSlug || 'python').trim().toLowerCase();
+                            const meta = topicDefaults[slugKey] || topicDefaults.python;
+                            const topicFilter = (d.topic_filter || liveActiveTopic || (d.topic_slug ? meta.name : '')).trim();
+                            const visibleMaterials = topicFilter
+                                ? liveMaterials.filter(m => String(m.topic || '').toLowerCase() === topicFilter.toLowerCase())
+                                : liveMaterials;
+
+                            return (
+                                <div className="container">
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem', background: 'var(--hero-surface)', color: '#f8fafc', borderRadius: '18px', padding: '2rem', border: '1px solid var(--accent-soft-border)', marginBottom: '2.75rem' }}>
+                                        <div>
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--accent-gold-bright)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.7rem' }}>
+                                                <FileCode2 size={15} /> {d.badge || `${meta.name} Track Spotlight`}
+                                            </div>
+                                            <h2 style={{ fontSize: '1.7rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.8rem' }}>
+                                                {d.title || `Practical ${meta.name} Patterns`}
+                                            </h2>
+                                            <p style={{ color: '#cbd5e1', lineHeight: 1.75, marginBottom: '1.35rem' }}>
+                                                {d.summary || meta.summary}
+                                            </p>
+                                            <Link href={d.cta_url || '/login'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.72rem 1.3rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.85rem' }}>
+                                                {d.cta_text || 'Open Interactive Labs in Student Portal'} <ArrowRight size={14} />
+                                            </Link>
+                                        </div>
+                                        <pre style={{ margin: 0, padding: '1.25rem', borderRadius: '12px', background: '#090e1a', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.82rem', lineHeight: 1.65, overflowX: 'auto' }}>
+                                            <code>{d.code_snippet || meta.code}</code>
+                                        </pre>
+                                    </div>
+
+                                    {visibleMaterials.length > 0 && (
+                                        <>
+                                            <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: primaryColor, marginBottom: '1.15rem' }}>
+                                                {d.materials_heading || (topicFilter ? `${topicFilter} Study Guides & Labs` : 'Curated Guides, Cheat Sheets & Labs')}
+                                            </h3>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.35rem' }}>
+                                                {visibleMaterials.map(mat => (
+                                                    <div key={mat.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                            <span style={{ padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 700 }}>
+                                                                {mat.topic} • {String(mat.type || 'guide').toUpperCase()}
+                                                            </span>
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                                                <Clock size={13} /> {mat.duration_minutes} min
+                                                            </span>
+                                                        </div>
+                                                        <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{mat.title}</h4>
+                                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{mat.description}</p>
+                                                        <Link href="/student/materials" style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginTop: '0.25rem' }}>
+                                                            <BookOpen size={14} /> Track Progress in Portal →
+                                                        </Link>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            );
+                        }
+
                         default:
                             return null;
 
@@ -3659,6 +4421,19 @@ export default function BlockRenderer({
                 );
 
             })}
+
+            {isPublic && (
+                <CourseEnrollModal
+                    open={enrollModal.open}
+                    onClose={() => setEnrollModal(prev => ({ ...prev, open: false }))}
+                    courses={liveCourses}
+                    initialCourse={enrollModal.course}
+                    modalTitle={enrollModal.modalTitle}
+                    modalSubtitle={enrollModal.modalSubtitle}
+                    contactPhone={enrollModal.phone || settings?.contact_phone || '+1 (800) 555-0248'}
+                    contactEmail={settings?.contact_email || 'admissions@code2work.io'}
+                />
+            )}
         </>
     );
 }

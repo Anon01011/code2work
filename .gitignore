@@ -18,6 +18,9 @@
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+/public/uploads/blog/
+/public/uploads/media/*
+!/public/uploads/media/1785064881_LUMIRA_MEDIA_LOGO.png
 /storage/*.key
 /storage/pail
 /vendor
