@@ -73,7 +73,9 @@ class PaymentController extends Controller
             'publishedLessonsCount' => $publishedLessonsCount,
             'pendingPayment' => $pendingPayment,
             'gatewayConfig' => [
-                'razorpay_enabled' => $config['razorpay_enabled'] && $config['razorpay_key_id'] !== '' && $config['razorpay_key_secret'] !== '',
+                'razorpay_enabled' => $config['razorpay_enabled'],
+                'razorpay_toggle_enabled' => $config['razorpay_toggle_enabled'],
+                'razorpay_configured' => $config['razorpay_configured'],
                 'razorpay_mode' => $config['razorpay_mode'],
                 'razorpay_key_id' => $config['razorpay_enabled'] ? $config['razorpay_key_id'] : '',
                 'offline_payment_enabled' => $config['offline_payment_enabled'],
@@ -102,15 +104,29 @@ class PaymentController extends Controller
             return response()->json(['message' => 'You are already enrolled in this course.'], 422);
         }
 
+        if (Payment::where('user_id', $user->id)->where('course_id', $course->id)->where('status', 'pending_verification')->exists()) {
+            return response()->json(['message' => 'You already have an offline payment awaiting verification for this course.'], 422);
+        }
+
         $payableAmount = $course->effective_price;
         if ($payableAmount <= 0) {
             return response()->json(['message' => 'This course is free and does not require online payment.'], 422);
         }
 
         $config = $razorpayService->gatewayConfig();
-        if (! $config['razorpay_enabled'] || $config['razorpay_key_id'] === '' || $config['razorpay_key_secret'] === '') {
-            return response()->json(['message' => 'Razorpay online checkout is currently disabled.'], 422);
+        if (! $config['razorpay_enabled']) {
+            return response()->json(['message' => 'Razorpay online checkout is currently disabled or missing API keys.'], 422);
         }
+
+        // Cleanly supersede any prior abandoned Razorpay attempts for the same course
+        Payment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->where('gateway', 'razorpay')
+            ->where('status', 'created')
+            ->update([
+                'status' => 'failed',
+                'admin_notes' => 'Superseded by a new checkout attempt.',
+            ]);
 
         $payment = Payment::create([
             'receipt_number' => Payment::generateReceiptNumber(),
@@ -164,45 +180,53 @@ class PaymentController extends Controller
             'razorpay_signature' => ['required', 'string', 'max:255'],
         ]);
 
-        $payment = Payment::where('id', (int) $validated['payment_id'])
-            ->where('user_id', $user->id)
-            ->where('gateway', 'razorpay')
-            ->firstOrFail();
+        $result = DB::transaction(function () use ($user, $validated, $razorpayService) {
+            $payment = Payment::where('id', (int) $validated['payment_id'])
+                ->where('user_id', $user->id)
+                ->where('gateway', 'razorpay')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if (! $payment->gateway_order_id || ! hash_equals($payment->gateway_order_id, $validated['razorpay_order_id'])) {
-            return response()->json(['message' => 'Razorpay order mismatch detected.'], 422);
-        }
+            if (! $payment->gateway_order_id || ! hash_equals($payment->gateway_order_id, $validated['razorpay_order_id'])) {
+                return ['code' => 422, 'body' => ['message' => 'Razorpay order mismatch detected.']];
+            }
 
-        // Prevent replay of already-used gateway_payment_id on another Payment record
-        $replayed = Payment::where('gateway_payment_id', $validated['razorpay_payment_id'])
-            ->where('id', '!=', $payment->id)
-            ->exists();
-        if ($replayed) {
-            return response()->json(['message' => 'Payment reference has already been claimed.'], 422);
-        }
+            if ($payment->status === 'rejected') {
+                return ['code' => 422, 'body' => ['message' => 'This payment record cannot be verified.']];
+            }
 
-        if ($payment->status === 'paid' && $payment->enrollment_id) {
-            return response()->json([
-                'status' => 'paid',
-                'redirect_url' => route('student.courses.show', $payment->course_id),
-                'receipt_number' => $payment->receipt_number,
-            ]);
-        }
+            // Prevent replay of already-used gateway_payment_id on another Payment record
+            $replayed = Payment::where('gateway_payment_id', $validated['razorpay_payment_id'])
+                ->where('id', '!=', $payment->id)
+                ->exists();
+            if ($replayed) {
+                return ['code' => 422, 'body' => ['message' => 'Payment reference has already been claimed.']];
+            }
 
-        if (! $razorpayService->verifyPaymentSignature(
-            $validated['razorpay_order_id'],
-            $validated['razorpay_payment_id'],
-            $validated['razorpay_signature']
-        )) {
-            $payment->update([
-                'status' => 'failed',
-                'admin_notes' => 'Razorpay cryptographic signature verification failed.',
-            ]);
+            if ($payment->status === 'paid' && $payment->enrollment_id) {
+                return [
+                    'code' => 200,
+                    'body' => [
+                        'status' => 'paid',
+                        'redirect_url' => route('student.courses.show', $payment->course_id),
+                        'receipt_number' => $payment->receipt_number,
+                    ],
+                ];
+            }
 
-            return response()->json(['message' => 'Invalid Razorpay payment signature.'], 422);
-        }
+            if (! $razorpayService->verifyPaymentSignature(
+                $validated['razorpay_order_id'],
+                $validated['razorpay_payment_id'],
+                $validated['razorpay_signature']
+            )) {
+                $payment->update([
+                    'status' => 'failed',
+                    'admin_notes' => 'Razorpay cryptographic signature verification failed.',
+                ]);
 
-        DB::transaction(function () use ($payment, $validated, $razorpayService) {
+                return ['code' => 422, 'body' => ['message' => 'Invalid Razorpay payment signature.']];
+            }
+
             $payment->update([
                 'gateway_payment_id' => $validated['razorpay_payment_id'],
                 'gateway_signature' => $validated['razorpay_signature'],
@@ -210,14 +234,19 @@ class PaymentController extends Controller
             ]);
 
             $razorpayService->activateEnrollmentForPayment($payment);
+
+            return [
+                'code' => 200,
+                'body' => [
+                    'status' => 'paid',
+                    'message' => 'Payment verified and course unlocked!',
+                    'redirect_url' => route('student.courses.show', $payment->course_id),
+                    'receipt_number' => $payment->receipt_number,
+                ],
+            ];
         });
 
-        return response()->json([
-            'status' => 'paid',
-            'message' => 'Payment verified and course unlocked!',
-            'redirect_url' => route('student.courses.show', $payment->course_id),
-            'receipt_number' => $payment->receipt_number,
-        ]);
+        return response()->json($result['body'], $result['code']);
     }
 
     /**
@@ -271,24 +300,65 @@ class PaymentController extends Controller
             return response()->json(['received' => true]);
         }
 
-        $payment = Payment::where('gateway_order_id', $orderId)->where('gateway', 'razorpay')->first();
-        if (! $payment) {
-            return response()->json(['received' => true]);
-        }
+        DB::transaction(function () use ($event, $entity, $orderId, $gatewayPaymentId, $razorpayService) {
+            $payment = Payment::where('gateway_order_id', $orderId)
+                ->where('gateway', 'razorpay')
+                ->lockForUpdate()
+                ->first();
 
-        if ($event === 'payment.captured' && $payment->status !== 'paid') {
-            $payment->update([
-                'gateway_payment_id' => $gatewayPaymentId,
-                'paid_at' => now(),
-                'meta' => array_merge($payment->meta ?? [], ['webhook_event' => 'payment.captured']),
-            ]);
-            $razorpayService->activateEnrollmentForPayment($payment);
-        } elseif ($event === 'payment.failed' && $payment->status === 'created') {
-            $payment->update([
-                'status' => 'failed',
-                'admin_notes' => (string) ($entity['error_description'] ?? 'Payment failed via webhook.'),
-            ]);
-        }
+            if (! $payment) {
+                return;
+            }
+
+            if ($event === 'payment.captured' && $payment->status !== 'paid') {
+                // Prevent cross-payment replay of gateway_payment_id
+                $replayed = Payment::where('gateway_payment_id', $gatewayPaymentId)
+                    ->where('id', '!=', $payment->id)
+                    ->exists();
+                if ($replayed) {
+                    $payment->update([
+                        'status' => 'failed',
+                        'admin_notes' => 'Rejected duplicate webhook payment reference.',
+                    ]);
+
+                    return;
+                }
+
+                // Strictly verify captured status, currency, and amount if supplied in webhook payload
+                $entityStatus = strtolower((string) ($entity['status'] ?? 'captured'));
+                $entityCurrency = strtoupper((string) ($entity['currency'] ?? $payment->currency));
+                $expectedSubunits = (int) round($payment->amount * 100);
+                $entityAmount = isset($entity['amount']) ? (int) $entity['amount'] : $expectedSubunits;
+
+                if ($entityStatus !== 'captured' || $entityCurrency !== strtoupper($payment->currency) || $entityAmount < $expectedSubunits) {
+                    $payment->update([
+                        'status' => 'failed',
+                        'admin_notes' => sprintf(
+                            'Webhook mismatch (status=%s, amount=%d/%d, currency=%s/%s).',
+                            $entityStatus,
+                            $entityAmount,
+                            $expectedSubunits,
+                            $entityCurrency,
+                            $payment->currency
+                        ),
+                    ]);
+
+                    return;
+                }
+
+                $payment->update([
+                    'gateway_payment_id' => $gatewayPaymentId,
+                    'paid_at' => now(),
+                    'meta' => array_merge($payment->meta ?? [], ['webhook_event' => 'payment.captured']),
+                ]);
+                $razorpayService->activateEnrollmentForPayment($payment);
+            } elseif ($event === 'payment.failed' && $payment->status === 'created') {
+                $payment->update([
+                    'status' => 'failed',
+                    'admin_notes' => (string) ($entity['error_description'] ?? 'Payment failed via webhook.'),
+                ]);
+            }
+        });
 
         return response()->json(['received' => true]);
     }

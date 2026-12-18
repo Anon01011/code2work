@@ -1,0 +1,122 @@
+# CODE2WORK Platform Security, Payment Hardening & URL Integrity Audit
+
+**Audit & Remediation Date:** December 18, 2026  
+**Scope:** Laravel 13 backend (`routes/`, `app/Http/`, `app/Models/`, `app/Services/`, `app/Rules/`), Inertia/React frontend (`resources/js/`), database seeders (`database/seeders/`), configuration (`config/session.php`, `.env.example`), URL routing audit (`167` unique links), and package dependency advisories (`composer audit`, `npm audit`).
+
+---
+
+## 1. Executive Summary & Audit Scope
+
+A defensive full-stack security, business-logic, data-exposure, payment-gateway, authentication, and link-integrity review was conducted across the **CODE2WORK** CMS + Student LMS + Razorpay/Offline Payment platform.
+
+**Confirmed findings remediated in this cycle:**
+- **1 Critical** business-logic certificate forgery flaw (`SEC-01`)
+- **5 High** vulnerabilities & functional security bugs (`SEC-02`, `SEC-03`, `SEC-04`, `SEC-05`, `URL-01`)
+- **4 Medium** input, upload, password-policy, and admin-URL hardening issues (`SEC-06`, `SEC-07`, `AUTH-01`, `PAY-01`)
+- **1 Low** SQL wildcard search issue (`SEC-08`)
+- **UI & Page Builder Contrast Fix:** White sticky header & light/white hero overlay luminance engine across all public pages and the Page Editor.
+
+> **Important Scope Disclosure:** All automated checks verify local database state, CSRF/auth middleware, Inertia responses, IDOR isolation, private vault downloads, Razorpay HMAC cryptographic verification, and Razorpay Orders API / Webhook handling using mocked HTTP payloads (`Http::fake()`). Live external Razorpay checkout popups, live webhook TLS termination, and web-server production hardening must still be verified in your target staging/production environment.
+
+---
+
+## 2. Detailed Findings & Remediations Implemented
+
+### [SEC-01] Critical — Certificate Forgery Bypass via Legacy Student Progress Endpoint
+- **Affected Files:** `app/Http/Controllers/StudentController.php`, `routes/web.php`
+- **Issue:** `PATCH /student/enrollments/{enrollmentId}/progress` (`StudentController::updateCourseProgress()`) previously trusted client-supplied `completed_lessons` integers up to `total_lessons`, allowing any enrolled student with `0` completed lessons to immediately reach `100%` and trigger `Certificate::firstOrCreate(...)`.
+- **Fix Applied:**
+  - When a course has published structured lessons (`CourseLesson`), `updateCourseProgress()` refuses manual client overrides with `422` and recomputes real progress via `LmsProgressService::syncEnrollment()`.
+  - Even on legacy courses without structured lessons yet, client self-updates are capped below `100%` (`min(99, ...)`) and never self-issue certificates; verified credentials can only be minted via real completed lessons (`CoursePlayer` -> `toggleLesson`) or Admin approval.
+
+### [SEC-02] High — Public Data Over-Exposure of Paid LMS Content & Private Disk Paths
+- **Affected Files:** `app/Http/Controllers/PublicController.php`
+- **Issue:** `PublicController::home()`, `learningResources()`, and `sharedContentProps()` previously serialized full `LearningMaterial` models (including paid `reading_content`, private storage `file_path` such as `lms/materials/<uuid>.pdf`, `file_name`, `mime_type`, and paid `resource_url`s) to unauthenticated homepage visitors via Inertia's embedded JSON props.
+- **Fix Applied:**
+  - Restricted all public `LearningMaterial` queries to safe catalog display columns: `id`, `course_id`, `title`, `topic`, `type`, `delivery_mode`, `duration_minutes`, `description`, with `course:id,title,slug`. Sensitive fields remain accessible exclusively inside authenticated, enrollment-verified Student & Admin routes.
+
+### [SEC-03] High — Payment Gateway, Webhook Validation & Race-Condition Hardening
+- **Affected Files:** `app/Http/Controllers/PaymentController.php`, `app/Services/RazorpayService.php`, `routes/web.php`
+- **Issues Found:**
+  1. `razorpayWebhook()` verified `X-Razorpay-Signature` & `gateway_order_id` without validating payload `amount`, `currency`, `status === 'captured'`, or locking the `Payment` row inside a DB transaction.
+  2. `verifyRazorpay()` inspected payment state prior to locking and needed full transactional `lockForUpdate()`.
+  3. Students could open simultaneous Razorpay orders even while an Offline Bank/UPI transfer (`pending_verification`) existed, or leave stale `created` orders open across retries.
+  4. Payment initiation, verification, offline submission, proof download, and webhook endpoints lacked route rate-limiting.
+- **Fixes Applied:**
+  - Wrapped both `verifyRazorpay()` and `razorpayWebhook()` end-to-end inside `DB::transaction` + `lockForUpdate()`.
+  - Webhook reconciliation (`payment.captured`) now rejects cross-payment `gateway_payment_id` replays and strictly verifies `entity.status === 'captured'`, `strtoupper(entity.currency) === strtoupper(payment.currency)`, and `entity.amount >= (int) round(payment.amount * 100)`.
+  - `createRazorpayOrder()` blocks new online orders while a `pending_verification` offline submission is under review and marks superseded abandoned `created` orders as `failed`.
+  - Added `throttle` middleware on webhook (`120,1`), Razorpay order/verify (`12,1`), failed mark (`20,1`), offline payment submission (`10,1`), and proof downloads (`30,1`).
+
+### [PAY-01] High — Online Razorpay Toggle Showing Disabled in Checkout
+- **Affected Files:** `app/Http/Controllers/AdminSettingController.php`, `app/Services/RazorpayService.php`, `resources/js/Pages/Admin/Settings.jsx`, `resources/js/Pages/Admin/Lms/Payments.jsx`, `resources/js/Pages/Student/Checkout.jsx`
+- **Issue:** Enabling `razorpay_enabled = 1` without both trimmed `razorpay_key_id` and `razorpay_key_secret` silently saved Settings while `PaymentController` / `StudentController` treated Razorpay as disabled at runtime, and cross-tab validation errors in `Settings.jsx` only displayed the first error without identifying the failing field.
+- **Fixes Applied:**
+  - Trimmed `razorpay_key_id`, `razorpay_key_secret`, `razorpay_webhook_secret`, `custom_admin_slug`, and `admin_login_key` before validation/saving.
+  - Enforced server validation errors when toggling Razorpay ON without an active `razorpay_key_id` or stored/submitted `razorpay_key_secret`.
+  - Exposed explicit `razorpay_toggle_enabled` and `razorpay_configured` diagnostics across Settings, Admin Payments ledger, and Checkout views.
+
+### [SEC-04] High — Secret Over-Exposure in `/admin/seo` & Inertia Prop Allowlisting
+- **Affected Files:** `app/Http/Controllers/AdminSeoController.php`, `app/Http/Middleware/HandleInertiaRequests.php`
+- **Issue:** `/admin/seo` passed the full unmasked `settings` table (`smtp_password`, `razorpay_key_secret`, `razorpay_webhook_secret`, `admin_login_key`) to browser props; `HandleInertiaRequests` used a denylist for global props and shared full `User` records.
+- **Fixes Applied:**
+  - `AdminSeoController::index()` now selects only explicit SEO/site configuration keys.
+  - `HandleInertiaRequests::share()` now enforces a strict `PUBLIC_SETTING_ALLOWLIST` and scopes shared `auth.user` strictly to `['id', 'name', 'email', 'is_admin', 'cohort', 'target_role', 'phone']`.
+
+### [SEC-05] High — Browser Security Headers & Payment Request API Support
+- **Affected Files:** `app/Http/Middleware/SecurityHeaders.php`
+- **Issue:** `Permissions-Policy: ..., payment=()` blocked Payment Request APIs required by browser/UPI checkout widgets, and baseline CSP / HSTS headers were missing.
+- **Fixes Applied:**
+  - Updated header to `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")`.
+  - Added baseline `Content-Security-Policy` (`object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'`, Razorpay/YouTube/Vimeo allowlists) and `Strict-Transport-Security` on HTTPS requests.
+
+### [URL-01] High — Broken `/programs/{slug}` Course URLs (404s)
+- **Affected Files:** `app/Http/Controllers/PublicController.php`, `resources/js/Components/BlockRenderer.jsx`
+- **Issue:** URL integrity inspection across 167 routes found `/programs/sql-backend-foundations`, `/programs/java-spring-cloud`, and any newly created Admin course returned HTTP `404` when clicked from hero spotlight/course cards because `PublicController::programs()` only checked CMS `Page` rows (`programs/{slug}`).
+- **Fixes Applied:**
+  - Added clean dynamic `Course` fallback rendering in `PublicController::programs()` whenever a published `Course` slug exists without a dedicated CMS `Page`.
+  - Updated `BlockRenderer.jsx` `program_spotlight` to link cleanly to `/programs/${course.slug}` for all published courses.
+
+### [AUTH-01] Medium — Strong Password Policy (`password !== email`), Student Create Form & Login Remember/Autofill UX
+- **Affected Files:** `app/Rules/StrongPasswordNotEmail.php`, `app/Http/Controllers/AdminLmsController.php`, `app/Http/Controllers/AdminProfileController.php`, `app/Http/Controllers/StudentController.php`, `app/Http/Controllers/Auth/*`, `resources/js/Pages/Auth/AdminLogin.jsx`, `resources/js/Pages/Auth/Login.jsx`, `resources/js/Pages/Admin/Lms/StudentForm.jsx`, `resources/js/Pages/Auth/Register.jsx`, `resources/js/Pages/Student/Profile.jsx`
+- **Issues & Fixes:**
+  - Created `App\Rules\StrongPasswordNotEmail`: enforces minimum 8 characters, uppercase + lowercase + digit + symbol, rejects common weak passwords, and rejects any password equal to or containing the account email or email username (`>= 4` chars).
+  - Enforced `StrongPasswordNotEmail` globally on Student Create/Update, Public Student Registration, Student Password Update, Admin Create/Password Reset, and Reset Password endpoints.
+  - Upgraded `StudentForm.jsx`'s generator to guarantee all 4 character classes using Web Crypto (`crypto.getRandomValues`) with live 5-point requirement feedback including "Not same as Email".
+  - Moved the invisible honeypot input after the `email` and `password` fields and added explicit form `method="post"` + `autoComplete="on"` on both `AdminLogin.jsx` and `Login.jsx` so browser password managers reliably recognize credentials and offer "Remember / Save password", alongside verified `remember` recaller cookies.
+
+### [SEC-06 / SEC-07 / SEC-08] Medium & Low — CMS Block Sanitization, MIME-Derived Uploads, Admin `?secret=` Stripping, GeoIP & SQL `LIKE` Escaping
+- **CMS XSS & Scheme Guards (`AdminPageController.php`, `BlockRenderer.jsx`, `StudentController.php`):**
+  - Added recursive `sanitizeBlocksPayload()` stripping `javascript:`, `vbscript:`, and `data:text/html` links and CSS injection characters before saving blocks.
+  - Added `safeUrl()` and `getEmbedUrl()` validation in `BlockRenderer.jsx`, enforced `ALLOW_UNKNOWN_PROTOCOLS: false` in DOMPurify, and restricted Student Project `repo_url`/`live_url` to `https?://`.
+- **Upload Integrity (`AdminMediaController.php`, `LmsFileService.php`):**
+  - Resolved image extensions via `$file->extension()` (validated MIME) rather than untrusted client extensions, and blocked image extension/MIME mismatches in private payment-proof uploads.
+- **Admin URL & GeoIP Hardening (`ProtectAdminUrl.php`, `AdminSettingController.php`, `GeoIPService.php`):**
+  - Stripped `?secret=...` from GET URLs after setting the `HttpOnly` HMAC cookie (with request-aware `$request->isSecure()`), blocked reserved system routes from `custom_admin_slug`, and validated non-private public IPs via `FILTER_VALIDATE_IP | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE` before GeoIP lookup.
+- **SQL Wildcard Escaping (`app/Support/SqlHelper.php`):**
+  - Escaped `\`, `%`, `_` across Admin/Student/Public `LIKE` search queries.
+
+### [UI-01] Header & White Hero Overlay Alignment
+- **Affected Files:** `resources/js/Layouts/PublicLayout.jsx`, `resources/js/Components/BlockRenderer.jsx`, `resources/js/Pages/Admin/PageEdit.jsx`, `database/seeders/Code2WorkPagesSeeder.php`
+- **Fixes Applied:**
+  - Upgraded the site header & dropdown navigation in `PublicLayout.jsx` to a clean crisp white sticky bar (`#ffffff`, `#0f172a` text, theme accent pills & CTAs).
+  - Fixed `BlockRenderer.jsx` background-overlay luminance computation so white/light frosted overlays (`bg_overlay_color: #ffffff`) over hero background photography render dark high-contrast typography automatically across `hero` and `lms_hero_portal` widgets instead of forcing dark backgrounds/white text.
+  - Updated all seeded public page hero blocks (`Code2WorkPagesSeeder.php`) and `PageEdit.jsx` default Hero/LMS Hero presets to White Hero with Background Image + White Frost Overlay (`bg_image_opacity: 26-28`, `bg_overlay_color: '#ffffff'`, `bg_overlay_opacity: 84`), plus added **White Frost** / **Dark Overlay** one-click presets inside the Page Editor.
+
+---
+
+## 3. Dependency Advisories (`DEP-01`)
+Audited with `composer audit --no-interaction` and `npm audit`:
+- **Composer (`composer audit`):** Reported security advisories affecting 14 packages in `composer.lock` (`guzzlehttp/guzzle`, `guzzlehttp/psr7`, `laravel/framework`, `laravel/pint`, `league/commonmark`, `league/flysystem`, `nesbot/carbon`, `symfony/error-handler`, `symfony/http-foundation`, `symfony/http-kernel`, `symfony/mailer`, `symfony/mime`, `symfony/routing`, `vlucas/phpdotenv`).
+- **NPM (`npm audit`):** Reported 12 advisories (`4 moderate`, `5 high`, `3 critical`) driven by dev-only build tooling (`vite 8.0.0–8.1.5`, `source-map-js`, `shell-quote`). Compiled production bundles in `public/build/` do not expose the Vite dev server, though upgrading `vite >= 8.1.7` and running `composer update` in a controlled release window is recommended.
+
+---
+
+## 4. Production Deployment Security Checklist
+Before deploying to production, verify `.env` and server configuration:
+1. `APP_ENV=production` and `APP_DEBUG=false` (never deploy with debug stack traces enabled).
+2. `APP_URL=https://yourdomain.com` (HTTPS terminated via TLS 1.2/1.3).
+3. `SESSION_SECURE_COOKIE=true`, `SESSION_HTTP_ONLY=true`, `SESSION_SAME_SITE=lax`, `SESSION_ENCRYPT=true`.
+4. Store real `razorpay_key_id`, `razorpay_key_secret`, and `razorpay_webhook_secret` only in the server `settings` table via **Admin -> Settings -> Payments**; configure Razorpay Webhook URL to `https://yourdomain.com/payments/razorpay/webhook` subscribed to `payment.captured` and `payment.failed`.
+5. Keep `storage/app/private/lms` non-public (never symlink private disk into `public/`).
+6. Rotate any default seeded credentials immediately after initial staging/production setup and configure a strong `custom_admin_slug` + `admin_login_key`.

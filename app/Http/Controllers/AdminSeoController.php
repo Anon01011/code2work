@@ -17,7 +17,14 @@ class AdminSeoController extends Controller
      */
     public function index()
     {
-        $settings = Setting::pluck('value', 'key')->all();
+        $seoKeys = [
+            'site_name', 'site_url', 'header_logo',
+            'default_meta_title', 'default_meta_description', 'default_meta_keywords',
+            'og_image', 'og_type', 'twitter_card', 'twitter_site',
+            'google_analytics_id', 'google_search_console', 'bing_search_console',
+            'canonical_base_url', 'noindex_archives', 'noindex_admin',
+        ];
+        $settings = Setting::whereIn('key', $seoKeys)->pluck('value', 'key')->all();
 
         // Sitemap stored in storage/app/sitemap.xml (always writable by Laravel)
         $sitemapPath    = storage_path('app/sitemap.xml');

@@ -15,6 +15,7 @@ use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Services\InquiryNotificationService;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -63,23 +64,74 @@ class PublicController extends Controller
             'latestPosts' => $latestPosts,
             'courses' => $courses,
             'instructors' => $instructors,
-            'materials' => LearningMaterial::with('course')->orderBy('id')->get(),
+            'materials' => LearningMaterial::with('course:id,title,slug')->orderBy('id')->get([
+                'id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'duration_minutes', 'description',
+            ]),
             'lmsStats' => $lmsStats,
         ]);
     }
 
     /**
      * Programs overview and individual program pages.
+     * Supports both seeded CMS program pages and dynamically created published Courses.
      */
     public function programs(?string $slug = null)
     {
-        $pageSlug = $slug ? "programs/{$slug}" : 'programs';
-        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
         $courses = Course::with('instructor:id,name,title,company,specialties,bio,avatar_url,linkedin_url,github_url')
             ->where('status', 'published')
             ->orderBy('id')
             ->get();
+
         $selectedCourse = $slug ? $courses->firstWhere('slug', $slug) : null;
+        $pageSlug = $slug ? "programs/{$slug}" : 'programs';
+        $page = Page::where('slug', $pageSlug)->where('status', 'published')->first();
+
+        if (! $page && $slug && $selectedCourse) {
+            $page = [
+                'title' => $selectedCourse->title,
+                'slug' => $pageSlug,
+                'meta_title' => "{$selectedCourse->title} | CODE2WORK",
+                'meta_description' => $selectedCourse->description,
+                'meta_keywords' => "CODE2WORK, {$selectedCourse->category}, {$selectedCourse->title}",
+                'blocks' => [
+                    [
+                        'id' => "dyn-prog-hero-{$selectedCourse->id}",
+                        'type' => 'hero',
+                        'data' => [
+                            'badge' => strtoupper($selectedCourse->category ?: 'CAREER TRACK'),
+                            'title' => $selectedCourse->title,
+                            'subtitle' => $selectedCourse->description,
+                            'cta_text' => 'Enroll & Pay Tuition',
+                            'cta_url' => "/checkout/course/{$selectedCourse->slug}",
+                            'secondary_cta_text' => 'Request Syllabus Details',
+                            'secondary_cta_url' => '/contact',
+                            'styles' => [
+                                'bg_color' => '#ffffff',
+                                'bg_image' => $selectedCourse->thumbnail ?: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1400&q=80',
+                                'bg_image_opacity' => 24,
+                                'bg_overlay_color' => '#ffffff',
+                                'bg_overlay_opacity' => 84,
+                                'text_color' => '#0f172a',
+                                'padding_top' => 96,
+                                'padding_bottom' => 96,
+                                'align' => 'center',
+                            ],
+                        ],
+                    ],
+                    [
+                        'id' => "dyn-prog-spotlight-{$selectedCourse->id}",
+                        'type' => 'program_spotlight',
+                        'data' => [
+                            'course_slug' => $selectedCourse->slug,
+                            'badge' => 'COURSE CURRICULUM & COHORT DETAILS',
+                            'styles' => ['bg_color' => 'transparent', 'padding_top' => 70, 'padding_bottom' => 70],
+                        ],
+                    ],
+                ],
+            ];
+        } elseif (! $page) {
+            abort(404);
+        }
 
         return Inertia::render('Public/Programs', [
             'page' => $page,
@@ -142,7 +194,7 @@ class PublicController extends Controller
         $topic = $slug ? ($topicMap[$slug] ?? null) : null;
         $materials = LearningMaterial::when($topic, fn ($q) => $q->where('topic', $topic))
             ->orderBy('id')
-            ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'resource_url', 'duration_minutes', 'description']);
+            ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'duration_minutes', 'description']);
 
         return Inertia::render('Public/LearningResources', [
             'page' => $page,
@@ -192,11 +244,12 @@ class PublicController extends Controller
         $posts = BlogPost::with('blogCategory:id,name,slug')
             ->where('status', 'published')
             ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                      ->orWhere('excerpt', 'like', "%{$search}%")
-                      ->orWhere('tags', 'like', "%{$search}%")
-                      ->orWhere('content', 'like', "%{$search}%");
+                $like = SqlHelper::escapeLike($search);
+                $query->where(function ($q) use ($like) {
+                    $q->where('title', 'like', "%{$like}%")
+                      ->orWhere('excerpt', 'like', "%{$like}%")
+                      ->orWhere('tags', 'like', "%{$like}%")
+                      ->orWhere('content', 'like', "%{$like}%");
                 });
             })
             ->when($category !== '', fn ($query) => $query->where('category', $category))
@@ -331,10 +384,11 @@ class PublicController extends Controller
 
         $events = Event::where('status', 'published')
             ->when($search, function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%")
-                      ->orWhere('location', 'like', "%{$search}%");
+                $like = SqlHelper::escapeLike((string) $search);
+                $query->where(function ($q) use ($like) {
+                    $q->where('title', 'like', "%{$like}%")
+                      ->orWhere('description', 'like', "%{$like}%")
+                      ->orWhere('location', 'like', "%{$like}%");
                 });
             })
             ->orderBy('event_date', 'asc')
@@ -445,9 +499,9 @@ class PublicController extends Controller
         $props['instructors'] = Instructor::where('is_active', true)
             ->orderBy('id')
             ->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']);
-        $props['materials'] = LearningMaterial::with('course:id,title')
+        $props['materials'] = LearningMaterial::with('course:id,title,slug')
             ->orderBy('id')
-            ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'resource_url', 'duration_minutes', 'description']);
+            ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'duration_minutes', 'description']);
 
         return $props;
     }

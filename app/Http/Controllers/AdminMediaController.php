@@ -71,10 +71,13 @@ class AdminMediaController extends Controller
         }
 
         $file = $request->file('file');
-        $ext  = strtolower($file->getClientOriginalExtension());
+        // Derive extension from server-validated MIME content, never trusting client extension alone
+        $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension());
+        if (! in_array($ext, ['jpeg', 'jpg', 'png', 'gif', 'webp'], true)) {
+            $ext = 'png';
+        }
 
         // Generate cryptographically safe random filename
-        // Never use getClientOriginalName() — can contain path separators or null bytes
         $filename = bin2hex(random_bytes(16)) . '.' . $ext;
         $file->move($uploadDir, $filename);
 

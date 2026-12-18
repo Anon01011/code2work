@@ -19,26 +19,29 @@ class HandleInertiaRequests extends Middleware
     protected $rootView = 'app';
 
     /**
-     * Sensitive settings keys that must never be serialized to the client.
+     * Explicit public settings allowlist safe to serialize into client Inertia props.
      */
-    private const SENSITIVE_SETTING_KEYS = [
-        'smtp_password',
-        'smtp_username',
-        'smtp_host',
-        'smtp_port',
-        'smtp_encryption',
-        'smtp_from_email',
-        'smtp_from_name',
-        'mail_password',
-        'mail_username',
-        'mail_host',
-        'mail_port',
-        'mail_encryption',
-        'mail_from_address',
-        'admin_login_key',
-        'custom_admin_slug',
-        'razorpay_key_secret',
-        'razorpay_webhook_secret',
+    private const PUBLIC_SETTING_ALLOWLIST = [
+        'site_name', 'site_tagline', 'site_url', 'contact_email', 'contact_phone',
+        'address', 'working_hours', 'footer_text', 'footer_description',
+        'header_logo', 'footer_logo', 'site_favicon',
+        'site_theme', 'primary_color', 'global_text_color', 'global_heading_color',
+        'global_button_bg', 'global_button_text', 'global_bg_color',
+        'h1_size', 'h2_size', 'h3_size', 'h4_size', 'h5_size', 'h6_size',
+        'default_meta_title', 'default_meta_description', 'default_meta_keywords',
+        'og_image', 'og_type', 'twitter_card', 'twitter_site',
+        'canonical_base_url', 'noindex_archives', 'noindex_admin',
+        'google_analytics_id', 'google_search_console', 'bing_search_console',
+        'facebook_link', 'instagram_link', 'linkedin_link', 'youtube_link', 'twitter_link',
+        'show_footer_social', 'show_contact_social',
+        'show_facebook_footer', 'show_facebook_contact',
+        'show_instagram_footer', 'show_instagram_contact',
+        'show_linkedin_footer', 'show_linkedin_contact',
+        'show_youtube_footer', 'show_youtube_contact',
+        'show_twitter_footer', 'show_twitter_contact',
+        'items_per_page', 'maintenance_mode', 'registration_open', 'allow_student_self_enroll',
+        'payment_currency', 'razorpay_enabled', 'razorpay_mode', 'razorpay_key_id',
+        'offline_payment_enabled', 'offline_payment_title', 'offline_payment_instructions', 'offline_require_proof',
     ];
 
     /**
@@ -61,14 +64,14 @@ class HandleInertiaRequests extends Middleware
                 return [];
             }
 
-            return Setting::pluck('value', 'key')
-                ->except(self::SENSITIVE_SETTING_KEYS)
+            return Setting::whereIn('key', self::PUBLIC_SETTING_ALLOWLIST)
+                ->pluck('value', 'key')
                 ->all();
         });
 
-        // Defense in depth: ensure sensitive keys are never exposed even if cache was altered
+        // Defense in depth: ensure only allowlisted non-secret keys are exposed
         $publicSettings = collect($publicSettings)
-            ->except(self::SENSITIVE_SETTING_KEYS)
+            ->only(self::PUBLIC_SETTING_ALLOWLIST)
             ->all();
 
         $menus = cache()->rememberForever('global_menus', function () {
@@ -84,7 +87,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $request->user()?->only(['id', 'name', 'email', 'is_admin', 'cohort', 'target_role', 'phone']),
             ],
             'settings' => $publicSettings,
             'menus' => $menus,

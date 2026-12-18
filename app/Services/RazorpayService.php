@@ -18,11 +18,18 @@ class RazorpayService
 {
     public function gatewayConfig(): array
     {
+        $toggleEnabled = Setting::getValue('razorpay_enabled', '0') === '1';
+        $keyId = trim((string) Setting::getValue('razorpay_key_id', ''));
+        $keySecret = trim((string) Setting::getValue('razorpay_key_secret', ''));
+        $configured = $keyId !== '' && $keySecret !== '';
+
         return [
-            'razorpay_enabled' => Setting::getValue('razorpay_enabled', '0') === '1',
+            'razorpay_toggle_enabled' => $toggleEnabled,
+            'razorpay_configured' => $configured,
+            'razorpay_enabled' => $toggleEnabled && $configured,
             'razorpay_mode' => Setting::getValue('razorpay_mode', 'test') === 'live' ? 'live' : 'test',
-            'razorpay_key_id' => trim((string) Setting::getValue('razorpay_key_id', '')),
-            'razorpay_key_secret' => trim((string) Setting::getValue('razorpay_key_secret', '')),
+            'razorpay_key_id' => $keyId,
+            'razorpay_key_secret' => $keySecret,
             'razorpay_webhook_secret' => trim((string) Setting::getValue('razorpay_webhook_secret', '')),
             'offline_payment_enabled' => Setting::getValue('offline_payment_enabled', '1') === '1',
             'offline_payment_title' => trim((string) Setting::getValue('offline_payment_title', 'Offline Bank Transfer / UPI')) ?: 'Offline Bank Transfer / UPI',

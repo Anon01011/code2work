@@ -77,6 +77,7 @@ Route::get('/robots.txt', [AdminSeoController::class, 'getRobots'])->name('robot
 
 // Razorpay signed webhook receiver (server-to-server)
 Route::post('/payments/razorpay/webhook', [PaymentController::class, 'razorpayWebhook'])
+    ->middleware('throttle:120,1')
     ->name('payments.razorpay.webhook');
 
 // Public checkout deep-link -> auth middleware stores intended checkout URL if guest needs to login/register first
@@ -91,12 +92,25 @@ Route::middleware(['auth'])->prefix('student')->name('student.')->group(function
     Route::get('/courses/{courseId}', [StudentController::class, 'showCourse'])->whereNumber('courseId')->name('courses.show');
     Route::get('/courses/{courseId}/checkout', [PaymentController::class, 'checkoutByCourseId'])->whereNumber('courseId')->name('courses.checkout');
     Route::post('/courses/{courseId}/enroll', [StudentController::class, 'enroll'])->name('courses.enroll');
-    Route::post('/courses/{courseId}/razorpay/order', [PaymentController::class, 'createRazorpayOrder'])->whereNumber('courseId')->name('courses.razorpay.order');
-    Route::post('/razorpay/verify', [PaymentController::class, 'verifyRazorpay'])->name('razorpay.verify');
-    Route::post('/razorpay/failed', [PaymentController::class, 'markRazorpayFailed'])->name('razorpay.failed');
-    Route::post('/courses/{courseId}/offline-payment', [PaymentController::class, 'submitOfflinePayment'])->whereNumber('courseId')->name('courses.offlinePayment');
+    Route::post('/courses/{courseId}/razorpay/order', [PaymentController::class, 'createRazorpayOrder'])
+        ->whereNumber('courseId')
+        ->middleware('throttle:12,1')
+        ->name('courses.razorpay.order');
+    Route::post('/razorpay/verify', [PaymentController::class, 'verifyRazorpay'])
+        ->middleware('throttle:12,1')
+        ->name('razorpay.verify');
+    Route::post('/razorpay/failed', [PaymentController::class, 'markRazorpayFailed'])
+        ->middleware('throttle:20,1')
+        ->name('razorpay.failed');
+    Route::post('/courses/{courseId}/offline-payment', [PaymentController::class, 'submitOfflinePayment'])
+        ->whereNumber('courseId')
+        ->middleware('throttle:10,1')
+        ->name('courses.offlinePayment');
     Route::get('/payments', [PaymentController::class, 'studentHistory'])->name('payments');
-    Route::get('/payments/{paymentId}/proof', [PaymentController::class, 'downloadStudentProof'])->whereNumber('paymentId')->name('payments.proof');
+    Route::get('/payments/{paymentId}/proof', [PaymentController::class, 'downloadStudentProof'])
+        ->whereNumber('paymentId')
+        ->middleware('throttle:30,1')
+        ->name('payments.proof');
     Route::post('/courses/{courseId}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.toggle');
     Route::patch('/enrollments/{enrollmentId}/progress', [StudentController::class, 'updateCourseProgress'])->name('courses.progress');
 

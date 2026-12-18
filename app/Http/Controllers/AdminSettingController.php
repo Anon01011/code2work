@@ -35,6 +35,13 @@ class AdminSettingController extends Controller
      */
     public function update(Request $request)
     {
+        // Normalize & trim sensitive gateway / slug values before validation
+        foreach (['razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'custom_admin_slug', 'admin_login_key'] as $trimKey) {
+            if ($request->has($trimKey)) {
+                $request->merge([$trimKey => trim((string) $request->input($trimKey, ''))]);
+            }
+        }
+
         $validated = $request->validate([
             // General / Branding
             'site_name'              => 'required|string|max:255',
@@ -110,7 +117,19 @@ class AdminSettingController extends Controller
             'max_login_attempts'        => 'nullable|integer|between:1,20',
             'lockout_duration_minutes' => 'nullable|integer|between:1,1440',
             'enable_honeypot_bot_trap'  => 'nullable|in:0,1',
-            'custom_admin_slug'         => 'nullable|string|max:100|alpha_dash',
+            'custom_admin_slug'         => [
+                'nullable',
+                'string',
+                'max:100',
+                'alpha_dash',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $slug = strtolower(trim((string) $value, '/ '));
+                    $reserved = ['student', 'login', 'logout', 'register', 'blog', 'events', 'programs', 'payments', 'checkout', 'password', 'verify-email', 'confirm-password', 'up', 'api', 'dashboard'];
+                    if ($slug !== '' && in_array($slug, $reserved, true)) {
+                        $fail("'{$slug}' is a reserved system path and cannot be used as the Admin slug.");
+                    }
+                },
+            ],
             'admin_login_key'           => 'nullable|string|max:100|alpha_dash',
 
             // Payment Gateways (Razorpay Online + Offline Verification)
@@ -125,6 +144,23 @@ class AdminSettingController extends Controller
             'offline_payment_instructions'  => 'nullable|string|max:2000',
             'offline_require_proof'         => 'nullable|in:0,1',
         ]);
+
+        if (($validated['razorpay_enabled'] ?? '0') === '1') {
+            $keyId = trim((string) ($validated['razorpay_key_id'] ?? Setting::getValue('razorpay_key_id', '')));
+            $newSecret = trim((string) ($validated['razorpay_key_secret'] ?? ''));
+            $existingSecret = trim((string) Setting::getValue('razorpay_key_secret', ''));
+
+            if ($keyId === '') {
+                return back()->withErrors([
+                    'razorpay_key_id' => 'Razorpay Key ID is required when enabling online Razorpay checkout.',
+                ]);
+            }
+            if ($newSecret === '' && $existingSecret === '') {
+                return back()->withErrors([
+                    'razorpay_key_secret' => 'Razorpay Key Secret is required when enabling online Razorpay checkout.',
+                ]);
+            }
+        }
 
 
         $textSettings = collect($validated)->except(['header_logo', 'footer_logo', 'site_favicon'])->all();

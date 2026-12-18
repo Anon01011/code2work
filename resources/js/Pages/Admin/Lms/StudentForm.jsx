@@ -4,13 +4,52 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Mail, RefreshCw, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
 
 function generateStrongPassword() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-    const array = new Uint32Array(14);
-    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-        window.crypto.getRandomValues(array);
-        return Array.from(array, x => chars[x % chars.length]).join('');
+    if (typeof window === 'undefined' || !window.crypto?.getRandomValues) {
+        return '';
     }
-    return '';
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const symbols = '!@#$%^&*';
+    const all = upper + lower + digits + symbols;
+    const rand = (len) => {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return arr[0] % len;
+    };
+    const required = [
+        upper[rand(upper.length)],
+        lower[rand(lower.length)],
+        digits[rand(digits.length)],
+        symbols[rand(symbols.length)],
+    ];
+    while (required.length < 14) {
+        required.push(all[rand(all.length)]);
+    }
+    for (let i = required.length - 1; i > 0; i--) {
+        const j = rand(i + 1);
+        [required[i], required[j]] = [required[j], required[i]];
+    }
+    return required.join('');
+}
+
+function getPasswordChecks(password = '', email = '') {
+    const pwd = String(password || '');
+    const lowerPwd = pwd.toLowerCase();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const localPart = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail;
+    const matchesEmail = cleanEmail !== '' && (
+        lowerPwd === cleanEmail ||
+        lowerPwd.includes(cleanEmail) ||
+        (localPart.length >= 4 && lowerPwd.includes(localPart))
+    );
+    return {
+        length: pwd.length >= 8,
+        mixedCase: /[A-Z]/.test(pwd) && /[a-z]/.test(pwd),
+        number: /\d/.test(pwd),
+        symbol: /[^A-Za-z0-9\s]/.test(pwd),
+        notEmail: pwd.length > 0 && !matchesEmail,
+    };
 }
 
 export default function StudentForm({
@@ -263,10 +302,12 @@ export default function StudentForm({
                             <input
                                 type={showPassword ? 'text' : 'password'}
                                 required={!isEdit}
+                                minLength={8}
+                                autoComplete="new-password"
                                 className="form-control"
                                 value={data.password}
                                 onChange={e => setData('password', e.target.value)}
-                                placeholder={isEdit ? 'Enter only if resetting password' : 'Minimum 8 characters'}
+                                placeholder={isEdit ? 'Enter only if resetting password' : '8+ chars (Upper, lower, number & symbol)'}
                             />
                             <button
                                 type="button"
@@ -278,6 +319,18 @@ export default function StudentForm({
                             </button>
                         </div>
                         {errors.password && <div style={{ color: 'var(--error)', fontSize: '0.78rem', marginTop: '0.25rem' }}>{errors.password}</div>}
+                        {(data.password.length > 0 || !isEdit) && (() => {
+                            const chk = getPasswordChecks(data.password, data.email);
+                            return (
+                                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.45rem', fontSize: '0.72rem' }}>
+                                    <span style={{ color: chk.length ? '#10b981' : 'var(--text-secondary)' }}>✓ 8+ chars</span>
+                                    <span style={{ color: chk.mixedCase ? '#10b981' : 'var(--text-secondary)' }}>✓ Upper &amp; Lower</span>
+                                    <span style={{ color: chk.number ? '#10b981' : 'var(--text-secondary)' }}>✓ Number</span>
+                                    <span style={{ color: chk.symbol ? '#10b981' : 'var(--text-secondary)' }}>✓ Symbol</span>
+                                    <span style={{ color: chk.notEmail ? '#10b981' : (data.password.length > 0 ? '#ef4444' : 'var(--text-secondary)') }}>✓ Not same as Email</span>
+                                </div>
+                            );
+                        })()}
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.9rem' }}>

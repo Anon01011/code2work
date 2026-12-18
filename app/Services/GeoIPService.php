@@ -23,15 +23,18 @@ class GeoIPService
             'isp'          => 'Unknown',
         ];
 
-        if (!$ip || $ip === '127.0.0.1' || $ip === '::1' || str_starts_with($ip, '192.168.') || str_starts_with($ip, '10.')) {
+        if (
+            ! $ip
+            || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)
+        ) {
             $default['country'] = 'Local Network';
             $default['city']    = 'Localhost';
             return $default;
         }
 
-        return Cache::remember('geoip_' . $ip, 86400 * 7, function () use ($ip, $default) {
+        return Cache::remember('geoip_' . md5($ip), 86400 * 7, function () use ($ip, $default) {
             try {
-                $response = Http::timeout(2)->get("http://ip-api.com/json/{$ip}?fields=status,country,countryCode,regionName,city,lat,lon,isp");
+                $response = Http::timeout(2)->get('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,country,countryCode,regionName,city,lat,lon,isp');
 
                 if ($response->successful() && $response->json('status') === 'success') {
                     $data = $response->json();

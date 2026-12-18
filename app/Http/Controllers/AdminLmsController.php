@@ -17,8 +17,10 @@ use App\Models\MaterialProgress;
 use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
+use App\Rules\StrongPasswordNotEmail;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -44,12 +46,13 @@ class AdminLmsController extends Controller
             ])
             ->withCount(['enrollments', 'certificates', 'assignmentSubmissions', 'studentProjects'])
             ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('cohort', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('target_role', 'like', "%{$search}%");
+                $like = SqlHelper::escapeLike($search);
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('name', 'like', "%{$like}%")
+                        ->orWhere('email', 'like', "%{$like}%")
+                        ->orWhere('cohort', 'like', "%{$like}%")
+                        ->orWhere('phone', 'like', "%{$like}%")
+                        ->orWhere('target_role', 'like', "%{$like}%");
                 });
             })
             ->when($enrollmentFilter === 'enrolled', fn ($q) => $q->has('enrollments'))
@@ -156,7 +159,7 @@ class AdminLmsController extends Controller
                     }
                 },
             ],
-            'password' => ['required', Password::defaults()],
+            'password' => ['required', new StrongPasswordNotEmail((string) $request->input('email', ''))],
             'cohort' => ['nullable', 'string', 'max:100'],
             'target_role' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:40'],
@@ -351,7 +354,7 @@ class AdminLmsController extends Controller
                     }
                 },
             ],
-            'password' => ['nullable', Password::defaults()],
+            'password' => ['nullable', new StrongPasswordNotEmail((string) $request->input('email', $student->email))],
             'cohort' => ['nullable', 'string', 'max:100'],
             'target_role' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:40'],

@@ -143,7 +143,11 @@ export default function Payments({
                     border: '1px solid var(--border-color)',
                 }}>
                     <CreditCard size={13} />
-                    Razorpay Online: {gatewayStatus.razorpay_enabled ? `ACTIVE (${String(gatewayStatus.razorpay_mode || 'test').toUpperCase()})` : 'Disabled'}
+                    Razorpay Online: {gatewayStatus.razorpay_enabled
+                        ? `ACTIVE (${String(gatewayStatus.razorpay_mode || 'test').toUpperCase()})`
+                        : (gatewayStatus.razorpay_toggle_enabled && !gatewayStatus.razorpay_configured
+                            ? 'API Keys Missing (Configure in Settings)'
+                            : 'Disabled')}
                 </span>
                 <span style={{
                     display: 'inline-flex', alignItems: 'center', gap: '0.4rem',

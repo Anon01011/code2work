@@ -57,17 +57,7 @@ export default function Login({ status, canResetPassword, canRegister = true }) 
                 </div>
             )}
 
-            <form onSubmit={submit}>
-                <input
-                    type="text"
-                    name="website"
-                    value={data.website}
-                    onChange={(e) => setData('website', e.target.value)}
-                    style={{ display: 'none', position: 'absolute', left: '-9999px' }}
-                    tabIndex="-1"
-                    autoComplete="off"
-                />
-
+            <form onSubmit={submit} method="post" action={route('login')} autoComplete="on">
                 <div className="form-group">
                     <InputLabel htmlFor="email" value="Email Address" />
                     <TextInput
@@ -114,6 +104,17 @@ export default function Login({ status, canResetPassword, canRegister = true }) 
                     </div>
                     <InputError message={errors.password} />
                 </div>
+
+                <input
+                    type="text"
+                    name="website"
+                    value={data.website}
+                    onChange={(e) => setData('website', e.target.value)}
+                    style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+                    tabIndex="-1"
+                    aria-hidden="true"
+                    autoComplete="off"
+                />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.25rem' }}>
                     <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>

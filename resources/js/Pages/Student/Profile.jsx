@@ -101,8 +101,11 @@ export default function Profile({ student }) {
 
                     <div className="form-group">
                         <label className="form-label">New Password</label>
-                        <input type="password" required className="form-control" value={passwordForm.data.password} onChange={e => passwordForm.setData('password', e.target.value)} />
+                        <input type="password" required minLength={8} className="form-control" value={passwordForm.data.password} onChange={e => passwordForm.setData('password', e.target.value)} />
                         {passwordForm.errors.password && <div style={{ color: '#ef4444', fontSize: '0.78rem' }}>{passwordForm.errors.password}</div>}
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+                            8+ characters with uppercase, lowercase, number, symbol, and cannot match your email.
+                        </div>
                     </div>
 
                     <div className="form-group">

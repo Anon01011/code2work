@@ -39,7 +39,11 @@ class ProtectAdminUrl
             $hasValidKey  = $providedKey !== '' && hash_equals($loginKey, $providedKey);
 
             if ($hasValidKey) {
-                cookie()->queue('c2w_admin_secret_auth', $expectedHmac, 60 * 24 * 7, null, null, null, true, false, 'lax');
+                cookie()->queue('c2w_admin_secret_auth', $expectedHmac, 60 * 24 * 7, null, null, $request->isSecure(), true, false, 'lax');
+                // Strip ?secret= from URL on GET so credentials never leak in Referer or browser history
+                if ($request->isMethod('GET') && $request->query->has('secret')) {
+                    return redirect()->to($request->url());
+                }
             }
 
             $cookieToken    = (string) $request->cookie('c2w_admin_secret_auth', '');

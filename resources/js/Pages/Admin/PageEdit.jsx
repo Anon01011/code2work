@@ -612,6 +612,10 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
     };
 
     const handleStyleChange = (idx, field, value) => {
+        handleBulkStyleChange(idx, { [field]: value });
+    };
+
+    const handleBulkStyleChange = (idx, stylePatch) => {
         const id = typeof idx === 'string' ? idx : data.blocks[idx]?.id;
         const found = findBlockPathById(id);
         if (!found) return;
@@ -621,7 +625,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 ...nb[found.idx],
                 data: {
                     ...nb[found.idx].data,
-                    styles: { ...(nb[found.idx].data.styles || {}), [field]: value }
+                    styles: { ...(nb[found.idx].data.styles || {}), ...stylePatch }
                 }
             };
         } else {
@@ -632,7 +636,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 ...children[found.childIdx],
                 data: {
                     ...childData,
-                    styles: { ...(childData.styles || {}), [field]: value }
+                    styles: { ...(childData.styles || {}), ...stylePatch }
                 }
             };
             parent.data = { ...parent.data, [found.colKey]: children };
@@ -904,11 +908,11 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 col4_blocks: [],
             },
 
-            hero: { ...base, styles: { ...base.styles, bg_color: '#0f172a', text_color: '#ffffff', padding_top: 100, padding_bottom: 100, align: 'center' }, title: 'Launch Your Engineering Career', subtitle: 'Master Full Stack Development & Data Science through live mentored projects.', cta_text: 'Explore Programs', cta_url: '/programs' },
+            hero: { ...base, styles: { ...base.styles, bg_color: '#ffffff', bg_image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1600&q=80', bg_image_opacity: 26, bg_overlay_color: '#ffffff', bg_overlay_opacity: 84, text_color: '#0f172a', padding_top: 100, padding_bottom: 100, align: 'center' }, title: 'Launch Your Engineering Career', subtitle: 'Master Full Stack Development & Data Science through live mentored projects.', cta_text: 'Explore Programs', cta_url: '/programs' },
 
             lms_hero_portal: {
                 ...base,
-                styles: { ...base.styles, bg_color: '#0f172a', text_color: '#ffffff', padding_top: 0, padding_bottom: 0 },
+                styles: { ...base.styles, bg_color: '#ffffff', bg_image: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1600&q=80', bg_image_opacity: 24, bg_overlay_color: '#ffffff', bg_overlay_opacity: 84, text_color: '#0f172a', padding_top: 0, padding_bottom: 0 },
                 badge: 'CODE2WORK LMS • COHORT 2026',
                 title: 'Learn by Building Production Software in Live Mentored Cohorts',
                 subtitle: 'Follow structured weekly modules inside our interactive LMS, master real codebases with senior mentors, and graduate with verified credentials.',
@@ -3684,8 +3688,26 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
             {/* Elementor-Style Section Background Overlay */}
             <div style={{ margin: '1rem 0', padding: '0.85rem', borderRadius: '8px', border: '1px solid #2e2e2a', background: 'rgba(255,255,255,0.02)' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: ACCENT, marginBottom: '0.75rem' }}>
-                    Background Overlay (Color / Image / Blend)
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: ACCENT }}>
+                        Background Overlay (Color / Image / Blend)
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.3rem' }}>
+                        <button
+                            type="button"
+                            onClick={() => handleBulkStyleChange(idx, { bg_color: '#ffffff', bg_gradient: '', bg_image_opacity: 26, bg_overlay_color: '#ffffff', bg_overlay_opacity: 84, text_color: '#0f172a' })}
+                            style={{ fontSize: '0.64rem', fontWeight: 700, padding: '0.2rem 0.45rem', borderRadius: '4px', background: '#ffffff', color: '#0f172a', border: '1px solid #cbd5e1', cursor: 'pointer' }}
+                        >
+                            White Frost
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleBulkStyleChange(idx, { bg_color: '#0f172a', bg_image_opacity: 45, bg_overlay_color: '#0b1120', bg_overlay_opacity: 68, text_color: '#ffffff' })}
+                            style={{ fontSize: '0.64rem', fontWeight: 700, padding: '0.2rem 0.45rem', borderRadius: '4px', background: '#0f172a', color: '#ffffff', border: '1px solid #334155', cursor: 'pointer' }}
+                        >
+                            Dark Overlay
+                        </button>
+                    </div>
                 </div>
                 <ColorInput label="Overlay Color" value={s.bg_overlay_color} defaultValue="transparent" onChange={val => handleStyleChange(idx, 'bg_overlay_color', val)} />
                 <ImagePickerInput

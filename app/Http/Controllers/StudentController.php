@@ -15,8 +15,10 @@ use App\Models\MaterialProgress;
 use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
+use App\Rules\StrongPasswordNotEmail;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -330,14 +332,27 @@ class StudentController extends Controller
     }
 
     /**
-     * Update student's own course lesson progress (IDOR protected).
+     * Recompute course progress strictly from verified LessonProgress records
+     * (blocks arbitrary client self-inflation of completion & certificates).
      */
-    public function updateCourseProgress(Request $request, int $enrollmentId)
+    public function updateCourseProgress(Request $request, int $enrollmentId, LmsProgressService $progressService)
     {
         $enrollment = Enrollment::with('course')
             ->where('id', $enrollmentId)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
+
+        $publishedLessonsCount = CourseLesson::where('course_id', $enrollment->course_id)
+            ->where('is_published', true)
+            ->count();
+
+        if ($publishedLessonsCount > 0) {
+            $progressService->syncEnrollment($enrollment);
+
+            return response()->json([
+                'message' => 'Progress must be completed through actual course lessons in the Student Classroom.',
+            ], 422);
+        }
 
         $totalLessons = max(1, (int) ($enrollment->course->total_lessons ?? 24));
 
@@ -346,30 +361,15 @@ class StudentController extends Controller
         ]);
 
         $completed = (int) $validated['completed_lessons'];
-        $percent = (int) min(100, round(($completed / $totalLessons) * 100));
-        $isDone = $percent >= 100;
+        $percent = (int) min(99, round(($completed / $totalLessons) * 100));
 
         $enrollment->update([
-            'completed_lessons' => $completed,
+            'completed_lessons' => min($completed, max(0, $totalLessons - 1)),
             'progress_percent' => $percent,
-            'status' => $isDone ? 'completed' : 'active',
-            'completed_at' => $isDone ? ($enrollment->completed_at ?? now()) : null,
+            'status' => 'active',
         ]);
 
-        if ($isDone) {
-            $tpl = CertificateTemplate::resolveForCourse($enrollment->course);
-            Certificate::firstOrCreate(
-                ['user_id' => $request->user()->id, 'course_id' => $enrollment->course_id],
-                [
-                    'certificate_template_id' => $tpl?->id,
-                    'certificate_code' => 'C2W-' . strtoupper(Str::random(8)),
-                    'title' => $enrollment->course->title . ' — Verified Completion',
-                    'issued_at' => now(),
-                ]
-            );
-        }
-
-        return back()->with('success', 'Course progress updated!');
+        return back()->with('success', 'Course progress updated! Complete lessons or request advisor verification for certification.');
     }
 
     /**
@@ -533,8 +533,8 @@ class StudentController extends Controller
             'course_id' => ['nullable', 'exists:courses,id'],
             'summary' => ['required', 'string', 'max:3000'],
             'tech_stack' => ['nullable', 'string', 'max:500'],
-            'repo_url' => ['nullable', 'url', 'max:500'],
-            'live_url' => ['nullable', 'url', 'max:500'],
+            'repo_url' => ['nullable', 'url', 'max:500', 'regex:/^https?:\/\//i'],
+            'live_url' => ['nullable', 'url', 'max:500', 'regex:/^https?:\/\//i'],
         ]);
 
         if (! empty($validated['course_id'])) {
@@ -579,8 +579,8 @@ class StudentController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'summary' => ['required', 'string', 'max:3000'],
-            'repo_url' => ['nullable', 'url', 'max:500'],
-            'live_url' => ['nullable', 'url', 'max:500'],
+            'repo_url' => ['nullable', 'url', 'max:500', 'regex:/^https?:\/\//i'],
+            'live_url' => ['nullable', 'url', 'max:500', 'regex:/^https?:\/\//i'],
             'status' => ['required', 'in:in_progress,submitted'],
             'progress_percent' => ['required', 'integer', 'min:0', 'max:100'],
         ]);
@@ -614,9 +614,10 @@ class StudentController extends Controller
                 ->whereIn('course_id', $enrolledCourseIds)
                 ->when($topic !== '', fn ($q) => $q->where('topic', $topic))
                 ->when($search !== '', function ($q) use ($search) {
-                    $q->where(function ($sub) use ($search) {
-                        $sub->where('title', 'like', "%{$search}%")
-                            ->orWhere('description', 'like', "%{$search}%");
+                    $like = SqlHelper::escapeLike($search);
+                    $q->where(function ($sub) use ($like) {
+                        $sub->where('title', 'like', "%{$like}%")
+                            ->orWhere('description', 'like', "%{$like}%");
                     });
                 })
                 ->orderBy('id')
@@ -868,7 +869,7 @@ class StudentController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', new StrongPasswordNotEmail($request->user()?->email), 'confirmed'],
         ]);
 
         $request->user()->update([

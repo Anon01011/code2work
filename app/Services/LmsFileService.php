@@ -33,10 +33,17 @@ class LmsFileService
         $cleanFolder = trim(preg_replace('/[^a-zA-Z0-9_\-]/', '', $folder), '/') ?: 'misc';
         $rawOriginal = basename($file->getClientOriginalName());
         $ext = strtolower($file->getClientOriginalExtension());
+        $mimeExt = strtolower((string) $file->extension());
         $allowList = $allowedExtensions ?? self::ALLOWED_EXTENSIONS;
 
         if (! in_array($ext, $allowList, true)) {
             abort(422, 'Unsupported file type.');
+        }
+
+        // Enforce real image MIME consistency when storing image proofs
+        $imageExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        if (in_array($ext, $imageExts, true) && $mimeExt !== '' && ! in_array($mimeExt, $imageExts, true)) {
+            abort(422, 'Uploaded image content does not match its file extension.');
         }
 
         // Strip unsafe characters while preserving clean display filename

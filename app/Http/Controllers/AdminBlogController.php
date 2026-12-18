@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
@@ -21,11 +22,12 @@ class AdminBlogController extends Controller
 
         $posts = BlogPost::with('blogCategory:id,name,slug')
             ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('title', 'like', "%{$search}%")
-                        ->orWhere('excerpt', 'like', "%{$search}%")
-                        ->orWhere('author_name', 'like', "%{$search}%")
-                        ->orWhere('tags', 'like', "%{$search}%");
+                $like = SqlHelper::escapeLike($search);
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('title', 'like', "%{$like}%")
+                        ->orWhere('excerpt', 'like', "%{$like}%")
+                        ->orWhere('author_name', 'like', "%{$like}%")
+                        ->orWhere('tags', 'like', "%{$like}%");
                 });
             })
             ->when($categoryFilter !== '', fn ($q) => $q->where('category', $categoryFilter))

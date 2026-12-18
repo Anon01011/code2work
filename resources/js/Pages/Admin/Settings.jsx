@@ -179,8 +179,13 @@ export default function Settings({ settingsData }) {
 
             <form onSubmit={handleSubmit}>
                 {Object.keys(errors).length > 0 && (
-                    <div style={{ marginBottom: '1rem', padding: '0.85rem 1rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: '8px', color: '#dc2626', fontSize: '0.82rem' }}>
-                        <strong>Unable to save settings:</strong> {Object.values(errors)[0]}
+                    <div style={{ marginBottom: '1rem', padding: '0.9rem 1.05rem', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: '8px', color: '#dc2626', fontSize: '0.82rem' }}>
+                        <strong>Unable to save settings — please fix:</strong>
+                        <ul style={{ margin: '0.35rem 0 0 1.15rem', padding: 0 }}>
+                            {Object.entries(errors).map(([field, msg]) => (
+                                <li key={field}><code>{field}</code>: {msg}</li>
+                            ))}
+                        </ul>
                     </div>
                 )}
                 <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '2rem', boxShadow: '0 4px 16px rgba(0,0,0,0.03)' }}>
@@ -398,13 +403,28 @@ export default function Settings({ settingsData }) {
 
                             {/* Razorpay Online Section */}
                             <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.5rem', background: 'var(--bg-secondary)' }}>
-                                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.85rem' }}>
-                                    1. Razorpay Online Payment Gateway
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                        1. Razorpay Online Payment Gateway
+                                    </div>
+                                    {(() => {
+                                        const hasKeys = Boolean((data.razorpay_key_id || '').trim()) && (Boolean((data.razorpay_key_secret || '').trim()) || settingsData.razorpay_key_secret_configured === '1');
+                                        const ready = data.razorpay_enabled === '1' && hasKeys;
+                                        return (
+                                            <span style={{
+                                                fontSize: '0.72rem', fontWeight: 700, padding: '0.22rem 0.65rem', borderRadius: '999px',
+                                                background: ready ? 'rgba(16,185,129,0.14)' : (data.razorpay_enabled === '1' ? 'rgba(245,158,11,0.15)' : 'rgba(100,116,139,0.14)'),
+                                                color: ready ? '#059669' : (data.razorpay_enabled === '1' ? '#d97706' : 'var(--text-secondary)'),
+                                            }}>
+                                                {ready ? 'Ready for Checkout' : (data.razorpay_enabled === '1' ? 'Key ID & Secret Required' : 'Disabled')}
+                                            </span>
+                                        );
+                                    })()}
                                 </div>
                                 <ToggleSwitch
                                     field="razorpay_enabled"
                                     label="Enable Razorpay Online Checkout"
-                                    hint="Displays 'Pay Online with Razorpay' on paid Course pages & Student Checkout and auto-unlocks enrollment upon cryptographic verification."
+                                    hint="Displays 'Pay Online with Razorpay' on paid Course pages & Student Checkout (requires both Razorpay Key ID and Key Secret below)."
                                 />
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
                                     <FL label="Razorpay Key ID" error={errors.razorpay_key_id} hint="Public API key ID from Razorpay Dashboard -> Settings -> API Keys.">

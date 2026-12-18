@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BlockedIp;
 use App\Models\LoginAttempt;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -18,13 +19,14 @@ class AdminSecurityController extends Controller
 
         // Search filter (name, email, IP, city, country, reason)
         if ($search = $request->input('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('email', 'like', "%{$search}%")
-                  ->orWhere('user_name', 'like', "%{$search}%")
-                  ->orWhere('ip_address', 'like', "%{$search}%")
-                  ->orWhere('city', 'like', "%{$search}%")
-                  ->orWhere('country', 'like', "%{$search}%")
-                  ->orWhere('failure_reason', 'like', "%{$search}%");
+            $like = SqlHelper::escapeLike((string) $search);
+            $query->where(function ($q) use ($like) {
+                $q->where('email', 'like', "%{$like}%")
+                  ->orWhere('user_name', 'like', "%{$like}%")
+                  ->orWhere('ip_address', 'like', "%{$like}%")
+                  ->orWhere('city', 'like', "%{$like}%")
+                  ->orWhere('country', 'like', "%{$like}%")
+                  ->orWhere('failure_reason', 'like', "%{$like}%");
             });
         }
 

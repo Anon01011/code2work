@@ -93,6 +93,9 @@ export default function Register() {
                         required
                     />
                     <InputError message={errors.password} className="mt-2" />
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                        Must be 8+ characters with uppercase, lowercase, number, and symbol (and cannot match your email).
+                    </div>
                 </div>
 
                 <div className="form-group" style={{ marginTop: '1rem' }}>

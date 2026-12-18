@@ -293,23 +293,23 @@ export default function PublicLayout({ children, page }) {
                     zIndex: 9000,
                     transition: 'background 0.25s ease, box-shadow 0.25s ease',
                     background: scrolled
-                        ? 'rgba(11, 17, 32, 0.96)'
-                        : '#0b1120',
+                        ? 'rgba(255, 255, 255, 0.97)'
+                        : '#ffffff',
                     backdropFilter: 'blur(16px)',
                     WebkitBackdropFilter: 'blur(16px)',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                    boxShadow: scrolled ? '0 8px 24px rgba(2, 6, 23, 0.28)' : 'none',
+                    borderBottom: '1px solid #e2e8f0',
+                    boxShadow: scrolled ? '0 8px 24px rgba(15, 23, 42, 0.08)' : '0 1px 3px rgba(15, 23, 42, 0.04)',
                 }}>
-                    {/* Clean Single-Row Simple Header */}
+                    {/* Clean Single-Row Simple White Header */}
                     <div className="c2w-header-inner" style={{
                         maxWidth: '1320px', margin: '0 auto', padding: '0 clamp(1rem, 2.5vw, 2rem)',
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        height: '64px', gap: '1.25rem',
+                        height: '66px', gap: '1.25rem',
                     }}>
                         {/* Brand Logo */}
                         <Link href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
                             {settings?.header_logo ? (
-                                <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '36px', maxWidth: '165px', objectFit: 'contain' }} />
+                                <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '38px', maxWidth: '165px', objectFit: 'contain' }} />
                             ) : (
                                 <>
                                     <div style={{
@@ -320,14 +320,14 @@ export default function PublicLayout({ children, page }) {
                                     }}>
                                         <Terminal size={17} strokeWidth={2.5} />
                                     </div>
-                                    <span style={{ fontSize: '1.02rem', fontWeight: 800, letterSpacing: '0.05em', color: '#ffffff', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap' }}>
-                                        CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK
+                                    <span style={{ fontSize: '1.05rem', fontWeight: 800, letterSpacing: '0.04em', color: '#0f172a', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap' }}>
+                                        CODE<span style={{ color: 'var(--accent-gold)' }}>2</span>WORK
                                     </span>
                                 </>
                             )}
                         </Link>
 
-                        {/* Simple Flat Navigation */}
+                        {/* Clean Flat Navigation */}
                         <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.25rem', flex: 1, minWidth: 0 }} className="desktop-nav-menu" aria-label="Main navigation">
                             {headerMenuItems.map((item, idx) => {
                                 const hasChildren = Array.isArray(item.children) && item.children.length > 0;
@@ -344,7 +344,7 @@ export default function PublicLayout({ children, page }) {
                                     >
                                         <div style={{
                                             display: 'inline-flex', alignItems: 'center', borderRadius: '8px',
-                                            background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
+                                            background: active ? 'var(--accent-gold-subtle)' : 'transparent',
                                             transition: 'background 0.15s ease',
                                         }}>
                                             <Link
@@ -352,8 +352,8 @@ export default function PublicLayout({ children, page }) {
                                                 style={{
                                                     display: 'inline-flex', alignItems: 'center',
                                                     padding: hasChildren ? '0.42rem 0.3rem 0.42rem 0.72rem' : '0.42rem 0.75rem',
-                                                    fontSize: '0.85rem', fontWeight: active ? 700 : 500,
-                                                    color: active ? 'var(--accent-gold-bright)' : '#e2e8f0',
+                                                    fontSize: '0.86rem', fontWeight: active ? 700 : 600,
+                                                    color: active ? 'var(--accent-gold)' : '#1e293b',
                                                     textDecoration: 'none', whiteSpace: 'nowrap',
                                                 }}
                                             >
@@ -372,7 +372,7 @@ export default function PublicLayout({ children, page }) {
                                                     style={{
                                                         background: 'transparent', border: 'none', cursor: 'pointer',
                                                         padding: '0.42rem 0.5rem 0.42rem 0.1rem',
-                                                        color: active ? 'var(--accent-gold-bright)' : '#94a3b8',
+                                                        color: active ? 'var(--accent-gold)' : '#64748b',
                                                         display: 'inline-flex', alignItems: 'center',
                                                     }}
                                                 >
@@ -389,17 +389,17 @@ export default function PublicLayout({ children, page }) {
                                                     top: '100%',
                                                     left: alignRight ? 'auto' : 0,
                                                     right: alignRight ? 0 : 'auto',
-                                                    minWidth: '235px',
+                                                    minWidth: '245px',
                                                     paddingTop: '0.45rem',
                                                     zIndex: 9999,
                                                 }}
                                             >
                                                 <div style={{
-                                                    backgroundColor: '#0f172a',
-                                                    border: '1px solid rgba(255,255,255,0.12)',
+                                                    backgroundColor: '#ffffff',
+                                                    border: '1px solid #e2e8f0',
                                                     borderRadius: '12px',
-                                                    padding: '0.4rem',
-                                                    boxShadow: '0 16px 36px rgba(2, 6, 23, 0.55)',
+                                                    padding: '0.45rem',
+                                                    boxShadow: '0 16px 36px rgba(15, 23, 42, 0.12)',
                                                     display: 'flex',
                                                     flexDirection: 'column',
                                                     gap: '0.15rem',
@@ -409,10 +409,10 @@ export default function PublicLayout({ children, page }) {
                                                             key={sIdx}
                                                             href={sub.url}
                                                             style={{
-                                                                display: 'block', padding: '0.5rem 0.75rem',
+                                                                display: 'block', padding: '0.52rem 0.78rem',
                                                                 borderRadius: '8px', textDecoration: 'none',
-                                                                fontSize: '0.82rem', fontWeight: isActive(sub.url) ? 700 : 500,
-                                                                color: isActive(sub.url) ? 'var(--accent-gold-bright)' : '#e2e8f0',
+                                                                fontSize: '0.83rem', fontWeight: isActive(sub.url) ? 700 : 500,
+                                                                color: isActive(sub.url) ? 'var(--accent-gold)' : '#1e293b',
                                                                 background: isActive(sub.url) ? 'var(--accent-gold-subtle)' : 'transparent',
                                                             }}
                                                         >
@@ -434,14 +434,15 @@ export default function PublicLayout({ children, page }) {
                                 className="header-portal-cta"
                                 style={{
                                     padding: '0.46rem 0.85rem',
-                                    border: '1px solid rgba(255,255,255,0.18)',
-                                    color: '#f8fafc', borderRadius: '8px',
-                                    fontSize: '0.78rem', fontWeight: 600,
+                                    background: '#ffffff',
+                                    border: '1px solid #cbd5e1',
+                                    color: '#0f172a', borderRadius: '8px',
+                                    fontSize: '0.79rem', fontWeight: 600,
                                     textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                                     whiteSpace: 'nowrap',
                                 }}
                             >
-                                <Phone size={13} />
+                                <Phone size={13} style={{ color: 'var(--accent-gold)' }} />
                                 <span>Admissions</span>
                             </Link>
 
@@ -452,7 +453,7 @@ export default function PublicLayout({ children, page }) {
                                     padding: '0.48rem 0.95rem',
                                     background: 'var(--btn-primary-bg, var(--brand-gradient))',
                                     color: 'var(--btn-primary-text, #ffffff)', borderRadius: '8px',
-                                    fontSize: '0.78rem', fontWeight: 700,
+                                    fontSize: '0.79rem', fontWeight: 700,
                                     textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                                     whiteSpace: 'nowrap',
                                 }}
@@ -468,9 +469,9 @@ export default function PublicLayout({ children, page }) {
                                 aria-expanded={mobileOpen}
                                 style={{
                                     display: 'none',
-                                    background: 'rgba(255,255,255,0.08)',
-                                    border: '1px solid var(--accent-soft-border)',
-                                    color: 'var(--accent-gold-bright)', borderRadius: '8px', padding: '0.45rem',
+                                    background: '#f8fafc',
+                                    border: '1px solid #cbd5e1',
+                                    color: '#0f172a', borderRadius: '8px', padding: '0.45rem',
                                     cursor: 'pointer', alignItems: 'center', justifyContent: 'center',
                                 }}
                                 className="mobile-menu-toggle"
@@ -482,11 +483,11 @@ export default function PublicLayout({ children, page }) {
 
                     {/* Mobile / Tablet Slide Drawer */}
                     <div style={{
-                        maxHeight: mobileOpen ? 'calc(100vh - 64px)' : '0',
+                        maxHeight: mobileOpen ? 'calc(100vh - 66px)' : '0',
                         overflowY: mobileOpen ? 'auto' : 'hidden',
                         transition: 'max-height 0.28s ease',
-                        background: '#0f172a',
-                        borderTop: mobileOpen ? '1px solid var(--accent-soft-border)' : 'none',
+                        background: '#ffffff',
+                        borderTop: mobileOpen ? '1px solid #e2e8f0' : 'none',
                     }}>
                         <div style={{ padding: '0.9rem 1.25rem 1.5rem', maxWidth: '680px', margin: '0 auto' }}>
                             {headerMenuItems.map((item, idx) => {
@@ -494,13 +495,13 @@ export default function PublicLayout({ children, page }) {
                                 const expanded = !!mobileExpanded[idx];
 
                                 return (
-                                    <div key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+                                    <div key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                                             <Link
                                                 href={item.url}
                                                 style={{
                                                     flex: 1, padding: '0.78rem 0.25rem',
-                                                    color: isActive(item.url) ? 'var(--accent-gold-bright)' : '#f8fafc',
+                                                    color: isActive(item.url) ? 'var(--accent-gold)' : '#0f172a',
                                                     textDecoration: 'none', fontSize: '0.92rem', fontWeight: isActive(item.url) ? 700 : 600,
                                                 }}
                                             >
@@ -511,16 +512,16 @@ export default function PublicLayout({ children, page }) {
                                                     type="button"
                                                     aria-label={`Expand ${item.label}`}
                                                     onClick={() => setMobileExpanded(prev => ({ ...prev, [idx]: !prev[idx] }))}
-                                                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '6px', color: '#cbd5e1', padding: '0.38rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                    style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', color: '#475569', padding: '0.38rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
                                                 >
                                                     <ChevronDown size={16} style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
                                                 </button>
                                             )}
                                         </div>
                                         {hasChildren && expanded && (
-                                            <div style={{ padding: '0.15rem 0 0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.3rem', borderLeft: '2px solid var(--accent-soft-border)', marginLeft: '0.35rem', marginBottom: '0.45rem' }}>
+                                            <div style={{ padding: '0.15rem 0 0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.3rem', borderLeft: '2px solid var(--accent-gold)', marginLeft: '0.35rem', marginBottom: '0.45rem' }}>
                                                 {item.children.map((sub, sIdx) => (
-                                                    <Link key={sIdx} href={sub.url} style={{ color: isActive(sub.url) ? 'var(--accent-gold-bright)' : '#cbd5e1', textDecoration: 'none', fontSize: '0.84rem', fontWeight: isActive(sub.url) ? 700 : 500, padding: '0.32rem 0.35rem', borderRadius: '6px', background: isActive(sub.url) ? 'var(--accent-gold-subtle)' : 'transparent' }}>
+                                                    <Link key={sIdx} href={sub.url} style={{ color: isActive(sub.url) ? 'var(--accent-gold)' : '#334155', textDecoration: 'none', fontSize: '0.84rem', fontWeight: isActive(sub.url) ? 700 : 500, padding: '0.32rem 0.35rem', borderRadius: '6px', background: isActive(sub.url) ? 'var(--accent-gold-subtle)' : 'transparent' }}>
                                                         → {sub.label}
                                                     </Link>
                                                 ))}
@@ -545,8 +546,8 @@ export default function PublicLayout({ children, page }) {
                                     href="/contact"
                                     style={{
                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        padding: '0.78rem 1rem', border: '1px solid var(--accent-soft-border)',
-                                        color: 'var(--accent-gold-bright)', borderRadius: '8px', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none',
+                                        padding: '0.78rem 1rem', border: '1px solid #cbd5e1', background: '#ffffff',
+                                        color: '#0f172a', borderRadius: '8px', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none',
                                     }}
                                 >
                                     Contact Admissions
@@ -587,13 +588,13 @@ export default function PublicLayout({ children, page }) {
                     className="c2w-section-subheader"
                     style={{
                         position: 'sticky',
-                        top: isAdmin ? '102px' : '64px',
+                        top: isAdmin ? '104px' : '66px',
                         zIndex: 8500,
-                        background: 'color-mix(in srgb, var(--bg-card) 92%, transparent)',
+                        background: 'rgba(248, 250, 252, 0.96)',
                         backdropFilter: 'blur(14px)',
                         WebkitBackdropFilter: 'blur(14px)',
-                        borderBottom: '1px solid var(--border-color)',
-                        boxShadow: scrolled ? '0 8px 24px rgba(15, 23, 42, 0.08)' : 'none',
+                        borderBottom: '1px solid #e2e8f0',
+                        boxShadow: scrolled ? '0 8px 24px rgba(15, 23, 42, 0.06)' : 'none',
                         padding: '0.62rem 0',
                         transition: 'box-shadow 0.2s ease',
                     }}

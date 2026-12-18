@@ -215,10 +215,12 @@ export default function Checkout({
                     ) : (!razorpayEnabled && !offlineEnabled) ? (
                         <div style={{ padding: '1.25rem', borderRadius: '12px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, marginBottom: '0.35rem' }}>
-                                <Lock size={15} /> Online &amp; Offline Checkout Currently Disabled
+                                <Lock size={15} /> Online &amp; Offline Checkout Currently Unavailable
                             </div>
                             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-                                Please contact Admissions via the Contact page so an Advisor can manually assign your cohort enrollment.
+                                {gatewayConfig.razorpay_toggle_enabled && !gatewayConfig.razorpay_configured
+                                    ? 'Online checkout was toggled on in Settings, but Razorpay API keys are not configured yet. Please configure keys in Admin Settings or contact Admissions.'
+                                    : 'Please contact Admissions via the Contact page so an Advisor can manually assign your cohort enrollment.'}
                             </p>
                         </div>
                     ) : (

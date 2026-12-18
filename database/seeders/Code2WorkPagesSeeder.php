@@ -10,9 +10,13 @@ class Code2WorkPagesSeeder extends Seeder
     public function run(): void
     {
         $heroBannerStyle = [
-            'bg_color' => '#0f172a',
-            'bg_gradient' => 'var(--hero-surface)',
-            'text_color' => '#ffffff',
+            'bg_color' => '#ffffff',
+            'bg_image' => 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1600&q=80',
+            'bg_image_opacity' => 28,
+            'bg_overlay_color' => '#ffffff',
+            'bg_overlay_opacity' => 84,
+            'bg_overlay_blend' => 'normal',
+            'text_color' => '#0f172a',
             'padding_top' => 104,
             'padding_bottom' => 104,
             'align' => 'center',
@@ -85,9 +89,13 @@ class Code2WorkPagesSeeder extends Seeder
                             'preview_course_slug' => 'full-stack-development',
                             'preview_cta_text' => 'Enroll / Get Syllabus',
                             'styles' => [
-                                'bg_color' => '#0f172a',
-                                'bg_gradient' => 'var(--hero-surface)',
-                                'text_color' => '#ffffff',
+                                'bg_color' => '#ffffff',
+                                'bg_image' => 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1600&q=80',
+                                'bg_image_opacity' => 26,
+                                'bg_overlay_color' => '#ffffff',
+                                'bg_overlay_opacity' => 84,
+                                'bg_overlay_blend' => 'normal',
+                                'text_color' => '#0f172a',
                                 'padding_top' => 0,
                                 'padding_bottom' => 0,
                             ],

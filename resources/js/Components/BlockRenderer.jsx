@@ -249,6 +249,7 @@ function renderHTML(content, style = {}) {
                 'span', 'div', 'blockquote', 'code', 'pre'],
             ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'style', 'id'],
             FORBID_SCRIPTS: true,
+            ALLOW_UNKNOWN_PROTOCOLS: false,
         });
         return (
             <span
@@ -362,24 +363,46 @@ export default function BlockRenderer({
         });
     };
 
-    // Helper to format YouTube watch URL into embed URLs
+    // Safe URL normalizer rejecting javascript:/vbscript:/data: URIs across links and CSS urls
+    const safeUrl = (url, fallback = '#') => {
+        if (!url || typeof url !== 'string') return fallback;
+        const trimmed = url.trim();
+        if (trimmed === '#' || /^\/(?!\/)/.test(trimmed) || /^https?:\/\//i.test(trimmed)) {
+            return trimmed;
+        }
+        return fallback;
+    };
+
+    const getHexLuminance = (hex) => {
+        if (!hex || typeof hex !== 'string') return null;
+        const clean = hex.trim().replace('#', '');
+        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+        if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+        const r = parseInt(full.slice(0, 2), 16);
+        const g = parseInt(full.slice(2, 4), 16);
+        const b = parseInt(full.slice(4, 6), 16);
+        return r * 0.299 + g * 0.587 + b * 0.114;
+    };
+
+    // Helper to format YouTube watch URL into safe embed URLs
     const getEmbedUrl = (url, options = {}) => {
-        if (!url) return '';
-        let embed = url;
+        const clean = safeUrl(url, '');
+        if (!clean || (!/^https?:\/\//i.test(clean) && !clean.startsWith('/'))) return '';
+        let embed = clean;
         let id = '';
         let isYouTube = false;
         let isVimeo = false;
 
-        if (url.includes('youtube.com/watch?v=')) {
-            id = url.split('v=')[1]?.split('&')[0];
+        if (clean.includes('youtube.com/watch?v=')) {
+            id = (clean.split('v=')[1]?.split('&')[0] || '').replace(/[^a-zA-Z0-9_-]/g, '');
             embed = `https://www.youtube.com/embed/${id}`;
             isYouTube = true;
-        } else if (url.includes('youtu.be/')) {
-            id = url.split('youtu.be/')[1]?.split('?')[0];
+        } else if (clean.includes('youtu.be/')) {
+            id = (clean.split('youtu.be/')[1]?.split('?')[0] || '').replace(/[^a-zA-Z0-9_-]/g, '');
             embed = `https://www.youtube.com/embed/${id}`;
             isYouTube = true;
-        } else if (url.includes('vimeo.com/')) {
-            id = url.split('vimeo.com/')[1]?.split('?')[0];
+        } else if (clean.includes('vimeo.com/')) {
+            id = (clean.split('vimeo.com/')[1]?.split('?')[0] || '').replace(/[^a-zA-Z0-9_-]/g, '');
             embed = `https://player.vimeo.com/video/${id}`;
             isVimeo = true;
         }
@@ -471,15 +494,9 @@ export default function BlockRenderer({
 
                 const resolvedBgColor = styles.bg_color || 'transparent';
                 const lowerBg = String(resolvedBgColor).toLowerCase().trim();
-
-                let isBgDarkByLuminance = false;
-                if (lowerBg.startsWith('#') && lowerBg.length >= 7) {
-                    const r = parseInt(lowerBg.slice(1, 3), 16);
-                    const g = parseInt(lowerBg.slice(3, 5), 16);
-                    const b = parseInt(lowerBg.slice(5, 7), 16);
-                    const lum = (r * 0.299 + g * 0.587 + b * 0.114);
-                    isBgDarkByLuminance = lum < 140;
-                }
+                const bgLum = getHexLuminance(lowerBg);
+                const isBgDarkByLuminance = bgLum !== null ? bgLum < 140 : false;
+                const isBgLightExplicit = bgLum !== null ? bgLum >= 190 : false;
 
                 const rawBgImgOpacity = styles.bg_image_opacity;
                 const resolvedBgImgOpacity = rawBgImgOpacity !== undefined && rawBgImgOpacity !== ''
@@ -500,25 +517,35 @@ export default function BlockRenderer({
                     ? styles.bg_overlay_color
                     : (styles.bg_image && !styles.bg_overlay_image && (!styles.bg_gradient || !/rgba?\(|hsla?\(/i.test(styles.bg_gradient)) ? '#0b1120' : 'transparent');
 
+                const overlayLum = getHexLuminance(resolvedOverlayColor);
+                const isLightOverlay = overlayLum !== null
+                    ? (overlayLum >= 185 && resolvedOverlayOpacity >= 0.4)
+                    : (/rgba?\(\s*255\s*,\s*255\s*,\s*255/i.test(String(resolvedOverlayColor)) && resolvedOverlayOpacity >= 0.4);
+                const isDarkOverlay = overlayLum !== null
+                    ? (overlayLum < 140 && resolvedOverlayOpacity >= 0.35)
+                    : (resolvedOverlayColor !== 'transparent' && !isLightOverlay && resolvedOverlayOpacity >= 0.35);
+
                 const isGradientTranslucent = !!(styles.bg_gradient && /rgba?\(|hsla?\(/i.test(styles.bg_gradient) && !/,\s*1\)/.test(styles.bg_gradient));
-                const resolvedOverlayBgImage = styles.bg_overlay_image
-                    ? `url(${styles.bg_overlay_image})`
+                const safeOverlayImage = safeUrl(styles.bg_overlay_image, '');
+                const resolvedOverlayBgImage = safeOverlayImage
+                    ? `url(${safeOverlayImage})`
                     : (styles.bg_image && isGradientTranslucent ? styles.bg_gradient : 'none');
 
+                const safeSectionBgImage = safeUrl(styles.bg_image, '');
                 const hasBgOverlayLayer = Boolean(
-                    (styles.bg_image && resolvedOverlayOpacity > 0) ||
+                    (safeSectionBgImage && resolvedOverlayOpacity > 0) ||
                     (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent' && resolvedOverlayOpacity > 0) ||
-                    (styles.bg_overlay_image && resolvedOverlayOpacity > 0)
+                    (safeOverlayImage && resolvedOverlayOpacity > 0)
                 );
 
-                const resolvedBgImage = (!styles.bg_image && styles.bg_gradient) ? styles.bg_gradient : 'none';
+                const resolvedBgImage = (!safeSectionBgImage && styles.bg_gradient) ? styles.bg_gradient : 'none';
 
                 const isDarkBg = !!(
-                    styles.bg_image ||
-                    (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent' && resolvedOverlayOpacity >= 0.35) ||
-                    (styles.bg_gradient && (styles.bg_gradient.includes('#1') || styles.bg_gradient.includes('#2') || styles.bg_gradient.includes('#0'))) ||
+                    isDarkOverlay ||
+                    (safeSectionBgImage && !isLightOverlay && !isBgLightExplicit) ||
+                    (styles.bg_gradient && !isLightOverlay && (styles.bg_gradient.includes('#1') || styles.bg_gradient.includes('#2') || styles.bg_gradient.includes('#0'))) ||
                     ['#161412', '#121210', '#161614', '#1a1a18', '#000000', '#111110', '#251f18', '#0e0c08', '#141412', '#161107', '#221c11', '#1c1712', '#1a1410'].includes(lowerBg) ||
-                    isBgDarkByLuminance
+                    (!isLightOverlay && isBgDarkByLuminance)
                 );
 
                 const isDarkBlockBg = isDarkBg;
@@ -758,8 +785,9 @@ export default function BlockRenderer({
 
 
                         case 'hero': {
-                            const hasBgImg = !!styles.bg_image;
+                            const hasBgImg = !!safeSectionBgImage;
                             const badgeText = block.data.badge || 'CODE2WORK • TECH ACADEMY';
+                            const heroDarkSurface = isDarkBlockBg;
                             return (
                                 <div className="container" style={{ position: 'relative', zIndex: 2, textAlign: styles.align || 'center', maxWidth: '1050px', margin: '0 auto' }}>
                                     {badgeText && (
@@ -769,16 +797,16 @@ export default function BlockRenderer({
                                             gap: '0.55rem',
                                             padding: '0.45rem 1.25rem',
                                             borderRadius: '30px',
-                                            background: hasBgImg ? 'rgba(255, 255, 255, 0.12)' : 'var(--accent-gold-subtle)',
+                                            background: heroDarkSurface ? 'rgba(255, 255, 255, 0.12)' : 'var(--accent-gold-subtle)',
                                             backdropFilter: 'blur(12px)',
-                                            border: hasBgImg ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid var(--accent-soft-border)',
-                                            color: hasBgImg ? '#ffffff' : (isDarkBlockBg ? 'var(--accent-gold-bright)' : 'var(--accent-gold)'),
+                                            border: heroDarkSurface ? '1px solid rgba(255, 255, 255, 0.3)' : '1px solid var(--accent-soft-border)',
+                                            color: heroDarkSurface ? '#ffffff' : 'var(--accent-gold)',
                                             fontSize: '0.76rem',
                                             fontWeight: 700,
                                             letterSpacing: '0.12em',
                                             textTransform: 'uppercase',
                                             marginBottom: '1.5rem',
-                                            boxShadow: '0 4px 20px rgba(0,0,0,0.15)'
+                                            boxShadow: heroDarkSurface ? '0 4px 20px rgba(0,0,0,0.15)' : '0 4px 14px rgba(15,23,42,0.06)'
                                         }}>
                                             <Sparkles size={14} className="spin-slow" />
                                             <span>{badgeText}</span>
@@ -790,8 +818,8 @@ export default function BlockRenderer({
                                         fontWeight: 800,
                                         lineHeight: 1.12,
                                         letterSpacing: '-0.02em',
-                                        color: hasBgImg ? '#ffffff' : primaryColor,
-                                        textShadow: hasBgImg ? '0 2px 24px rgba(0, 0, 0, 0.85)' : 'none',
+                                        color: userTextColor || (heroDarkSurface ? '#ffffff' : '#0f172a'),
+                                        textShadow: (heroDarkSurface && hasBgImg) ? '0 2px 24px rgba(0, 0, 0, 0.85)' : 'none',
                                         marginBottom: '1.25rem'
                                     }}>
                                         {renderHTML(block.data.title)}
@@ -799,11 +827,11 @@ export default function BlockRenderer({
                                     <div className="hero-subtitle" style={{
                                         fontSize: 'clamp(1rem, 1.8vw, 1.2rem)',
                                         lineHeight: 1.75,
-                                        fontWeight: 300,
-                                        color: hasBgImg ? 'rgba(255, 255, 255, 0.92)' : secondaryColor,
+                                        fontWeight: heroDarkSurface ? 300 : 400,
+                                        color: userTextColor ? secondaryColor : (heroDarkSurface ? 'rgba(255, 255, 255, 0.92)' : '#475569'),
                                         margin: styles.align === 'left' ? '0 0 2.5rem 0' : styles.align === 'right' ? '0 0 2.5rem auto' : '0 auto 2.5rem auto',
                                         maxWidth: '780px',
-                                        textShadow: hasBgImg ? '0 2px 12px rgba(0, 0, 0, 0.75)' : 'none'
+                                        textShadow: (heroDarkSurface && hasBgImg) ? '0 2px 12px rgba(0, 0, 0, 0.75)' : 'none'
                                     }}>
                                         {renderHTML(block.data.subtitle)}
                                     </div>
@@ -826,14 +854,23 @@ export default function BlockRenderer({
                                                         <Phone size={16} />
                                                     </a>
                                                 ) : (
-                                                    <Link href={block.data.cta_url || '#'} className="btn btn-primary btn-shimmer hover-float c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                                                    <Link href={safeUrl(block.data.cta_url)} className="btn btn-primary btn-shimmer hover-float c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
                                                         <span>{renderHTML(block.data.cta_text)}</span>
                                                         <ArrowRight size={16} />
                                                     </Link>
                                                 )
                                             )}
                                             {block.data.secondary_cta_text && (
-                                                <Link href={block.data.secondary_cta_url || '/contact'} className="btn btn-secondary c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.9rem 1.8rem', fontSize: '0.85rem' }}>
+                                                <Link
+                                                    href={safeUrl(block.data.secondary_cta_url, '/contact')}
+                                                    className="btn btn-secondary c2w-widget-btn"
+                                                    style={{
+                                                        display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.9rem 1.8rem', fontSize: '0.85rem',
+                                                        background: heroDarkSurface ? 'rgba(255,255,255,0.1)' : '#ffffff',
+                                                        color: heroDarkSurface ? '#ffffff' : '#0f172a',
+                                                        border: heroDarkSurface ? '1px solid rgba(255,255,255,0.28)' : '1px solid #cbd5e1',
+                                                    }}
+                                                >
                                                     <span>{renderHTML(block.data.secondary_cta_text)}</span>
                                                 </Link>
                                             )}
@@ -4044,14 +4081,15 @@ export default function BlockRenderer({
                             const previewDuration = spotlightCourse?.duration || '24 Weeks';
                             const previewLessons = spotlightCourse?.total_lessons || 12;
 
-                            const hasHeroOverlay = Boolean(styles.bg_image || styles.bg_overlay_image || (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent'));
+                            const hasHeroOverlay = Boolean(safeSectionBgImage || safeOverlayImage || (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent'));
+                            const lmsHeroDark = isDarkBlockBg;
                             return (
                                 <div style={{
                                     position: 'relative',
-                                    background: hasHeroOverlay ? 'rgba(11, 17, 32, 0.34)' : (styles.bg_gradient || 'var(--hero-surface)'),
-                                    color: '#ffffff',
+                                    background: hasHeroOverlay ? 'transparent' : (lmsHeroDark ? (styles.bg_gradient || 'var(--hero-surface)') : (resolvedBgColor !== 'transparent' ? resolvedBgColor : '#ffffff')),
+                                    color: lmsHeroDark ? '#ffffff' : (userTextColor || '#0f172a'),
                                     overflow: 'hidden',
-                                    borderBottom: '1px solid var(--accent-soft-border)',
+                                    borderBottom: lmsHeroDark ? '1px solid var(--accent-soft-border)' : '1px solid #e2e8f0',
                                 }}>
                                     <div style={{
                                         position: 'absolute', inset: 0, pointerEvents: 'none',
@@ -4066,7 +4104,7 @@ export default function BlockRenderer({
                                                     display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
                                                     padding: '0.38rem 0.95rem', borderRadius: '999px',
                                                     background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)',
-                                                    color: 'var(--accent-gold-bright)', fontSize: '0.72rem', fontWeight: 800,
+                                                    color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800,
                                                     letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '1.15rem',
                                                 }}>
                                                     <GraduationCap size={14} />
@@ -4078,7 +4116,7 @@ export default function BlockRenderer({
                                                     fontSize: 'clamp(2.2rem, 4.3vw, 3.65rem)',
                                                     fontWeight: 900,
                                                     lineHeight: 1.08,
-                                                    color: '#ffffff',
+                                                    color: userTextColor || (lmsHeroDark ? '#ffffff' : '#0f172a'),
                                                     margin: '0 0 1rem',
                                                     letterSpacing: '-0.02em',
                                                 }}>
@@ -4086,7 +4124,7 @@ export default function BlockRenderer({
                                                 </h1>
 
                                                 <p style={{
-                                                    fontSize: '1.03rem', lineHeight: 1.72, color: 'rgba(226, 232, 240, 0.9)',
+                                                    fontSize: '1.03rem', lineHeight: 1.72, color: userTextColor ? secondaryColor : (lmsHeroDark ? 'rgba(226, 232, 240, 0.9)' : '#475569'),
                                                     margin: '0 0 1.45rem', maxWidth: '580px',
                                                 }}>
                                                     {renderHTML(d.subtitle || 'Follow structured weekly modules inside our interactive LMS, master real codebases with senior mentors, and graduate with verified credentials.')}
@@ -4094,8 +4132,8 @@ export default function BlockRenderer({
 
                                                 <div style={{ display: 'grid', gap: '0.55rem', marginBottom: '1.85rem' }}>
                                                     {bullets.map((item, bi) => (
-                                                        <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.9rem', fontWeight: 600, color: '#f1f5f9' }}>
-                                                            <CheckCircle2 size={16} style={{ color: 'var(--accent-gold-bright)', flexShrink: 0 }} />
+                                                        <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.9rem', fontWeight: 600, color: lmsHeroDark ? '#f1f5f9' : '#1e293b' }}>
+                                                            <CheckCircle2 size={16} style={{ color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', flexShrink: 0 }} />
                                                             <span>{item}</span>
                                                         </div>
                                                     ))}
@@ -4112,7 +4150,7 @@ export default function BlockRenderer({
                                                                 background: 'var(--btn-primary-bg, var(--accent-gold))',
                                                                 color: 'var(--btn-primary-text, #ffffff)',
                                                                 fontSize: '0.88rem', fontWeight: 800, cursor: 'pointer',
-                                                                boxShadow: '0 10px 26px rgba(0,0,0,0.32)',
+                                                                boxShadow: '0 10px 26px rgba(0,0,0,0.18)',
                                                             }}
                                                         >
                                                             <GraduationCap size={17} />
@@ -4121,14 +4159,14 @@ export default function BlockRenderer({
                                                         </button>
                                                     ) : (
                                                         <Link
-                                                            href={d.primary_cta_url || '/programs'}
+                                                            href={safeUrl(d.primary_cta_url, '/programs')}
                                                             style={{
                                                                 display: 'inline-flex', alignItems: 'center', gap: '0.55rem',
                                                                 padding: '0.92rem 1.75rem', borderRadius: '10px',
                                                                 background: 'var(--btn-primary-bg, var(--accent-gold))',
                                                                 color: 'var(--btn-primary-text, #ffffff)',
                                                                 textDecoration: 'none', fontSize: '0.88rem', fontWeight: 800,
-                                                                boxShadow: '0 10px 26px rgba(0,0,0,0.32)',
+                                                                boxShadow: '0 10px 26px rgba(0,0,0,0.18)',
                                                             }}
                                                         >
                                                             <GraduationCap size={17} />
@@ -4138,12 +4176,13 @@ export default function BlockRenderer({
                                                     )}
 
                                                     <Link
-                                                        href={auth?.user ? (auth.user.is_admin ? '/admin' : '/student') : (d.secondary_cta_url || '/login')}
+                                                        href={auth?.user ? (auth.user.is_admin ? '/admin' : '/student') : safeUrl(d.secondary_cta_url, '/login')}
                                                         style={{
                                                             display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
                                                             padding: '0.92rem 1.55rem', borderRadius: '10px',
-                                                            background: 'rgba(255,255,255,0.08)', color: '#ffffff',
-                                                            border: '1px solid rgba(255,255,255,0.22)',
+                                                            background: lmsHeroDark ? 'rgba(255,255,255,0.08)' : '#ffffff',
+                                                            color: lmsHeroDark ? '#ffffff' : '#0f172a',
+                                                            border: lmsHeroDark ? '1px solid rgba(255,255,255,0.22)' : '1px solid #cbd5e1',
                                                             textDecoration: 'none', fontSize: '0.88rem', fontWeight: 700,
                                                         }}
                                                     >
@@ -4155,12 +4194,12 @@ export default function BlockRenderer({
                                                 {/* Live LMS Stats Bar */}
                                                 <div style={{
                                                     display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
-                                                    gap: '1rem', paddingTop: '1.35rem', borderTop: '1px solid rgba(255,255,255,0.14)',
+                                                    gap: '1rem', paddingTop: '1.35rem', borderTop: lmsHeroDark ? '1px solid rgba(255,255,255,0.14)' : '1px solid #e2e8f0',
                                                 }}>
                                                     {metrics.map((m, mi) => (
                                                         <div key={mi}>
-                                                            <div style={{ fontSize: '1.45rem', fontWeight: 900, color: 'var(--accent-gold-bright)', lineHeight: 1.1 }}>{m.value}</div>
-                                                            <div style={{ fontSize: '0.74rem', color: '#cbd5e1', fontWeight: 600, marginTop: '0.2rem' }}>{m.label}</div>
+                                                            <div style={{ fontSize: '1.45rem', fontWeight: 900, color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', lineHeight: 1.1 }}>{m.value}</div>
+                                                            <div style={{ fontSize: '0.74rem', color: lmsHeroDark ? '#cbd5e1' : '#475569', fontWeight: 600, marginTop: '0.2rem' }}>{m.label}</div>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -4168,17 +4207,17 @@ export default function BlockRenderer({
 
                                             {/* Right: Live LMS Workspace & Course Preview Card */}
                                             <div style={{
-                                                background: 'rgba(15, 23, 42, 0.88)',
-                                                border: '1px solid var(--accent-soft-border)',
+                                                background: lmsHeroDark ? 'rgba(15, 23, 42, 0.88)' : '#ffffff',
+                                                border: lmsHeroDark ? '1px solid var(--accent-soft-border)' : '1px solid #e2e8f0',
                                                 borderRadius: '20px',
                                                 padding: '1.5rem',
-                                                boxShadow: '0 26px 65px rgba(0, 0, 0, 0.5)',
+                                                boxShadow: lmsHeroDark ? '0 26px 65px rgba(0, 0, 0, 0.5)' : '0 22px 55px rgba(15, 23, 42, 0.1)',
                                                 backdropFilter: 'blur(12px)',
                                             }}>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.1rem', paddingBottom: '0.85rem', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.1rem', paddingBottom: '0.85rem', borderBottom: lmsHeroDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0' }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                        <Terminal size={16} style={{ color: 'var(--accent-gold-bright)' }} />
-                                                        <span style={{ fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#e2e8f0' }}>
+                                                        <Terminal size={16} style={{ color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)' }} />
+                                                        <span style={{ fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: lmsHeroDark ? '#e2e8f0' : '#334155' }}>
                                                             LMS Course Workspace
                                                         </span>
                                                     </div>
@@ -4186,8 +4225,8 @@ export default function BlockRenderer({
                                                         {Number(spotlightCourse?.effective_price ?? 0) > 0 && (
                                                             <span style={{
                                                                 padding: '0.2rem 0.6rem', borderRadius: '999px',
-                                                                background: 'rgba(16, 185, 129, 0.16)', border: '1px solid rgba(16, 185, 129, 0.35)',
-                                                                color: '#6ee7b7', fontSize: '0.7rem', fontWeight: 800,
+                                                                background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)',
+                                                                color: lmsHeroDark ? '#6ee7b7' : '#059669', fontSize: '0.7rem', fontWeight: 800,
                                                             }}>
                                                                 {(() => {
                                                                     const cur = settings?.payment_currency || 'INR';
@@ -4201,7 +4240,7 @@ export default function BlockRenderer({
                                                         )}
                                                         <span style={{
                                                             padding: '0.2rem 0.6rem', borderRadius: '999px',
-                                                            background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold-bright)',
+                                                            background: 'var(--accent-gold-subtle)', color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)',
                                                             fontSize: '0.7rem', fontWeight: 800,
                                                         }}>
                                                             {previewDuration}
@@ -4209,28 +4248,28 @@ export default function BlockRenderer({
                                                     </div>
                                                 </div>
 
-                                                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold-bright)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+                                                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
                                                     {previewCategory}
                                                 </div>
-                                                <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: '#ffffff', margin: '0 0 0.4rem', lineHeight: 1.3 }}>
+                                                <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: lmsHeroDark ? '#ffffff' : '#0f172a', margin: '0 0 0.4rem', lineHeight: 1.3 }}>
                                                     {previewTitle}
                                                 </h3>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', fontSize: '0.78rem', color: '#cbd5e1', marginBottom: '1.15rem', flexWrap: 'wrap' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', fontSize: '0.78rem', color: lmsHeroDark ? '#cbd5e1' : '#475569', marginBottom: '1.15rem', flexWrap: 'wrap' }}>
                                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                                                        <User size={13} style={{ color: 'var(--accent-gold-bright)' }} /> {previewInstructor}
+                                                        <User size={13} style={{ color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)' }} /> {previewInstructor}
                                                     </span>
                                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                                                        <BookOpen size={13} style={{ color: 'var(--accent-gold-bright)' }} /> {previewLessons} Guided Lessons
+                                                        <BookOpen size={13} style={{ color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)' }} /> {previewLessons} Guided Lessons
                                                     </span>
                                                 </div>
 
                                                 {/* Sample Curriculum Progress Preview */}
-                                                <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '0.95rem', marginBottom: '1.1rem' }}>
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.45rem', color: '#e2e8f0' }}>
+                                                <div style={{ background: lmsHeroDark ? 'rgba(255,255,255,0.04)' : '#f8fafc', border: lmsHeroDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #e2e8f0', borderRadius: '12px', padding: '0.95rem', marginBottom: '1.1rem' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.45rem', color: lmsHeroDark ? '#e2e8f0' : '#1e293b' }}>
                                                         <span>Cohort Milestone Progress</span>
-                                                        <span style={{ color: 'var(--accent-gold-bright)' }}>75% Live Pace</span>
+                                                        <span style={{ color: lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)' }}>75% Live Pace</span>
                                                     </div>
-                                                    <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginBottom: '0.9rem' }}>
+                                                    <div style={{ height: '7px', borderRadius: '999px', background: lmsHeroDark ? 'rgba(255,255,255,0.12)' : '#e2e8f0', overflow: 'hidden', marginBottom: '0.9rem' }}>
                                                         <div style={{ width: '75%', height: '100%', background: 'var(--btn-primary-bg, var(--accent-gold))', borderRadius: '999px' }} />
                                                     </div>
 
@@ -4243,13 +4282,14 @@ export default function BlockRenderer({
                                                             <div key={mIdx} style={{
                                                                 display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem',
                                                                 padding: '0.5rem 0.65rem', borderRadius: '8px',
-                                                                background: mIdx === 1 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)',
-                                                                fontSize: '0.78rem', color: '#f8fafc',
+                                                                background: lmsHeroDark ? (mIdx === 1 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)') : '#ffffff',
+                                                                border: lmsHeroDark ? 'none' : '1px solid #e2e8f0',
+                                                                fontSize: '0.78rem', color: lmsHeroDark ? '#f8fafc' : '#0f172a',
                                                             }}>
                                                                 <span style={{ fontWeight: 600 }}>{mod.label}</span>
                                                                 <span style={{
                                                                     fontSize: '0.68rem', fontWeight: 800,
-                                                                    color: mIdx === 0 ? '#4ade80' : (mIdx === 1 ? 'var(--accent-gold-bright)' : '#94a3b8'),
+                                                                    color: mIdx === 0 ? '#059669' : (mIdx === 1 ? (lmsHeroDark ? 'var(--accent-gold-bright)' : 'var(--accent-gold)') : '#64748b'),
                                                                 }}>
                                                                     {mod.state}
                                                                 </span>
@@ -4294,9 +4334,9 @@ export default function BlockRenderer({
                                                             onClick={() => isPublic && openEnrollModal(spotlightCourse)}
                                                             style={{
                                                                 padding: '0.72rem 0.9rem', borderRadius: '9px',
-                                                                background: 'rgba(255,255,255,0.06)',
-                                                                border: '1px solid rgba(255,255,255,0.2)',
-                                                                color: '#ffffff', cursor: 'pointer',
+                                                                background: lmsHeroDark ? 'rgba(255,255,255,0.06)' : '#f8fafc',
+                                                                border: lmsHeroDark ? '1px solid rgba(255,255,255,0.2)' : '1px solid #cbd5e1',
+                                                                color: lmsHeroDark ? '#ffffff' : '#0f172a', cursor: 'pointer',
                                                                 fontSize: '0.78rem', fontWeight: 700,
                                                             }}
                                                         >
@@ -4307,8 +4347,9 @@ export default function BlockRenderer({
                                                         href={spotlightCourse?.slug ? `/programs/${spotlightCourse.slug}` : '/programs'}
                                                         style={{
                                                             padding: '0.72rem 1rem', borderRadius: '9px',
-                                                            border: '1px solid rgba(255,255,255,0.2)',
-                                                            color: '#ffffff', textDecoration: 'none',
+                                                            border: lmsHeroDark ? '1px solid rgba(255,255,255,0.2)' : '1px solid #cbd5e1',
+                                                            background: lmsHeroDark ? 'transparent' : '#ffffff',
+                                                            color: lmsHeroDark ? '#ffffff' : '#0f172a', textDecoration: 'none',
                                                             fontSize: '0.8rem', fontWeight: 700,
                                                         }}
                                                     >
@@ -5037,7 +5078,7 @@ export default function BlockRenderer({
                                                             ))}
                                                         </div>
                                                         <div style={{ display: 'flex', gap: '0.7rem', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
-                                                            <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
+                                                            <Link href={course.slug ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
                                                                 View Program <ArrowRight size={14} />
                                                             </Link>
                                                             <button
@@ -5150,13 +5191,13 @@ export default function BlockRenderer({
                                             } : undefined}
                                         >
                                             {/* Dedicated Section Background Image Layer (isolated image opacity) */}
-                                            {styles.bg_image && !bgVideo && (
+                                            {safeSectionBgImage && !bgVideo && (
                                                 <div
                                                     aria-hidden="true"
                                                     style={{
                                                         position: 'absolute',
                                                         inset: 0,
-                                                        backgroundImage: `url(${styles.bg_image})`,
+                                                        backgroundImage: `url(${safeSectionBgImage})`,
                                                         backgroundSize: styles.bg_size || 'cover',
                                                         backgroundPosition: resolvedBgPosition,
                                                         backgroundRepeat: styles.bg_repeat || 'no-repeat',

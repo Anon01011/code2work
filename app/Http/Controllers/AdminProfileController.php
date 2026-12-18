@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\BlockedIp;
 use App\Models\Setting;
 use App\Models\User;
+use App\Rules\StrongPasswordNotEmail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 
 class AdminProfileController extends Controller
@@ -70,7 +70,7 @@ class AdminProfileController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password'         => ['required', Password::defaults(), 'confirmed'],
+            'password'         => ['required', new StrongPasswordNotEmail($request->user()?->email), 'confirmed'],
         ]);
 
         $request->user()->update([
@@ -85,10 +85,13 @@ class AdminProfileController extends Controller
      */
     public function storeAdmin(Request $request)
     {
+        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
+        $request->merge(['email' => $normalizedEmail]);
+
         $validated = $request->validate([
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', new StrongPasswordNotEmail($normalizedEmail), 'confirmed'],
         ]);
 
         User::create([
@@ -109,7 +112,7 @@ class AdminProfileController extends Controller
         $targetUser = User::where('is_admin', true)->findOrFail($id);
 
         $validated = $request->validate([
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', new StrongPasswordNotEmail($targetUser->email), 'confirmed'],
         ]);
 
         $targetUser->update([

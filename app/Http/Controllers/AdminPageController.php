@@ -163,6 +163,10 @@ class AdminPageController extends Controller
             $validated['slug'] = implode('/', $segments);
         }
 
+        if (isset($validated['blocks'])) {
+            $validated['blocks'] = $this->sanitizeBlocksPayload($validated['blocks']);
+        }
+
         if ($request->boolean('is_draft')) {
             // Preserve live published blocks & status when saving a draft on an already-published page
             $validated['draft_blocks'] = $validated['blocks'];
@@ -186,6 +190,37 @@ class AdminPageController extends Controller
         cache()->forget('footer_wrapper_styles');
 
         return back()->with('success', $msg);
+    }
+
+    /**
+     * Recursively strip dangerous URI schemes (javascript:, vbscript:, data:text/html)
+     * and CSS injection tokens from saved page builder blocks.
+     */
+    private function sanitizeBlocksPayload(array $blocks): array
+    {
+        $urlKeys = ['url', 'cta_url', 'secondary_cta_url', 'cta2_url', 'link', 'link_url', 'primary_cta_url', 'embed_url', 'upload_url', 'bg_video', 'image', 'image_url', 'bg_image', 'bg_overlay_image', 'logo_link'];
+
+        $walker = function ($node) use (&$walker, $urlKeys) {
+            if (! is_array($node)) {
+                return $node;
+            }
+            foreach ($node as $key => $val) {
+                if (is_array($val)) {
+                    $node[$key] = $walker($val);
+                } elseif (is_string($val) && in_array((string) $key, $urlKeys, true)) {
+                    $trimmed = trim($val);
+                    if (preg_match('/^\s*(javascript|vbscript)\s*:/i', $trimmed) || preg_match('/^\s*data\s*:\s*text\/html/i', $trimmed)) {
+                        $node[$key] = '#';
+                    } elseif (in_array((string) $key, ['bg_image', 'bg_overlay_image'], true)) {
+                        $node[$key] = preg_replace('/[;"<>`]/', '', $trimmed);
+                    }
+                }
+            }
+
+            return $node;
+        };
+
+        return $walker($blocks);
     }
 
 

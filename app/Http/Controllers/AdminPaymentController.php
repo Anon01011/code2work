@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\LmsFileService;
 use App\Services\RazorpayService;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -26,13 +27,14 @@ class AdminPaymentController extends Controller
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($gateway !== 'all', fn ($q) => $q->where('gateway', $gateway))
             ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('receipt_number', 'like', "%{$search}%")
-                        ->orWhere('gateway_order_id', 'like', "%{$search}%")
-                        ->orWhere('gateway_payment_id', 'like', "%{$search}%")
-                        ->orWhere('offline_reference', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                        ->orWhereHas('course', fn ($c) => $c->where('title', 'like', "%{$search}%"));
+                $like = SqlHelper::escapeLike($search);
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('receipt_number', 'like', "%{$like}%")
+                        ->orWhere('gateway_order_id', 'like', "%{$like}%")
+                        ->orWhere('gateway_payment_id', 'like', "%{$like}%")
+                        ->orWhere('offline_reference', 'like', "%{$like}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$like}%")->orWhere('email', 'like', "%{$like}%"))
+                        ->orWhereHas('course', fn ($c) => $c->where('title', 'like', "%{$like}%"));
                 });
             })
             ->orderByRaw("CASE WHEN status = 'pending_verification' THEN 0 ELSE 1 END")
@@ -58,6 +60,8 @@ class AdminPaymentController extends Controller
             'currency' => $config['currency'],
             'gatewayStatus' => [
                 'razorpay_enabled' => $config['razorpay_enabled'],
+                'razorpay_toggle_enabled' => $config['razorpay_toggle_enabled'],
+                'razorpay_configured' => $config['razorpay_configured'],
                 'razorpay_mode' => $config['razorpay_mode'],
                 'offline_payment_enabled' => $config['offline_payment_enabled'],
             ],
