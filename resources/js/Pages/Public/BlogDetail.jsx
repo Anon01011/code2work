@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowLeft, ArrowRight, BookOpen, Calendar, Check, Clock, Share2, Tag, User } from 'lucide-react';
 
 function renderInlineText(text, keyPrefix) {
@@ -201,6 +202,8 @@ function RichArticleContent({ content }) {
 }
 
 export default function BlogDetail({ post, relatedPosts = [] }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [copied, setCopied] = useState(false);
 
     const categoryName = post.blog_category?.name || post.category;
@@ -224,14 +227,14 @@ export default function BlogDetail({ post, relatedPosts = [] }) {
     return (
         <PublicLayout>
             <Head>
-                <title>{post.meta_title || `${post.title} | CODE2WORK Blog`}</title>
+                <title>{post.meta_title || pageTitle(`${post.title} — Blog`, settings)}</title>
                 <meta name="description" content={post.meta_description || post.excerpt} />
             </Head>
 
             <section style={{ padding: '4rem 0 3rem', background: 'var(--hero-surface)', color: '#fff' }}>
                 <div className="container" style={{ maxWidth: '880px' }}>
                     <Link href="/blog" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold-bright)', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1.25rem' }}>
-                        <ArrowLeft size={15} /> Back to CODE2WORK Blog
+                        <ArrowLeft size={15} /> Back to {siteName} Blog
                     </Link>
 
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>

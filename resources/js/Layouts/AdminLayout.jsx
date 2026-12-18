@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import ThemeProvider from '@/Components/ThemeProvider';
+import { getBrandInitials, getSiteName } from '@/lib/branding';
 import {
     LayoutDashboard, Layers, Menu as MenuIcon, Calendar,
     MessageSquare, Settings as SettingsIcon, ShieldCheck, ExternalLink,
     LogOut, ChevronLeft, ChevronRight, Search, User, BookOpen,
-    GraduationCap, Library, ClipboardCheck, Award, X, UserCheck, CreditCard
+    GraduationCap, Library, ClipboardCheck, Award, X, UserCheck, CreditCard, ShoppingCart
 } from 'lucide-react';
 
 export default function AdminLayout({ children }) {
     const { auth, flash, settings } = usePage().props;
     const { url } = usePage();
+    const siteName = getSiteName(settings);
+    const brandInitials = getBrandInitials(siteName);
     const [showFlash, setShowFlash] = useState(true);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -60,7 +63,8 @@ export default function AdminLayout({ children }) {
     const navItems = [
         { label: 'Dashboard',        url: '/admin',                 icon: LayoutDashboard, exact: true },
         { label: 'Students & LMS',   url: '/admin/lms/students',    icon: User },
-        { label: 'Payments',         url: '/admin/lms/payments',    icon: CreditCard },
+        { label: 'Payments',         url: '/admin/lms/payments',       icon: CreditCard },
+        { label: 'Abandoned Carts',  url: '/admin/lms/cart-checkouts', icon: ShoppingCart },
         { label: 'Courses Manager',  url: '/admin/lms/courses',     icon: GraduationCap },
         { label: 'Instructors',      url: '/admin/lms/instructors', icon: UserCheck },
         { label: 'Course Materials', url: '/admin/lms/materials',   icon: Library },
@@ -83,11 +87,24 @@ export default function AdminLayout({ children }) {
             <aside className={`admin-sidebar ${isCollapsed ? 'collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
                     <div className="admin-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0, overflow: 'hidden' }}>
-                            {isCollapsed ? (
-                                <span style={{ fontWeight: 900, color: 'var(--accent-gold-bright)', fontSize: '1.1rem' }}>C2W</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, overflow: 'hidden' }}>
+                            {settings?.header_logo ? (
+                                isCollapsed ? (
+                                    <img src={settings.header_logo} alt={siteName} style={{ width: '28px', height: '28px', objectFit: 'contain', borderRadius: '6px' }} />
+                                ) : (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                                        <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '26px', maxWidth: '120px', objectFit: 'contain' }} />
+                                        <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 700 }}>CMS</span>
+                                    </div>
+                                )
                             ) : (
-                                <span>CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>CMS</span></span>
+                                isCollapsed ? (
+                                    <span style={{ fontWeight: 900, color: 'var(--accent-gold-bright)', fontSize: '1.05rem' }}>{brandInitials}</span>
+                                ) : (
+                                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        {siteName} <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>CMS</span>
+                                    </span>
+                                )
                             )}
                         </div>
 

@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import ThemeProvider from '@/Components/ThemeProvider';
+import { getSiteName } from '@/lib/branding';
 import {
     LayoutDashboard, BookOpen, ClipboardCheck, FolderGit2,
     Library, TrendingUp, Award, User, ExternalLink, LogOut,
-    Terminal, Menu, X, CheckCircle2, CreditCard
+    Terminal, Menu, X, CheckCircle2, CreditCard, ShoppingCart
 } from 'lucide-react';
 
 export default function StudentLayout({ children, title }) {
-    const { auth, flash } = usePage().props;
+    const { auth, flash, cartCount = 0, settings } = usePage().props;
     const { url } = usePage();
+    const siteName = getSiteName(settings);
     const [showFlash, setShowFlash] = useState(true);
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -28,6 +30,7 @@ export default function StudentLayout({ children, title }) {
     const navItems = [
         { label: 'Student Dashboard', url: '/student',              icon: LayoutDashboard, exact: true },
         { label: 'My Courses',        url: '/student/courses',      icon: BookOpen },
+        { label: 'Course Cart',       url: '/student/cart',         icon: ShoppingCart, badge: cartCount },
         { label: 'Assignments',       url: '/student/assignments',  icon: ClipboardCheck },
         { label: 'Projects',          url: '/student/projects',     icon: FolderGit2 },
         { label: 'Learning Materials',url: '/student/materials',    icon: Library },
@@ -41,21 +44,27 @@ export default function StudentLayout({ children, title }) {
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
             <div>
                 <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', textDecoration: 'none', marginBottom: '2rem' }}>
-                    <div style={{
-                        width: '38px', height: '38px', borderRadius: '9px',
-                        background: 'var(--brand-gradient)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
-                    }}>
-                        <Terminal size={19} strokeWidth={2.5} />
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', fontFamily: 'var(--font-title)' }}>
-                            CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK
-                        </div>
-                        <div style={{ fontSize: '0.62rem', color: '#94a3b8', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                            Student Portal
-                        </div>
-                    </div>
+                    {settings?.header_logo ? (
+                        <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '38px', maxWidth: '170px', objectFit: 'contain' }} />
+                    ) : (
+                        <>
+                            <div style={{
+                                width: '38px', height: '38px', borderRadius: '9px',
+                                background: 'var(--brand-gradient)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0,
+                            }}>
+                                <Terminal size={19} strokeWidth={2.5} />
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {siteName}
+                                </div>
+                                <div style={{ fontSize: '0.62rem', color: '#94a3b8', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                                    Student Portal
+                                </div>
+                            </div>
+                        </>
+                    )}
                 </Link>
 
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
@@ -77,7 +86,15 @@ export default function StudentLayout({ children, title }) {
                                     }}
                                 >
                                     <Icon size={17} />
-                                    <span>{item.label}</span>
+                                    <span style={{ flex: 1 }}>{item.label}</span>
+                                    {item.badge > 0 && (
+                                        <span style={{
+                                            padding: '0.1rem 0.45rem', borderRadius: '999px', fontSize: '0.68rem', fontWeight: 800,
+                                            background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)',
+                                        }}>
+                                            {item.badge}
+                                        </span>
+                                    )}
                                 </Link>
                             </li>
                         );
@@ -87,7 +104,7 @@ export default function StudentLayout({ children, title }) {
 
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94a3b8', fontSize: '0.82rem', textDecoration: 'none', padding: '0.35rem 0.5rem' }}>
-                    <ExternalLink size={15} /> Back to CODE2WORK Site
+                    <ExternalLink size={15} /> Back to {siteName}
                 </Link>
                 {auth?.user?.is_admin && (
                     <Link href="/admin" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-gold-bright)', fontSize: '0.82rem', textDecoration: 'none', padding: '0.35rem 0.5rem' }}>
@@ -137,7 +154,7 @@ export default function StudentLayout({ children, title }) {
                     borderBottom: '1px solid #1e293b', position: 'sticky', top: 0, zIndex: 50,
                 }}>
                     <Link href="/student" style={{ color: '#fff', textDecoration: 'none', fontWeight: 800, fontFamily: 'var(--font-title)' }}>
-                        CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK Portal
+                        {siteName} Portal
                     </Link>
                     <button onClick={() => setMobileNavOpen(v => !v)} style={{ background: 'none', border: '1px solid #334155', borderRadius: '6px', color: 'var(--accent-gold-bright)', padding: '0.35rem', cursor: 'pointer' }}>
                         {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}

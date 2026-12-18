@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
+import { getSiteName, pageTitle, resolveBrandTokens } from '@/lib/branding';
 import { Search, Calendar, MapPin, X, ArrowRight, Sparkles, Filter } from 'lucide-react';
 import DOMPurify from 'dompurify';
 
 
 export default function Events({ page, events, filters }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [search, setSearch] = useState(filters?.search || '');
 
     const handleSearchSubmit = (e) => {
@@ -28,8 +31,8 @@ export default function Events({ page, events, filters }) {
     return (
         <PublicLayout page={page}>
             <Head>
-                <title>{page?.meta_title || 'Workshops & Demo Days | CODE2WORK'}</title>
-                <meta name="description" content={page?.meta_description || 'Join live CODE2WORK engineering workshops, Python labs, and cohort demo days.'} />
+                <title>{page?.meta_title ? resolveBrandTokens(page.meta_title, settings) : pageTitle('Workshops & Demo Days', settings)}</title>
+                <meta name="description" content={page?.meta_description || `Join live ${siteName} engineering workshops, Python labs, and cohort demo days.`} />
             </Head>
 
             {/* ── Hero Banner ── */}
@@ -72,7 +75,7 @@ export default function Events({ page, events, filters }) {
                         color: 'var(--accent-gold-bright)', fontSize: '0.7rem', fontWeight: 700,
                         textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.75rem',
                     }}>
-                        <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> {heroBlock?.data?.badge || 'CODE2WORK Workshops'}
+                        <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> {heroBlock?.data?.badge || `${siteName} Workshops`}
                     </div>
 
                     <h1 style={{
@@ -87,7 +90,7 @@ export default function Events({ page, events, filters }) {
                         maxWidth: '560px', lineHeight: 1.6, marginBottom: '1.5rem',
                         fontWeight: 400
                     }}>
-                        {heroBlock?.data?.subtitle || 'Join hands-on coding sessions, data science labs, and cohort project showcases hosted by CODE2WORK mentors.'}
+                        {heroBlock?.data?.subtitle || `Join hands-on coding sessions, data science labs, and cohort project showcases hosted by ${siteName} mentors.`}
                     </p>
 
                     {/* Search Form with Sleek Dark Glass UI */}

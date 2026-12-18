@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import MediaPickerModal from '@/Components/MediaPickerModal';
+import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Image, Save, UserCheck } from 'lucide-react';
 
 export default function InstructorForm({ instructor = null }) {
+    const { settings } = usePage().props;
     const isEdit = Boolean(instructor?.id);
     const [mediaOpen, setMediaOpen] = useState(false);
 
@@ -43,7 +45,7 @@ export default function InstructorForm({ instructor = null }) {
 
     return (
         <AdminLayout>
-            <Head title={isEdit ? `Edit ${instructor.name} | CODE2WORK Admin` : 'Add Instructor | CODE2WORK Admin'} />
+            <Head title={pageTitle(isEdit ? `Edit ${instructor.name} — Admin` : 'Add Instructor — Admin', settings)} />
 
             <div style={{ marginBottom: '1.25rem' }}>
                 <Link href="/admin/lms/instructors" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>
@@ -80,7 +82,7 @@ export default function InstructorForm({ instructor = null }) {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                         <div>
                             <label style={labelStyle}>Email (Admin Only)</label>
-                            <input type="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} style={inputStyle} placeholder="instructor@code2work.io" />
+                            <input type="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} style={inputStyle} placeholder="instructor@example.com" />
                             {form.errors.email && <p style={{ color: '#ef4444', fontSize: '0.75rem', margin: '0.25rem 0 0' }}>{form.errors.email}</p>}
                         </div>
                         <div>

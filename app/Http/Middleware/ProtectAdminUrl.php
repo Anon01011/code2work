@@ -15,12 +15,13 @@ class ProtectAdminUrl
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $customSlug = trim((string) Setting::getValue('custom_admin_slug', ''), '/');
+        $customSlug = strtolower(trim((string) Setting::getValue('custom_admin_slug', ''), "/ \t\n\r\0\x0B"));
         $loginKey   = trim((string) Setting::getValue('admin_login_key', ''));
+        $pathLower  = strtolower(trim($request->path(), '/'));
 
-        $isDefaultAdminPath = $request->is('admin') || $request->is('admin/*');
+        $isDefaultAdminPath = $pathLower === 'admin' || str_starts_with($pathLower, 'admin/');
         $isCustomAdminPath  = $customSlug !== '' && $customSlug !== 'admin'
-            && ($request->is($customSlug) || $request->is($customSlug . '/*'));
+            && ($pathLower === $customSlug || str_starts_with($pathLower, $customSlug . '/'));
 
         if (! $isDefaultAdminPath && ! $isCustomAdminPath) {
             return $next($request);

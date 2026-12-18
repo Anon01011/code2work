@@ -1,9 +1,11 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { pageTitle } from '@/lib/branding';
 import { BookOpen, CheckCircle2, ClipboardCheck, FolderGit2, TrendingUp } from 'lucide-react';
 
 export default function Progress({ enrollments = [], submissions = [], metrics = {} }) {
+    const { settings } = usePage().props;
     const statCards = [
         { label: 'Course Completion Avg', value: `${metrics.overallProgress ?? 0}%`, icon: TrendingUp, color: 'var(--accent-gold)' },
         { label: 'Lessons Completed', value: `${metrics.completedLessons ?? 0} / ${metrics.totalLessons ?? 0}`, icon: BookOpen, color: '#0284c7' },
@@ -14,7 +16,7 @@ export default function Progress({ enrollments = [], submissions = [], metrics =
 
     return (
         <StudentLayout title="Learning Progress">
-            <Head title="Progress | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Progress — Student Portal', settings)} />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
                 {statCards.map(card => {

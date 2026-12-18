@@ -120,9 +120,12 @@ class RazorpayService
      */
     public function activateEnrollmentForPayment(Payment $payment, ?int $verifiedByUserId = null, ?string $adminNotes = null): Enrollment
     {
-        return DB::transaction(function () use ($payment, $verifiedByUserId, $adminNotes) {
+        $newlyPaidPaymentId = null;
+
+        $enrollment = DB::transaction(function () use ($payment, $verifiedByUserId, $adminNotes, &$newlyPaidPaymentId) {
             /** @var Payment $lockedPayment */
             $lockedPayment = Payment::lockForUpdate()->findOrFail($payment->id);
+            $wasAlreadyPaid = $lockedPayment->status === 'paid';
 
             $firstLessonId = CourseLesson::where('course_id', $lockedPayment->course_id)
                 ->where('is_published', true)
@@ -160,8 +163,22 @@ class RazorpayService
             }
 
             $lockedPayment->update($updates);
+            app(CartTrackingService::class)->markConverted($lockedPayment->user_id, $lockedPayment->course_id, $lockedPayment->id);
+
+            if (! $wasAlreadyPaid) {
+                $newlyPaidPaymentId = $lockedPayment->id;
+            }
 
             return $enrollment;
         });
+
+        if ($newlyPaidPaymentId !== null) {
+            $freshPayment = Payment::find($newlyPaidPaymentId);
+            if ($freshPayment && $freshPayment->status === 'paid') {
+                app(StudentMailService::class)->sendPaymentInvoice($freshPayment);
+            }
+        }
+
+        return $enrollment;
     }
 }

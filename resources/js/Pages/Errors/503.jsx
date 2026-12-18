@@ -1,14 +1,15 @@
 import React from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import ThemeProvider from '@/Components/ThemeProvider';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import { Wrench, RefreshCw, Calendar, Clock, Sparkles, Heart } from 'lucide-react';
 
 export default function Error503({ message }) {
     const { settings } = usePage().props;
     const accentColor = settings?.primary_color || '#ff0000';
-    const siteName = settings?.site_name || 'CODE2WORK';
+    const siteName = getSiteName(settings);
 
-    const formattedMessage = message || 'CODE2WORK is currently undergoing scheduled maintenance to upgrade systems and improve performance. We will be back online shortly.';
+    const formattedMessage = message || `${siteName} is currently undergoing scheduled maintenance to upgrade systems and improve performance. We will be back online shortly.`;
 
     return (
         <div style={{
@@ -27,7 +28,7 @@ export default function Error503({ message }) {
             padding: '4rem 2rem',
             textAlign: 'center'
         }}>
-            <Head title="Scheduled Maintenance | CODE2WORK" />
+            <Head title={pageTitle('Scheduled Maintenance', settings)} />
             <ThemeProvider />
 
             {/* Keyframe Animation & Responsiveness Styles */}

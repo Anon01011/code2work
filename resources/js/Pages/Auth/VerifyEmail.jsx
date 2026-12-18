@@ -1,49 +1,59 @@
 import PrimaryButton from '@/Components/PrimaryButton';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { pageTitle } from '@/lib/branding';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { MailCheck } from 'lucide-react';
 
 export default function VerifyEmail({ status }) {
+    const { settings } = usePage().props;
     const { post, processing } = useForm({});
 
     const submit = (e) => {
         e.preventDefault();
-
         post(route('verification.send'));
     };
 
     return (
-        <GuestLayout>
-            <Head title="Email Verification" />
+        <GuestLayout portalLabel="Verify Your Email">
+            <Head title={pageTitle('Email Verification', settings)} />
 
-            <div className="mb-4 text-sm text-gray-600">
-                Thanks for signing up! Before getting started, could you verify
-                your email address by clicking on the link we just emailed to
-                you? If you didn't receive the email, we will gladly send you
-                another.
+            <div style={{ textAlign: 'center', marginBottom: '1.4rem' }}>
+                <div style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                    padding: '0.3rem 0.8rem', borderRadius: '20px',
+                    background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)',
+                    fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em',
+                    marginBottom: '0.75rem',
+                }}>
+                    <MailCheck size={14} /> Account Verification
+                </div>
+                <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                    Verify Your Email Address
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', lineHeight: 1.6 }}>
+                    Click the verification button in the email we just sent you. If you didn&apos;t see it, click below to resend a fresh link.
+                </p>
             </div>
 
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
+                <div style={{ padding: '0.75rem', backgroundColor: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', borderRadius: '8px', marginBottom: '1.25rem', fontSize: '0.84rem', textAlign: 'center' }}>
+                    A fresh verification link has been sent to your registered email address.
                 </div>
             )}
 
-            <form onSubmit={submit}>
-                <div className="mt-4 flex items-center justify-between">
-                    <PrimaryButton disabled={processing}>
-                        Resend Verification Email
-                    </PrimaryButton>
+            <form onSubmit={submit} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <PrimaryButton disabled={processing}>
+                    {processing ? 'Sending...' : 'Resend Verification Email'}
+                </PrimaryButton>
 
-                    <Link
-                        href={route('logout')}
-                        method="post"
-                        as="button"
-                        className="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                    >
-                        Log Out
-                    </Link>
-                </div>
+                <Link
+                    href={route('logout')}
+                    method="post"
+                    as="button"
+                    style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.84rem', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' }}
+                >
+                    Log Out
+                </Link>
             </form>
         </GuestLayout>
     );

@@ -2,20 +2,22 @@ import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import { Award, Calendar, Eye, ShieldCheck } from 'lucide-react';
 
 export default function Certificates({ certificates = [] }) {
-    const { auth } = usePage().props;
+    const { auth, settings } = usePage().props;
+    const siteName = getSiteName(settings);
 
     return (
         <StudentLayout title="Certificates">
-            <Head title="Certificates | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Certificates — Student Portal', settings)} />
 
             {certificates.length === 0 ? (
                 <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
                     <Award size={40} style={{ color: 'var(--accent-gold)', marginBottom: '0.75rem' }} />
                     <h3 style={{ color: 'var(--text-primary)', marginBottom: '0.4rem' }}>No Certificates Earned Yet</h3>
-                    <p style={{ margin: 0 }}>Complete 100% of an assigned course track in My Courses (or request verification from your mentor) to unlock your verified CODE2WORK certificate.</p>
+                    <p style={{ margin: 0 }}>Complete 100% of an assigned course track in My Courses (or request verification from your mentor) to unlock your verified {siteName} certificate.</p>
                 </div>
             ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>

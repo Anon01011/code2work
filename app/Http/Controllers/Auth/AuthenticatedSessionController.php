@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Setting;
+use App\Services\CartTrackingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +31,7 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    public function store(LoginRequest $request, CartTrackingService $cartService): RedirectResponse
     {
         $request->authenticate();
 
@@ -46,6 +48,7 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $cartService->flushPendingGuestCart($request, $user);
 
         return redirect()->intended(route('student.dashboard', absolute: false));
     }
@@ -55,11 +58,38 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $wasAdmin = (bool) $request->user()?->is_admin;
+        $sessionSecretToken = $request->hasSession() ? (string) $request->session()->get('c2w_admin_secret_auth', '') : '';
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
+
+        if ($wasAdmin) {
+            $customSlug = strtolower(trim((string) Setting::getValue('custom_admin_slug', ''), "/ \t\n\r\0\x0B"));
+            $loginKey   = trim((string) Setting::getValue('admin_login_key', ''));
+
+            if ($customSlug !== '' && $customSlug !== 'admin') {
+                if ($loginKey === '') {
+                    return redirect("/{$customSlug}/login");
+                }
+
+                $expectedHmac  = hash_hmac('sha256', $loginKey, (string) config('app.key'));
+                $cookieToken   = (string) $request->cookie('c2w_admin_secret_auth', '');
+                $hasValidProof = ($cookieToken !== '' && hash_equals($expectedHmac, $cookieToken))
+                    || ($sessionSecretToken !== '' && hash_equals($expectedHmac, $sessionSecretToken));
+
+                if ($hasValidProof) {
+                    cookie()->queue('c2w_admin_secret_auth', $expectedHmac, 60 * 24 * 7, null, null, $request->isSecure(), true, false, 'lax');
+
+                    return redirect("/{$customSlug}/login");
+                }
+            } elseif ($loginKey === '') {
+                return redirect()->route('admin.login');
+            }
+        }
 
         return redirect('/');
     }

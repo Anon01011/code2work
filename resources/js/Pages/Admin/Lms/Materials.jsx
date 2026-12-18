@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import { BookOpen, Clock, Download, Edit3, ExternalLink, FileText, Link2, Plus, Trash2, Upload } from 'lucide-react';
 
 const TOPICS = ['Python', 'JavaScript', 'React', 'Java', 'SQL', 'Data Science'];
@@ -12,6 +13,7 @@ const DELIVERY_MODES = [
 ];
 
 export default function Materials({ materials = [], courses = [], selectedCourseId = null }) {
+    const { settings } = usePage().props;
     const [editingId, setEditingId] = useState(null);
     const [existingFileInfo, setExistingFileInfo] = useState(null);
     const [processing, setProcessing] = useState(false);
@@ -99,7 +101,7 @@ export default function Materials({ materials = [], courses = [], selectedCourse
 
     return (
         <AdminLayout>
-            <Head title="Course Materials Manager | CODE2WORK Admin" />
+            <Head title={pageTitle('Course Materials Manager — Admin', settings)} />
 
             <div className="admin-page-header" style={{ marginBottom: '1.75rem' }}>
                 <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: 0 }}>Course Learning Materials</h1>

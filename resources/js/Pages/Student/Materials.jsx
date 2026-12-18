@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { pageTitle } from '@/lib/branding';
 import { BookOpen, CheckCircle2, Circle, Clock, Download, ExternalLink, Lock, Search, X } from 'lucide-react';
 
 function safeResourceHref(url) {
@@ -11,6 +12,7 @@ function safeResourceHref(url) {
 }
 
 export default function Materials({ materials = [], topics = [], hasEnrollments = false, filters = {} }) {
+    const { settings } = usePage().props;
     const [search, setSearch] = useState(filters?.search || '');
     const [readingItem, setReadingItem] = useState(null);
     const activeTopic = filters?.topic || '';
@@ -37,7 +39,7 @@ export default function Materials({ materials = [], topics = [], hasEnrollments 
 
     return (
         <StudentLayout title="Learning Materials">
-            <Head title="Learning Materials | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Learning Materials — Student Portal', settings)} />
 
             {/* In-Portal Reading Material Modal */}
             {readingItem && (

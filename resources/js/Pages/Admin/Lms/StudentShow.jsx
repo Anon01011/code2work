@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
+import { pageTitle } from '@/lib/branding';
 import {
     ArrowLeft, Award, BookOpen, CheckCircle2, Clock, CreditCard, Download, Edit3,
     ExternalLink, Eye, FileText, FolderGit2, Mail, Phone, Plus, Save,
@@ -133,12 +134,13 @@ export default function StudentShow({
         router.delete(`/admin/lms/students/${student.id}`);
     };
 
+    const { settings } = usePage().props;
     const safeGithub = safeExternalUrl(student?.github_url);
     const safeLinkedin = safeExternalUrl(student?.linkedin_url);
 
     return (
         <AdminLayout>
-            <Head title={`${student?.name} — Student Progress | CODE2WORK Admin`} />
+            <Head title={pageTitle(`${student?.name} — Student Progress — Admin`, settings)} />
 
             {/* Top Header */}
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import {
     AlertCircle, ArrowLeft, BookOpen, CheckCircle2, Clock, CreditCard,
     Landmark, Lock, ShieldCheck, Upload
@@ -39,6 +40,8 @@ export default function Checkout({
     pendingPayment = null,
     gatewayConfig = {},
 }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const effectivePrice = Number(course?.effective_price ?? 0);
     const regularPrice = Number(course?.price ?? 0);
     const currency = gatewayConfig.currency || 'INR';
@@ -78,7 +81,7 @@ export default function Checkout({
                 key: orderData.key_id,
                 amount: orderData.amount,
                 currency: orderData.currency,
-                name: 'CODE2WORK Academy',
+                name: siteName,
                 description: orderData.course_title,
                 order_id: orderData.order_id,
                 prefill: {
@@ -160,7 +163,7 @@ export default function Checkout({
 
     return (
         <StudentLayout title="Course Checkout">
-            <Head title={`Checkout — ${course.title} | CODE2WORK`} />
+            <Head title={pageTitle(`Checkout — ${course.title}`, settings)} />
 
             <div style={{ marginBottom: '1.15rem' }}>
                 <Link href="/student/courses" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>

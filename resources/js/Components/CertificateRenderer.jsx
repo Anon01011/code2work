@@ -1,4 +1,6 @@
 import React from 'react';
+import { usePage } from '@inertiajs/react';
+import { resolveBrandTokens, resolveCertificateLabel } from '@/lib/branding';
 import { Award, Calendar, Clock, ShieldCheck } from 'lucide-react';
 
 const DEFAULT_SETTINGS = {
@@ -10,13 +12,13 @@ const DEFAULT_SETTINGS = {
     muted_color: '#94a3b8',
     font_family: 'serif',
     border_style: 'double',
-    issuer_name: 'CODE2WORK ACADEMY',
+    issuer_name: '',
     badge_label: 'VERIFIED CREDENTIAL',
     heading_text: 'Certificate of Completion',
     subheading_text: 'This credential is proudly presented to',
     completion_prefix: 'for successfully completing all coursework, live engineering sprints, and graded capstone evaluations in',
-    footer_note: 'From First Line of Code to Hired Engineer • Verified Academic Record',
-    seal_text: 'CODE2WORK VERIFIED',
+    footer_note: 'Verified Academic Completion Record',
+    seal_text: '',
     signatory_1_name: 'Rohan Kulkarni',
     signatory_1_title: 'Dean of Engineering',
     signatory_2_name: 'Dr. Maya Lin',
@@ -55,6 +57,7 @@ export default function CertificateRenderer({
     courseDuration = '24 Weeks',
     compact = false,
 }) {
+    const { settings } = usePage().props;
     const rawSettings = template?.settings || {};
     const custom = certificate?.custom_data || {};
 
@@ -65,6 +68,9 @@ export default function CertificateRenderer({
             Object.entries(custom).filter(([, v]) => typeof v === 'string' && v.trim() !== '')
         ),
     };
+    s.issuer_name = resolveCertificateLabel(s.issuer_name, settings, 'ACADEMY');
+    s.seal_text = resolveCertificateLabel(s.seal_text, settings, 'VERIFIED');
+    s.footer_note = resolveBrandTokens(s.footer_note || '', settings);
 
     const bgColor = safeHex(s.bg_color, '#0b1120');
     const surfaceColor = safeHex(s.surface_color, '#111827');

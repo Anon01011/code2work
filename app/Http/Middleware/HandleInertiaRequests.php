@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\CourseCartItem;
 use App\Models\Menu;
 use App\Models\Page;
 use App\Models\Setting;
@@ -40,6 +41,7 @@ class HandleInertiaRequests extends Middleware
         'show_youtube_footer', 'show_youtube_contact',
         'show_twitter_footer', 'show_twitter_contact',
         'items_per_page', 'maintenance_mode', 'registration_open', 'allow_student_self_enroll',
+        'enable_mobile_otp_login', 'otp_expiry_minutes',
         'payment_currency', 'razorpay_enabled', 'razorpay_mode', 'razorpay_key_id',
         'offline_payment_enabled', 'offline_payment_title', 'offline_payment_instructions', 'offline_require_proof',
     ];
@@ -73,6 +75,7 @@ class HandleInertiaRequests extends Middleware
         $publicSettings = collect($publicSettings)
             ->only(self::PUBLIC_SETTING_ALLOWLIST)
             ->all();
+        $publicSettings['site_name'] = trim((string) ($publicSettings['site_name'] ?? '')) ?: 'Application';
 
         $menus = cache()->rememberForever('global_menus', function () {
             if (! Schema::hasTable('menus')) {
@@ -83,12 +86,54 @@ class HandleInertiaRequests extends Middleware
         });
 
         $hasPagesTable = Schema::hasTable('pages');
+        $user = $request->user();
+        $cartCount = ($user && ! $user->is_admin && Schema::hasTable('course_cart_items'))
+            ? CourseCartItem::where('user_id', $user->id)
+                ->whereIn('status', CourseCartItem::INCOMPLETE_STATUSES)
+                ->count()
+            : 0;
+
+        $headerBlocks = $hasPagesTable ? cache()->remember('header_blocks', 300, function () {
+            $p = Page::where('slug', 'header')->first();
+
+            return $p ? ($p->blocks ?: []) : [];
+        }) : [];
+
+        $footerBlocks = $hasPagesTable ? cache()->remember('footer_blocks', 300, function () {
+            $p = Page::where('slug', 'footer')->first();
+
+            return $p ? ($p->blocks ?: []) : [];
+        }) : [];
+
+        $brandTokens = [
+            '{site_name}',
+            '{contact_email}',
+            '{year}',
+        ];
+        $brandValues = [
+            $publicSettings['site_name'],
+            trim((string) ($publicSettings['contact_email'] ?? '')) ?: 'admissions@example.com',
+            date('Y'),
+        ];
+        $localizeBlocks = static function (mixed $val) use (&$localizeBlocks, $brandTokens, $brandValues): mixed {
+            if (is_string($val)) {
+                return str_ireplace($brandTokens, $brandValues, $val);
+            }
+            if (is_array($val)) {
+                foreach ($val as $k => $v) {
+                    $val[$k] = $localizeBlocks($v);
+                }
+            }
+
+            return $val;
+        };
 
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user()?->only(['id', 'name', 'email', 'is_admin', 'cohort', 'target_role', 'phone']),
+                'user' => $user?->only(['id', 'name', 'email', 'is_admin', 'cohort', 'target_role', 'phone']),
             ],
+            'cartCount' => $cartCount,
             'settings' => $publicSettings,
             'menus' => $menus,
             'headerPageId' => $hasPagesTable ? cache()->remember('header_page_id', 3600, function () {
@@ -115,21 +160,13 @@ class HandleInertiaRequests extends Middleware
 
                 return $p->id;
             }) : null,
-            'headerBlocks' => $hasPagesTable ? cache()->remember('header_blocks', 300, function () {
-                $p = Page::where('slug', 'header')->first();
-
-                return $p ? ($p->blocks ?: []) : [];
-            }) : [],
+            'headerBlocks' => $localizeBlocks($headerBlocks),
             'headerWrapperStyles' => $hasPagesTable ? cache()->remember('header_wrapper_styles', 300, function () {
                 $p = Page::where('slug', 'header')->first();
 
                 return $p ? ($p->wrapper_styles ?: []) : [];
             }) : [],
-            'footerBlocks' => $hasPagesTable ? cache()->remember('footer_blocks', 300, function () {
-                $p = Page::where('slug', 'footer')->first();
-
-                return $p ? ($p->blocks ?: []) : [];
-            }) : [],
+            'footerBlocks' => $localizeBlocks($footerBlocks),
             'footerWrapperStyles' => $hasPagesTable ? cache()->remember('footer_wrapper_styles', 300, function () {
                 $p = Page::where('slug', 'footer')->first();
 

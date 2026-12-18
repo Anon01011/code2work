@@ -196,6 +196,7 @@ class AdminSeoController extends Controller
             );
         }
 
+        cache()->forget('public_settings');
         cache()->forget('global_settings');
 
         return back()->with('success', 'Global SEO settings saved successfully.');

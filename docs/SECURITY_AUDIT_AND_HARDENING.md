@@ -120,3 +120,45 @@ Before deploying to production, verify `.env` and server configuration:
 4. Store real `razorpay_key_id`, `razorpay_key_secret`, and `razorpay_webhook_secret` only in the server `settings` table via **Admin -> Settings -> Payments**; configure Razorpay Webhook URL to `https://yourdomain.com/payments/razorpay/webhook` subscribed to `payment.captured` and `payment.failed`.
 5. Keep `storage/app/private/lms` non-public (never symlink private disk into `public/`).
 6. Rotate any default seeded credentials immediately after initial staging/production setup and configure a strong `custom_admin_slug` + `admin_login_key`.
+
+---
+
+## 5. Pass #2 Comprehensive Re-Audit Findings & Cart / Abandoned Checkout Hardening (December 18, 2026)
+
+A follow-up zero-skip inspection audited all remaining models, controllers, Blade views, route parameters, Ziggy references, frontend URL sinks, and production/dev dependency trees.
+
+### Confirmed Pass #2 Findings & Remediations
+
+- **[SEC-09] High — `Payment` Model Internal Field Over-Exposure (`app/Models/Payment.php`):**
+  - *Issue:* Unlike `LearningMaterial`, `Assignment`, and `AssignmentSubmission`, `Payment` defined no `$hidden` list, causing `proof_path` (private storage path), `gateway_signature`, and raw webhook `meta` JSON to serialize into browser Inertia props (`Student/Payments`, `Student/Checkout`, `Admin/Lms/Payments`, `Admin/Lms/StudentShow`).
+  - *Fix:* Added `protected $hidden = ['proof_path', 'gateway_signature', 'meta'];` while keeping the safe boolean `has_proof` accessor.
+- **[SEC-10] High — Student Profile URL Validation & Frontend URL/Embed Sinks (`StudentController.php`, `safeUrl.js`, `CoursePlayer.jsx`, `EventDetail.jsx`, `Projects.jsx`, `Admin/Lms/Assignments.jsx`, `BlockRenderer.jsx`):**
+  - *Issue:* `StudentController::updateProfile()` validated `github_url`/`linkedin_url` with `url` only (missing `regex:/^https?:\/\//i`); `CoursePlayer.jsx` and `EventDetail.jsx` matched YouTube/Vimeo embeds via `.includes(...)` substring checks instead of strict hostname parsing; `EventDetail.jsx` called `window.open(mediaUrl, '_blank')` without `'noopener,noreferrer'`; several dynamic `<a href={...}>` tags lacked scheme filtering.
+  - *Fix:* Added `'regex:/^https?:\/\/[^\s]+$/i'` in `StudentController::updateProfile()`, extracted shared `resources/js/utils/safeUrl.js` (`safeHttpUrl` + strict `new URL(...).hostname` parser `safeVideoEmbedUrl`), added `'noopener,noreferrer'`, and wrapped dynamic hrefs with `safeHttpUrl` / `safeUrl`.
+- **[SEC-11] High — Production Dependency Vulnerability (`package.json`, `package-lock.json`):**
+  - *Issue:* `npm audit --omit=dev` flagged 7 high-severity XSS advisories in `dompurify <=3.4.18` (installed `3.4.12`).
+  - *Fix:* Updated `dompurify` cleanly; `npm audit --omit=dev` now reports **0 vulnerabilities**. (Note: `composer audit` still flags 106 advisories across 14 upstream PHP packages in `composer.lock` and dev-only `npm audit` flags 11 advisories in dev tooling such as `vite` — schedule controlled `composer update` and Vite toolchain upgrades during a planned release window.)
+- **[URL-02] Medium — Dead Breeze Profile References Removed (`AuthenticatedLayout.jsx`, `ProfileController.php`, `Pages/Profile/*`):**
+  - *Issue:* Static audit caught broken `route('profile.edit')`, `route('profile.update')`, and `route('profile.destroy')` calls in unused Breeze artifacts after `/student/profile` replaced `/profile`.
+  - *Fix:* Updated `AuthenticatedLayout.jsx` to point to `student.profile` / `admin.profile.index` and removed dead `ProfileController.php` and `resources/js/Pages/Profile/*`.
+- **[SEC-12] & [BUG-01] Medium — Role Guards, Cache Invalidation, `LIKE` Escaping & Upload Hygiene (`StudentController.php`, `AdminInstructorController.php`, `AdminCertificateController.php`, `AdminSeoController.php`, `AdminBlogController.php`, `AdminEventController.php`, `PublicController.php`, `app.blade.php`):**
+  - Blocked `is_admin` users from mutating student enrollments/projects/profiles (`403`) while retaining admin certificate preview access.
+  - Applied `SqlHelper::escapeLike()` to searches in `AdminInstructorController` and `AdminCertificateController`.
+  - Cleared `cache()->forget('public_settings')` alongside `'global_settings'` in `AdminSeoController::updateGlobalSeo()`.
+  - Enforced `->where('status', 'published')` on `PublicController::about()`, `contact()`, `events()`, and prioritized published `home`, plus normalized inquiry emails in `registerEvent()`.
+  - Prioritized server MIME extension `$file->extension()` in `AdminBlogController::resolveCoverImage()`, guarded `/storage/` deletion in `AdminEventController`, and included `custom_admin_slug` routes in `app.blade.php` `noindex` logic.
+- **[UI-02] Medium — Dark-Theme Contrast & Stale Copy (`Student/Profile.jsx`, `Public/EventDetail.jsx`, `BlockRenderer.jsx`):**
+  - Replaced hardcoded `#ffffff`/`#e2e8f0` card surfaces in `Student/Profile.jsx` with `var(--bg-card)`/`var(--border-color)`, fixed invisible `color: '#fff'` textarea + stale wording in `EventDetail.jsx`, and replaced hardcoded rust button gradients (`#8f4c33`) in `BlockRenderer.jsx` with `var(--btn-primary-bg)`/`var(--btn-primary-text)`.
+
+### Course Cart & Abandoned Checkout Tracking Security Model (`CartTrackingService`)
+- **Database Persistence (`course_cart_items` & `CourseCartItem`):** Uniquely indexed per `(user_id, course_id)` tracking `in_cart` → `checkout_started` → `payment_abandoned` | `converted` | `removed` with price/currency snapshot, gateway `payment_id`, abandonment reason, and admissions `follow_up_status`.
+- **Guest-to-Student Handoff:** `POST /cart/add/{courseId}` stores `pending_cart_course_id` in session for guests and materializes the cart item immediately after student authentication (`AuthenticatedSessionController::store` / `RegisteredUserController::store`).
+- **IDOR & RBAC Enforcement:** `/student/cart*` routes scope every lookup to `$request->user()->id` (`404` on cross-student access) and block admins; `/admin/lms/cart-checkouts*` routes require `['auth', 'admin']` (`403` for students).
+
+---
+
+## 6. Latest Verification Results (After Final Edits)
+- **Production Frontend Build (`npm run build`):** Passed (`2809` modules transformed cleanly in `14.68s`).
+- **Production JS Vulnerability Scan (`npm audit --omit=dev`):** `found 0 vulnerabilities`.
+- **PHPUnit Test Suite (`php vendor/bin/phpunit --testdox`):** **57 tests, 793 assertions passed** (`0` failures, `0` skipped), including `AuditAndCartCheckoutTest` covering `Payment` field hiding, student URL scheme validation, admin-on-student guards, SEO cache invalidation, guest cart login handoff, Razorpay abandoned-checkout tracking, student IDOR isolation, and Admin conversion/enrollment.
+- **Remaining Limitations:** Live Razorpay gateway callbacks and staging web server headers remain out of scope for offline automated tests and must be smoke-tested with live keys in staging. Upstream `composer audit` advisories in `composer.lock` require a separate dependency-upgrade cycle.

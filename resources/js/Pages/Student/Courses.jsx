@@ -1,7 +1,8 @@
 import React from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
-import { Award, CheckCircle2, Clock, CreditCard, Lock, PlusCircle, Play, User, BookOpen } from 'lucide-react';
+import { getSiteName, pageTitle } from '@/lib/branding';
+import { Award, CheckCircle2, Clock, CreditCard, Lock, PlusCircle, Play, ShoppingCart, User, BookOpen } from 'lucide-react';
 
 function formatCoursePrice(amount, currency = 'INR') {
     const val = Number(amount || 0);
@@ -25,21 +26,32 @@ export default function Courses({
     pendingPaymentsByCourse = {},
     paymentCurrency = 'INR',
 }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const handleEnroll = (courseId) => {
         router.post(`/student/courses/${courseId}/enroll`, {}, { preserveScroll: true });
     };
 
+    const handleAddToCart = (courseId) => {
+        router.post(`/student/cart/add/${courseId}`, { source: 'student_catalog', go_to_cart: false }, { preserveScroll: true });
+    };
+
     return (
         <StudentLayout title="My Courses">
-            <Head title="My Courses | CODE2WORK Student Portal" />
+            <Head title={pageTitle('My Courses — Student Portal', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
                 <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                     Enrolled Programs ({enrollments.length})
                 </h2>
-                <Link href="/student/payments" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <CreditCard size={14} /> Payment History &amp; Receipts
-                </Link>
+                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                    <Link href="/student/cart" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <ShoppingCart size={14} /> View Cart
+                    </Link>
+                    <Link href="/student/payments" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <CreditCard size={14} /> Payment History &amp; Receipts
+                    </Link>
+                </div>
             </div>
 
             {enrollments.length === 0 ? (
@@ -50,7 +62,7 @@ export default function Courses({
                     <p style={{ margin: 0, fontSize: '0.9rem' }}>
                         {(canSelfEnroll || gatewayCheckoutEnabled)
                             ? 'Choose any available program below to enroll or complete payment checkout and unlock lessons, materials, and assignments.'
-                            : 'Course enrollment is assigned by your CODE2WORK advisor. Once assigned, your courses, study materials, and assignments will appear here automatically.'}
+                            : `Course enrollment is assigned by your ${siteName} advisor. Once assigned, your courses, study materials, and assignments will appear here automatically.`}
                     </p>
                 </div>
             ) : (
@@ -150,7 +162,7 @@ export default function Courses({
             {(canSelfEnroll || gatewayCheckoutEnabled) && availableCourses.length > 0 && (
                 <>
                     <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1rem' }}>
-                        Available CODE2WORK Programs
+                        Available {siteName} Programs
                     </h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.25rem' }}>
                         {availableCourses.map(c => {
@@ -185,30 +197,69 @@ export default function Courses({
                                             <Clock size={15} /> Pending Payment Verification ({pendingPay.receipt_number})
                                         </Link>
                                     ) : effectivePrice > 0 && gatewayCheckoutEnabled ? (
-                                        <Link
-                                            href={`/student/courses/${c.id}/checkout`}
-                                            style={{
-                                                marginTop: '0.5rem', padding: '0.68rem 1rem', borderRadius: '8px', border: 'none',
-                                                background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)',
-                                                fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none',
-                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
-                                            }}
-                                        >
-                                            <CreditCard size={15} /> Enroll &amp; Pay ({formatCoursePrice(effectivePrice, paymentCurrency)})
-                                        </Link>
+                                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                                            <Link
+                                                href={`/student/courses/${c.id}/checkout`}
+                                                style={{
+                                                    flex: 1, padding: '0.68rem 1rem', borderRadius: '8px', border: 'none',
+                                                    background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)',
+                                                    fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none',
+                                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                                }}
+                                            >
+                                                <CreditCard size={15} /> Enroll &amp; Pay ({formatCoursePrice(effectivePrice, paymentCurrency)})
+                                            </Link>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleAddToCart(c.id)}
+                                                style={{
+                                                    padding: '0.68rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)',
+                                                    background: 'var(--bg-secondary)', color: 'var(--text-primary)',
+                                                    fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
+                                                }}
+                                            >
+                                                <ShoppingCart size={14} /> Add to Cart
+                                            </button>
+                                        </div>
                                     ) : canSelfEnroll ? (
+                                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleEnroll(c.id)}
+                                                style={{
+                                                    flex: 1, padding: '0.65rem 1rem', borderRadius: '8px', border: 'none',
+                                                    background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                                }}
+                                            >
+                                                <PlusCircle size={15} /> Enroll Free in Course
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleAddToCart(c.id)}
+                                                style={{
+                                                    padding: '0.65rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)',
+                                                    background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
+                                                }}
+                                            >
+                                                <ShoppingCart size={14} /> Add to Cart
+                                            </button>
+                                        </div>
+                                    ) : (
                                         <button
                                             type="button"
-                                            onClick={() => handleEnroll(c.id)}
+                                            onClick={() => handleAddToCart(c.id)}
                                             style={{
-                                                marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px', border: 'none',
-                                                background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
-                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                                marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)',
+                                                background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
                                             }}
                                         >
-                                            <PlusCircle size={15} /> Enroll Free in Course
+                                            <ShoppingCart size={14} /> Add to Cart
                                         </button>
-                                    ) : null}
+                                    )}
                                 </div>
                             );
                         })}

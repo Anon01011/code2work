@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\Course;
+use App\Services\StudentMailService;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,10 +23,11 @@ class AdminCertificateController extends Controller
 
         $templates = CertificateTemplate::query()
             ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('course_type', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%");
+                $like = SqlHelper::escapeLike($search);
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('name', 'like', "%{$like}%")
+                        ->orWhere('course_type', 'like', "%{$like}%")
+                        ->orWhere('description', 'like', "%{$like}%");
                 });
             })
             ->when($courseType !== '', fn ($q) => $q->where('course_type', $courseType))
@@ -194,6 +197,18 @@ class AdminCertificateController extends Controller
         ]);
     }
 
+    public function sendCertificateEmail(int $id, StudentMailService $mailService)
+    {
+        $certificate = Certificate::with(['user:id,name,email', 'course:id,title'])->findOrFail($id);
+        $sent = $mailService->sendCourseCompletionCertificate($certificate);
+
+        if (! $sent) {
+            return back()->with('error', 'Unable to email certificate — check student email and SMTP configuration.');
+        }
+
+        return back()->with('success', "Completion certificate emailed to {$certificate->user->email}.");
+    }
+
     private function validateTemplate(Request $request, ?int $ignoreId = null): array
     {
         $hexRule = ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'];
@@ -293,13 +308,13 @@ class AdminCertificateController extends Controller
                 'muted_color' => '#94a3b8',
                 'font_family' => 'serif',
                 'border_style' => 'double',
-                'issuer_name' => 'CODE2WORK ACADEMY',
+                'issuer_name' => '{site_name} ACADEMY',
                 'badge_label' => 'VERIFIED CREDENTIAL',
                 'heading_text' => 'Certificate of Completion',
                 'subheading_text' => 'This credential is proudly presented to',
                 'completion_prefix' => 'for successfully completing all coursework, live engineering sprints, and graded capstone evaluations in',
-                'footer_note' => 'From First Line of Code to Hired Engineer • Verified Academic Record',
-                'seal_text' => 'CODE2WORK VERIFIED',
+                'footer_note' => 'Verified Academic Completion Record',
+                'seal_text' => '{site_name} VERIFIED',
                 'signatory_1_name' => 'Rohan Kulkarni',
                 'signatory_1_title' => 'Dean of Engineering',
                 'signatory_2_name' => 'Dr. Maya Lin',

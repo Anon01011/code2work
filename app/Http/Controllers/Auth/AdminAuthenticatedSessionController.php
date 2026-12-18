@@ -30,26 +30,31 @@ class AdminAuthenticatedSessionController extends Controller
      */
     public function createCustom(Request $request, string $adminSlug): Response
     {
-        $this->assertValidCustomSlug($adminSlug);
+        $configured = $this->assertValidCustomSlug($adminSlug);
 
         return Inertia::render('Auth/AdminLogin', [
             'status' => session('status'),
-            'loginUrl' => "/{$adminSlug}/login",
+            'loginUrl' => "/{$configured}/login",
         ]);
     }
 
     /**
-     * Redirect custom admin portal root cleanly.
+     * Redirect custom admin portal root cleanly, or fall back to public CMS pages when slug is not an active admin slug.
      */
-    public function redirectCustomRoot(Request $request, string $adminSlug): RedirectResponse
+    public function redirectCustomRoot(Request $request, string $adminSlug): mixed
     {
-        $this->assertValidCustomSlug($adminSlug);
+        $configured = strtolower(trim((string) Setting::getValue('custom_admin_slug', ''), "/ \t\n\r\0\x0B"));
+        $incoming   = strtolower(trim($adminSlug, "/ \t\n\r\0\x0B"));
+
+        if ($configured === '' || $configured === 'admin' || ! hash_equals($configured, $incoming)) {
+            return app(\App\Http\Controllers\PublicController::class)->dynamicPage($adminSlug);
+        }
 
         if ($request->user()?->is_admin) {
             return redirect()->route('admin.dashboard');
         }
 
-        return redirect("/{$adminSlug}/login");
+        return redirect("/{$configured}/login");
     }
 
     /**
@@ -87,14 +92,24 @@ class AdminAuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        $loginKey = trim((string) Setting::getValue('admin_login_key', ''));
+        if ($loginKey !== '') {
+            $expectedHmac = hash_hmac('sha256', $loginKey, (string) config('app.key'));
+            cookie()->queue('c2w_admin_secret_auth', $expectedHmac, 60 * 24 * 7, null, null, $request->isSecure(), true, false, 'lax');
+            $request->session()->put('c2w_admin_secret_auth', $expectedHmac);
+        }
+
         return redirect()->intended(route('admin.dashboard', absolute: false));
     }
 
-    private function assertValidCustomSlug(string $slug): void
+    private function assertValidCustomSlug(string $slug): string
     {
-        $configured = trim((string) Setting::getValue('custom_admin_slug', ''), '/');
-        if ($configured === '' || $configured === 'admin' || ! hash_equals($configured, trim($slug, '/'))) {
+        $configured = strtolower(trim((string) Setting::getValue('custom_admin_slug', ''), "/ \t\n\r\0\x0B"));
+        $incoming   = strtolower(trim($slug, "/ \t\n\r\0\x0B"));
+        if ($configured === '' || $configured === 'admin' || ! hash_equals($configured, $incoming)) {
             abort(404);
         }
+
+        return $configured;
     }
 }

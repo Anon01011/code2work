@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
+import { pageTitle } from '@/lib/branding';
 import { Award, CheckCircle2, Copy, Edit3, Eye, Plus, Search, Star, Trash2 } from 'lucide-react';
 
 export default function Certificates({
@@ -12,6 +13,7 @@ export default function Certificates({
     filters = {},
     stats = {},
 }) {
+    const { settings } = usePage().props;
     const [activeTab, setActiveTab] = useState('templates');
     const [search, setSearch] = useState(filters?.search || '');
     const [courseType, setCourseType] = useState(filters?.course_type || '');
@@ -41,7 +43,7 @@ export default function Certificates({
 
     return (
         <AdminLayout>
-            <Head title="Certificate Templates & Issued Credentials | CODE2WORK Admin" />
+            <Head title={pageTitle('Certificate Templates & Issued Credentials — Admin', settings)} />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>

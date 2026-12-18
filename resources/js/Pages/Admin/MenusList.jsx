@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import { GripVertical, ChevronDown, ArrowUp, ArrowDown, Plus, Trash2 } from 'lucide-react';
 
 export default function MenusList({ menus }) {
+    const { settings } = usePage().props;
     const [selectedMenuIndex, setSelectedMenuIndex] = useState(0);
     const [dragItemIdx, setDragItemIdx] = useState(null);
     const [dropItemIdx, setDropItemIdx] = useState(null);
@@ -121,7 +123,7 @@ export default function MenusList({ menus }) {
 
     return (
         <AdminLayout>
-            <Head title="Menu Manager | CODE2WORK" />
+            <Head title={pageTitle('Menu Manager', settings)} />
 
             <div className="admin-header">
                 <div>

@@ -325,7 +325,7 @@ class AdminBlogController extends Controller
                 File::makeDirectory($directory, 0755, true);
             }
 
-            $extension = Str::lower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+            $extension = Str::lower($file->extension() ?: $file->getClientOriginalExtension() ?: 'jpg');
             if (! in_array($extension, ['jpeg', 'jpg', 'png', 'gif', 'webp'], true)) {
                 $extension = 'jpg';
             }

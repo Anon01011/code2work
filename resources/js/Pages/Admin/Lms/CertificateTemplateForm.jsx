@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowLeft, Award, Palette, Save, Sparkles } from 'lucide-react';
 
 const QUICK_PALETTES = [
@@ -20,6 +21,8 @@ export default function CertificateTemplateForm({
     layoutStyles = [],
     coursesUsingCount = 0,
 }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [previewStudent, setPreviewStudent] = useState('Alex Rivera');
     const [previewCourse, setPreviewCourse] = useState(
         template?.course_type && template.course_type !== 'All'
@@ -44,13 +47,13 @@ export default function CertificateTemplateForm({
             muted_color: template?.settings?.muted_color || '#94a3b8',
             font_family: template?.settings?.font_family || 'serif',
             border_style: template?.settings?.border_style || 'double',
-            issuer_name: template?.settings?.issuer_name || 'CODE2WORK ACADEMY',
+            issuer_name: template?.settings?.issuer_name || `${siteName.toUpperCase()} ACADEMY`,
             badge_label: template?.settings?.badge_label || 'VERIFIED CREDENTIAL',
             heading_text: template?.settings?.heading_text || 'Certificate of Completion',
             subheading_text: template?.settings?.subheading_text || 'This credential is proudly presented to',
             completion_prefix: template?.settings?.completion_prefix || 'for successfully completing all coursework, live engineering sprints, and graded capstone evaluations in',
-            footer_note: template?.settings?.footer_note || 'From First Line of Code to Hired Engineer • Verified Academic Record',
-            seal_text: template?.settings?.seal_text || 'CODE2WORK VERIFIED',
+            footer_note: template?.settings?.footer_note || 'Verified Academic Completion Record',
+            seal_text: template?.settings?.seal_text || `${siteName.toUpperCase()} VERIFIED`,
             signatory_1_name: template?.settings?.signatory_1_name || 'Rohan Kulkarni',
             signatory_1_title: template?.settings?.signatory_1_title || 'Dean of Engineering',
             signatory_2_name: template?.settings?.signatory_2_name || 'Dr. Maya Lin',
@@ -90,7 +93,7 @@ export default function CertificateTemplateForm({
 
     return (
         <AdminLayout>
-            <Head title={isEdit ? `Customize: ${template?.name} | CODE2WORK` : 'Create Certificate Template | CODE2WORK'} />
+            <Head title={pageTitle(isEdit ? `Customize: ${template?.name}` : 'Create Certificate Template', settings)} />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>

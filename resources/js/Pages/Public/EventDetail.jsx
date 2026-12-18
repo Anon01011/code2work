@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { getSiteName, pageTitle } from '@/lib/branding';
+import { safeHttpUrl, safeVideoEmbedUrl } from '@/utils/safeUrl';
 import {
     Calendar, MapPin, Clock, ArrowLeft, Ticket, ShieldCheck,
     Sparkles, Share2, CheckCircle2, Users, Star, ArrowRight,
@@ -8,6 +10,8 @@ import {
 } from 'lucide-react';
 
 export default function EventDetail({ event }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [bookingSuccess, setBookingSuccess] = useState(false);
     const [shareToast, setShareToast] = useState(false);
     const { data, setData, post, processing, errors } = useForm({
@@ -50,7 +54,7 @@ export default function EventDetail({ event }) {
     return (
         <PublicLayout>
             <Head>
-                <title>{event.meta_title || `${event.title} | CODE2WORK`}</title>
+                <title>{event.meta_title || pageTitle(event.title, settings)}</title>
                 <meta name="description" content={event.meta_description || event.description || ''} />
                 <meta name="keywords" content={event.meta_keywords || ''} />
                 <meta property="og:title" content={event.title} />
@@ -105,7 +109,7 @@ export default function EventDetail({ event }) {
 
                         {/* Event badge */}
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.4rem 0.9rem', borderRadius: '30px', backgroundColor: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', backdropFilter: 'blur(6px)' }}>
-                            <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> CODE2WORK Live Session
+                            <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> {siteName} Live Session
                         </div>
                     </div>
 
@@ -185,7 +189,7 @@ export default function EventDetail({ event }) {
                                 borderLeft: '3px solid var(--accent-gold)',
                                 paddingLeft: '1.5rem',
                             }}>
-                                {event.description || 'Join us for a live hands-on engineering session hosted by CODE2WORK mentors.'}
+                                {event.description || `Join us for a live hands-on engineering session hosted by ${siteName} mentors.`}
                             </div>
                         </div>
 
@@ -228,18 +232,18 @@ export default function EventDetail({ event }) {
                                 </h2>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }}>
                                     {event.gallery.map((mediaUrl, gIdx) => {
-                                        if (!mediaUrl) return null;
-                                        const isVideo = mediaUrl.includes('youtube.com') || mediaUrl.includes('youtu.be') || mediaUrl.includes('vimeo.com') || mediaUrl.endsWith('.mp4') || mediaUrl.endsWith('.webm');
+                                        const safeMedia = safeHttpUrl(mediaUrl);
+                                        if (!safeMedia) return null;
+                                        const embedVideoUrl = safeVideoEmbedUrl(safeMedia);
+                                        const isDirectVideo = /\.(mp4|webm)(\?.*)?$/i.test(safeMedia);
                                         return (
                                             <div key={gIdx} className="hover-float" style={{ borderRadius: '14px', overflow: 'hidden', border: '1px solid var(--border-color, #e6e4df)', boxShadow: '0 8px 25px rgba(0,0,0,0.06)', height: '220px', background: '#000', position: 'relative' }}>
-                                                {isVideo ? (
-                                                    mediaUrl.endsWith('.mp4') || mediaUrl.endsWith('.webm') ? (
-                                                        <video src={mediaUrl} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                    ) : (
-                                                        <iframe src={mediaUrl.includes('youtube.com/watch?v=') ? `https://www.youtube.com/embed/${mediaUrl.split('v=')[1]?.split('&')[0]}` : mediaUrl} title={`Media ${gIdx}`} style={{ width: '100%', height: '100%', border: 'none' }} />
-                                                    )
+                                                {isDirectVideo ? (
+                                                    <video src={safeMedia} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                ) : embedVideoUrl ? (
+                                                    <iframe src={embedVideoUrl} title={`Media ${gIdx}`} allowFullScreen style={{ width: '100%', height: '100%', border: 'none' }} />
                                                 ) : (
-                                                    <img src={mediaUrl} alt={`${event.title} media ${gIdx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }} onClick={() => window.open(mediaUrl, '_blank')} />
+                                                    <img src={safeMedia} alt={`${event.title} media ${gIdx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }} onClick={() => window.open(safeMedia, '_blank', 'noopener,noreferrer')} />
                                                 )}
                                             </div>
                                         );
@@ -271,7 +275,7 @@ export default function EventDetail({ event }) {
                             onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-gold-subtle)'; e.currentTarget.style.borderColor = 'var(--accent-gold)'; }}
                             onMouseLeave={e => { e.currentTarget.style.background = 'var(--bg-card)'; e.currentTarget.style.borderColor = 'var(--accent-soft-border)'; }}
                         >
-                            <ArrowLeft size={14} /> Browse All Productions
+                            <ArrowLeft size={14} /> Browse All Workshops
                         </Link>
                     </div>
 
@@ -360,7 +364,7 @@ export default function EventDetail({ event }) {
                                     ))}
 
                                     <div>
-                                        <label style={{ display: 'block', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#555550', marginBottom: '0.4rem', fontWeight: 600 }}>
+                                        <label style={{ display: 'block', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-secondary, #555550)', marginBottom: '0.4rem', fontWeight: 600 }}>
                                             Pass Quantity
                                         </label>
                                         <select
@@ -368,40 +372,40 @@ export default function EventDetail({ event }) {
                                             onChange={e => setData('tickets', parseInt(e.target.value))}
                                             style={{
                                                 width: '100%', padding: '0.65rem 0.85rem',
-                                                background: '#fcfbfa',
-                                                border: '1px solid #e6e4df',
-                                                color: '#1a1a18', borderRadius: '8px', fontSize: '0.88rem',
+                                                background: 'var(--bg-secondary, #fcfbfa)',
+                                                border: '1px solid var(--border-color, #e6e4df)',
+                                                color: 'var(--text-primary, #1a1a18)', borderRadius: '8px', fontSize: '0.88rem',
                                                 outline: 'none', cursor: 'pointer',
                                             }}
                                         >
                                             {[1, 2, 3, 4, 5, 10].map(n => (
-                                                <option key={n} value={n} style={{ background: '#ffffff' }}>
+                                                <option key={n} value={n} style={{ background: 'var(--bg-card, #ffffff)' }}>
 
-                                                    {n} Pass{n > 1 ? 'es' : ''}
+                                                    {n} Seat{n > 1 ? 's' : ''}
                                                 </option>
                                             ))}
                                         </select>
                                     </div>
 
                                     <div>
-                                        <label style={{ display: 'block', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#888', marginBottom: '0.4rem', fontWeight: 600 }}>
-                                            Special Requests (Optional)
+                                        <label style={{ display: 'block', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-secondary, #555550)', marginBottom: '0.4rem', fontWeight: 600 }}>
+                                            Topics / Questions (Optional)
                                         </label>
                                         <textarea
                                             value={data.notes}
                                             onChange={e => setData('notes', e.target.value)}
-                                            placeholder="Any dietary restrictions, accessibility needs, etc."
+                                            placeholder="Questions you would like the mentor to cover, or accessibility notes..."
                                             rows={3}
                                             style={{
                                                 width: '100%', padding: '0.65rem 0.85rem', boxSizing: 'border-box',
-                                                background: 'rgba(255,255,255,0.05)',
-                                                border: '1px solid rgba(255,255,255,0.1)',
-                                                color: '#fff', borderRadius: '8px', fontSize: '0.85rem',
+                                                background: 'var(--bg-secondary, #fcfbfa)',
+                                                border: '1px solid var(--border-color, #e6e4df)',
+                                                color: 'var(--text-primary, #1a1a18)', borderRadius: '8px', fontSize: '0.85rem',
                                                 outline: 'none', resize: 'vertical', fontFamily: 'inherit',
                                                 transition: 'border-color 0.2s',
                                             }}
                                             onFocus={e => e.currentTarget.style.borderColor = 'var(--accent-gold)'}
-                                            onBlur={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'}
+                                            onBlur={e => e.currentTarget.style.borderColor = 'var(--border-color, #e6e4df)'}
                                         />
                                     </div>
 
@@ -417,7 +421,7 @@ export default function EventDetail({ event }) {
                                         onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 18px var(--accent-soft-border)'; }}
                                         onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 12px var(--accent-soft-border)'; }}
                                     >
-                                        <Ticket size={15} /> Confirm VIP Reservation
+                                        <Ticket size={15} /> Confirm Workshop Seat
                                     </button>
                                 </form>
                             )}
@@ -425,7 +429,7 @@ export default function EventDetail({ event }) {
                             {/* Trust badges */}
                             <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                                 {[
-                                    { icon: <ShieldCheck size={14} style={{ color: 'var(--accent-gold)' }} />, text: 'Guaranteed CODE2WORK Workshop Seat' },
+                                    { icon: <ShieldCheck size={14} style={{ color: 'var(--accent-gold)' }} />, text: `Guaranteed ${siteName} Workshop Seat` },
                                     { icon: <Sparkles size={14} style={{ color: 'var(--accent-gold)' }} />, text: 'Live Q&A with Senior Engineering Mentors' },
                                     { icon: <CheckCircle2 size={14} color="#22c55e" />, text: 'Includes post-session code & slides' },
                                 ].map(({ icon, text }) => (

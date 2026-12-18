@@ -1,10 +1,11 @@
 import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { pageTitle } from '@/lib/branding';
 import { Award, BookOpen, CheckCircle2, ClipboardCheck, FolderGit2, TrendingUp, ArrowRight, Clock } from 'lucide-react';
 
 export default function Dashboard({ enrollments = [], upcomingAssignments = [], projects = [], stats = {} }) {
-    const { auth } = usePage().props;
+    const { auth, settings } = usePage().props;
     const user = auth?.user;
 
     const cards = [
@@ -16,7 +17,7 @@ export default function Dashboard({ enrollments = [], upcomingAssignments = [], 
 
     return (
         <StudentLayout title={`Welcome back, ${user?.name || 'Student'}`}>
-            <Head title="Student Dashboard | CODE2WORK" />
+            <Head title={pageTitle('Student Dashboard', settings)} />
 
             <div style={{ marginBottom: '1.5rem', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
                 {user?.cohort ? `${user.cohort} • ` : ''}Target Role: <strong>{user?.target_role || 'Software Engineer'}</strong>

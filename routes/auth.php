@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\MobileOtpAuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -24,6 +25,14 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:10,1');
+
+    Route::post('login/otp/request', [MobileOtpAuthController::class, 'requestOtp'])
+        ->middleware('throttle:6,1,otp_request')
+        ->name('login.otp.request');
+
+    Route::post('login/otp/verify', [MobileOtpAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:10,1,otp_verify')
+        ->name('login.otp.verify');
 
     Route::get('admin/login', [AdminAuthenticatedSessionController::class, 'create'])
         ->name('admin.login');

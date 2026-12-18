@@ -28,7 +28,10 @@ class PublicController extends Controller
      */
     public function home()
     {
-        $page = Page::where('slug', 'home')->firstOrFail();
+        $page = $this->localizePage(
+            Page::where('slug', 'home')->where('status', 'published')->first()
+                ?? Page::where('slug', 'home')->firstOrFail()
+        );
 
         $featuredEvents = Event::where('status', 'published')
             ->where('event_date', '>=', now()->toDateString())
@@ -84,15 +87,16 @@ class PublicController extends Controller
 
         $selectedCourse = $slug ? $courses->firstWhere('slug', $slug) : null;
         $pageSlug = $slug ? "programs/{$slug}" : 'programs';
-        $page = Page::where('slug', $pageSlug)->where('status', 'published')->first();
+        $page = $this->localizePage(Page::where('slug', $pageSlug)->where('status', 'published')->first());
 
         if (! $page && $slug && $selectedCourse) {
+            $siteName = Setting::siteName();
             $page = [
                 'title' => $selectedCourse->title,
                 'slug' => $pageSlug,
-                'meta_title' => "{$selectedCourse->title} | CODE2WORK",
+                'meta_title' => "{$selectedCourse->title} | {$siteName}",
                 'meta_description' => $selectedCourse->description,
-                'meta_keywords' => "CODE2WORK, {$selectedCourse->category}, {$selectedCourse->title}",
+                'meta_keywords' => "{$siteName}, {$selectedCourse->category}, {$selectedCourse->title}",
                 'blocks' => [
                     [
                         'id' => "dyn-prog-hero-{$selectedCourse->id}",
@@ -148,7 +152,7 @@ class PublicController extends Controller
     public function learningExperience(?string $slug = null)
     {
         $pageSlug = $slug ? "learning-experience/{$slug}" : 'learning-experience';
-        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail());
 
         return Inertia::render('Public/DynamicPage', [
             'page' => $page,
@@ -164,7 +168,7 @@ class PublicController extends Controller
     public function careerSupport(?string $slug = null)
     {
         $pageSlug = $slug ? "career-support/{$slug}" : 'career-support';
-        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail());
 
         return Inertia::render('Public/DynamicPage', [
             'page' => $page,
@@ -180,7 +184,7 @@ class PublicController extends Controller
     public function learningResources(?string $slug = null)
     {
         $pageSlug = $slug ? "learning-resources/{$slug}" : 'learning-resources';
-        $page = Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', $pageSlug)->where('status', 'published')->firstOrFail());
 
         $topicMap = [
             'python' => 'Python',
@@ -210,7 +214,7 @@ class PublicController extends Controller
      */
     public function pricingScholarships()
     {
-        $page = Page::where('slug', 'pricing-scholarships')->where('status', 'published')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', 'pricing-scholarships')->where('status', 'published')->firstOrFail());
 
         return Inertia::render('Public/DynamicPage', [
             'page' => $page,
@@ -224,7 +228,7 @@ class PublicController extends Controller
      */
     public function about()
     {
-        $page = Page::where('slug', 'about')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', 'about')->where('status', 'published')->firstOrFail());
 
         return Inertia::render('Public/About', [
             'page' => $page,
@@ -237,7 +241,7 @@ class PublicController extends Controller
      */
     public function blog(Request $request)
     {
-        $page = Page::where('slug', 'blog')->where('status', 'published')->first();
+        $page = $this->localizePage(Page::where('slug', 'blog')->where('status', 'published')->first());
         $search = trim((string) $request->input('search', ''));
         $category = trim((string) $request->input('category', ''));
 
@@ -320,7 +324,7 @@ class PublicController extends Controller
      */
     public function contact()
     {
-        $page = Page::where('slug', 'contact')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', 'contact')->where('status', 'published')->firstOrFail());
 
         return Inertia::render('Public/Contact', [
             'page' => $page,
@@ -370,7 +374,9 @@ class PublicController extends Controller
             ['subscribed_at' => now()]
         );
 
-        return back()->with('success', 'Subscribed! You will receive CODE2WORK cohort updates and free tech guides.');
+        $siteName = Setting::siteName();
+
+        return back()->with('success', "Subscribed! You will receive {$siteName} cohort updates and free tech guides.");
     }
 
     /**
@@ -378,7 +384,7 @@ class PublicController extends Controller
      */
     public function events(Request $request)
     {
-        $page = Page::where('slug', 'events')->firstOrFail();
+        $page = $this->localizePage(Page::where('slug', 'events')->where('status', 'published')->firstOrFail());
 
         $search = $request->input('search');
 
@@ -441,7 +447,7 @@ class PublicController extends Controller
 
         ContactInquiry::create([
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'email' => strtolower(trim($validated['email'])),
             'subject' => "[Workshop RSVP] {$event->title}",
             'message' => $messageBody,
         ]);
@@ -463,9 +469,11 @@ class PublicController extends Controller
                 : redirect("/{$customAdminSlug}/login");
         }
 
-        $page = Page::where('slug', $cleanSlug)
-            ->where('status', 'published')
-            ->firstOrFail();
+        $page = $this->localizePage(
+            Page::where('slug', $cleanSlug)
+                ->where('status', 'published')
+                ->firstOrFail()
+        );
 
         return Inertia::render('Public/DynamicPage', [
             'page' => $page,
@@ -504,5 +512,47 @@ class PublicController extends Controller
             ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'duration_minutes', 'description']);
 
         return $props;
+    }
+
+    /**
+     * Resolve dynamic {site_name}, {contact_email}, and {year} tokens on CMS page copies in memory.
+     */
+    private function localizePage(?Page $page): ?Page
+    {
+        if (! $page) {
+            return null;
+        }
+
+        $siteName = Setting::siteName();
+        $contactEmail = trim((string) Setting::getValue('contact_email', 'admissions@example.com')) ?: 'admissions@example.com';
+        $year = date('Y');
+
+        $replaceTokens = static function (mixed $val) use (&$replaceTokens, $siteName, $contactEmail, $year): mixed {
+            if (is_string($val)) {
+                return str_ireplace(
+                    ['{site_name}', '{contact_email}', '{year}'],
+                    [$siteName, $contactEmail, $year],
+                    $val
+                );
+            }
+            if (is_array($val)) {
+                foreach ($val as $k => $v) {
+                    $val[$k] = $replaceTokens($v);
+                }
+            }
+
+            return $val;
+        };
+
+        $clone = $page->replicate(['id']);
+        $clone->id = $page->id;
+        $clone->title = $replaceTokens($page->title);
+        $clone->meta_title = $replaceTokens($page->meta_title);
+        $clone->meta_description = $replaceTokens($page->meta_description);
+        $clone->meta_keywords = $replaceTokens($page->meta_keywords);
+        $clone->blocks = $replaceTokens($page->blocks ?: []);
+        $clone->exists = true;
+
+        return $clone;
     }
 }

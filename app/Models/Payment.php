@@ -32,6 +32,12 @@ class Payment extends Model
         'meta',
     ];
 
+    protected $hidden = [
+        'proof_path',
+        'gateway_signature',
+        'meta',
+    ];
+
     protected $appends = [
         'has_proof',
     ];

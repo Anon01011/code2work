@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Edit3, FolderKanban, Plus, Save, Trash2, X } from 'lucide-react';
 
 export default function BlogCategories({ categories = [] }) {
+    const { settings } = usePage().props;
     const [editingId, setEditingId] = useState(null);
 
     const form = useForm({
@@ -62,7 +64,7 @@ export default function BlogCategories({ categories = [] }) {
 
     return (
         <AdminLayout>
-            <Head title="Blog Categories | CODE2WORK Admin" />
+            <Head title={pageTitle('Blog Categories — Admin', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 <Link href="/admin/blog" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>

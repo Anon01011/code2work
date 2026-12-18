@@ -31,20 +31,31 @@
         </style>
 
         @php
-            $siteName = $settings['site_name'] ?? 'CODE2WORK';
+            $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'Application';
+            $resolveBrand = static fn (?string $text): string => str_ireplace(
+                ['{site_name}', '{year}'],
+                [$siteName, date('Y')],
+                (string) ($text ?? '')
+            );
 
             // Resolve page/event meta
-            $metaTitle = $page['props']['page']['meta_title'] 
-                ?? ($page['props']['event']['meta_title'] 
-                ?? ($page['props']['event']['title'] ?? ($settings['default_meta_title'] ?? $siteName)));
+            $metaTitle = $resolveBrand(
+                $page['props']['page']['meta_title']
+                    ?? ($page['props']['event']['meta_title']
+                    ?? ($page['props']['event']['title'] ?? ($settings['default_meta_title'] ?? $siteName)))
+            );
 
-            $metaDescription = $page['props']['page']['meta_description'] 
-                ?? ($page['props']['event']['meta_description'] 
-                ?? ($settings['default_meta_description'] ?? ''));
+            $metaDescription = $resolveBrand(
+                $page['props']['page']['meta_description']
+                    ?? ($page['props']['event']['meta_description']
+                    ?? ($settings['default_meta_description'] ?? ''))
+            );
 
-            $metaKeywords = $page['props']['page']['meta_keywords'] 
-                ?? ($page['props']['event']['meta_keywords'] 
-                ?? ($settings['default_meta_keywords'] ?? ''));
+            $metaKeywords = $resolveBrand(
+                $page['props']['page']['meta_keywords']
+                    ?? ($page['props']['event']['meta_keywords']
+                    ?? ($settings['default_meta_keywords'] ?? ''))
+            );
 
             // Open Graph & Social
             $ogImage = $page['props']['event']['image_path']
@@ -62,8 +73,12 @@
             $currentPath   = request()->getPathInfo();
             $canonicalUrl  = $canonicalBase . ($currentPath === '/' ? '' : $currentPath);
 
-            // Noindex logic for admin/student/auth routes or when configured
-            $isAdminRoute = request()->is('admin*') || request()->is('student*') || request()->is('login') || request()->is('register');
+            // Noindex logic for admin (including custom slug), student, and auth routes
+            $customAdminSlug = strtolower(trim((string) \App\Models\Setting::getValue('custom_admin_slug', ''), "/ \t\n\r\0\x0B"));
+            $pathLower = strtolower(trim(request()->path(), '/'));
+            $isCustomAdminRoute = $customAdminSlug !== '' && $customAdminSlug !== 'admin'
+                && ($pathLower === $customAdminSlug || str_starts_with($pathLower, $customAdminSlug . '/'));
+            $isAdminRoute = request()->is('admin*') || $isCustomAdminRoute || request()->is('student*') || request()->is('login') || request()->is('register') || request()->is('checkout/*');
             $shouldNoindex = $isAdminRoute && (($settings['noindex_admin'] ?? '1') !== '0');
         @endphp
 

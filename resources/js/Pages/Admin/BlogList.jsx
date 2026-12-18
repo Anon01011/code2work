@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import {
     BookOpen, Clock, Eye, FolderKanban, Plus, Search, Sparkles, Trash2, X
 } from 'lucide-react';
 
 export default function BlogList({ posts = [], categories = [], stats = {}, filters = {} }) {
+    const { settings } = usePage().props;
     const [search, setSearch] = useState(filters?.search || '');
     const [category, setCategory] = useState(filters?.category || '');
     const [status, setStatus] = useState(filters?.status || '');
@@ -42,7 +44,7 @@ export default function BlogList({ posts = [], categories = [], stats = {}, filt
 
     return (
         <AdminLayout>
-            <Head title="Blog Posts Manager | CODE2WORK" />
+            <Head title={pageTitle('Blog Posts Manager', settings)} />
 
             <div className="admin-title-row">
                 <div style={{ flex: '1 1 320px', minWidth: 0 }}>

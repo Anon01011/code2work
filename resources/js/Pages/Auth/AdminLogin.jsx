@@ -1,22 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Checkbox from '@/Components/Checkbox';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PasswordField from '@/Components/PasswordField';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { getSiteName, pageTitle } from '@/lib/branding';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
 
 export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
+
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
         remember: false,
         website: '', // Honeypot trap
     });
-
-    const [showPassword, setShowPassword] = useState(false);
 
     useEffect(() => {
         return () => reset('password');
@@ -29,7 +32,7 @@ export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
 
     return (
         <GuestLayout portalLabel="Administrator Portal">
-            <Head title="Administrator Login | CODE2WORK" />
+            <Head title={pageTitle('Administrator Login', settings)} />
 
             <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
                 <div style={{
@@ -45,7 +48,7 @@ export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
                     Administrator Sign In
                 </h2>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
-                    Authorized CODE2WORK staff only. All sign-in attempts are audited.
+                    Authorized {siteName} staff only. All sign-in attempts are audited.
                 </p>
             </div>
 
@@ -66,42 +69,24 @@ export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
                         className="mt-1 block w-full"
                         autoComplete="username"
                         isFocused={true}
-                        placeholder="admin@code2work.io"
+                        placeholder="admin@example.com"
                         onChange={(e) => setData('email', e.target.value)}
                         required
                     />
                     <InputError message={errors.email} />
                 </div>
 
-                <div className="form-group" style={{ marginTop: '1.1rem' }}>
-                    <InputLabel htmlFor="admin-password" value="Password" />
-                    <div style={{ position: 'relative' }}>
-                        <TextInput
-                            id="admin-password"
-                            type={showPassword ? 'text' : 'password'}
-                            name="password"
-                            value={data.password}
-                            className="mt-1 block w-full"
-                            autoComplete="current-password"
-                            onChange={(e) => setData('password', e.target.value)}
-                            required
-                            style={{ paddingRight: '2.5rem' }}
-                        />
-                        <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            style={{
-                                position: 'absolute', right: '0.75rem', top: '50%',
-                                transform: 'translateY(-50%)', background: 'none', border: 'none',
-                                cursor: 'pointer', color: 'var(--text-secondary)', display: 'flex',
-                            }}
-                            title={showPassword ? 'Hide password' : 'Show password'}
-                        >
-                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-                    </div>
-                    <InputError message={errors.password} />
-                </div>
+                <PasswordField
+                    id="admin-password"
+                    name="password"
+                    label="Password"
+                    value={data.password}
+                    autoComplete="current-password"
+                    onChange={(e) => setData('password', e.target.value)}
+                    error={errors.password}
+                    required
+                    style={{ marginTop: '1.1rem' }}
+                />
 
                 {/* Honeypot placed after credential fields so browsers reliably offer Save Password */}
                 <input

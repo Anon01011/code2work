@@ -18,8 +18,11 @@ use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
+use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
+use App\Services\StudentMailService;
+use App\Support\PhoneHelper;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -162,7 +165,25 @@ class AdminLmsController extends Controller
             'password' => ['required', new StrongPasswordNotEmail((string) $request->input('email', ''))],
             'cohort' => ['nullable', 'string', 'max:100'],
             'target_role' => ['nullable', 'string', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:40'],
+            'phone' => [
+                'nullable',
+                'string',
+                'max:40',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $raw = trim((string) ($value ?? ''));
+                    if ($raw === '') {
+                        return;
+                    }
+                    if (PhoneHelper::normalize($raw) === null) {
+                        $fail('Enter a valid mobile number (7 to 15 digits).');
+
+                        return;
+                    }
+                    if (PhoneHelper::existsForOtherUser($raw)) {
+                        $fail('This mobile number is already linked to another account.');
+                    }
+                },
+            ],
             'bio' => ['nullable', 'string', 'max:2000'],
             'github_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
             'linkedin_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
@@ -181,6 +202,7 @@ class AdminLmsController extends Controller
                 'cohort' => ($validated['cohort'] ?? null) ?: ('Cohort ' . now()->format('M Y')),
                 'target_role' => ($validated['target_role'] ?? null) ?: 'Full Stack Developer',
                 'phone' => $validated['phone'] ?? null,
+                'phone_normalized' => PhoneHelper::normalize($validated['phone'] ?? null),
                 'bio' => $validated['bio'] ?? null,
                 'github_url' => $validated['github_url'] ?? null,
                 'linkedin_url' => $validated['linkedin_url'] ?? null,
@@ -202,6 +224,7 @@ class AdminLmsController extends Controller
                         'enrolled_at' => now(),
                     ]
                 );
+                app(CartTrackingService::class)->markConverted($student->id, (int) $courseId);
             }
 
             if (! empty($validated['inquiry_id'])) {
@@ -357,7 +380,25 @@ class AdminLmsController extends Controller
             'password' => ['nullable', new StrongPasswordNotEmail((string) $request->input('email', $student->email))],
             'cohort' => ['nullable', 'string', 'max:100'],
             'target_role' => ['nullable', 'string', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:40'],
+            'phone' => [
+                'nullable',
+                'string',
+                'max:40',
+                function (string $attribute, mixed $value, \Closure $fail) use ($student) {
+                    $raw = trim((string) ($value ?? ''));
+                    if ($raw === '') {
+                        return;
+                    }
+                    if (PhoneHelper::normalize($raw) === null) {
+                        $fail('Enter a valid mobile number (7 to 15 digits).');
+
+                        return;
+                    }
+                    if (PhoneHelper::existsForOtherUser($raw, $student->id)) {
+                        $fail('This mobile number is already linked to another account.');
+                    }
+                },
+            ],
             'bio' => ['nullable', 'string', 'max:2000'],
             'github_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
             'linkedin_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\//i'],
@@ -373,6 +414,7 @@ class AdminLmsController extends Controller
                 'cohort' => $validated['cohort'] ?? null,
                 'target_role' => $validated['target_role'] ?? null,
                 'phone' => $validated['phone'] ?? null,
+                'phone_normalized' => PhoneHelper::normalize($validated['phone'] ?? null),
                 'bio' => $validated['bio'] ?? null,
                 'github_url' => $validated['github_url'] ?? null,
                 'linkedin_url' => $validated['linkedin_url'] ?? null,
@@ -411,6 +453,7 @@ class AdminLmsController extends Controller
                             'enrolled_at' => now(),
                         ]
                     );
+                    app(CartTrackingService::class)->markConverted($student->id, (int) $courseId);
                 }
             }
         });
@@ -463,6 +506,7 @@ class AdminLmsController extends Controller
                     'enrolled_at' => now(),
                 ]
             );
+            app(CartTrackingService::class)->markConverted($student->id, (int) $validated['course_id']);
 
             if (! empty($validated['inquiry_id'])) {
                 ContactInquiry::where('id', $validated['inquiry_id'])->update([
@@ -556,15 +600,20 @@ class AdminLmsController extends Controller
 
         if ($existing) {
             $existing->update($payload);
+            $issuedCert = $existing->fresh();
         } else {
-            Certificate::create(array_merge($payload, [
+            $issuedCert = Certificate::create(array_merge($payload, [
                 'user_id' => $student->id,
                 'course_id' => $course->id,
                 'certificate_code' => 'C2W-' . strtoupper(Str::random(8)),
             ]));
         }
 
-        return back()->with('success', "Certificate generated for {$student->name}.");
+        if ($issuedCert->wasRecentlyCreated || $request->boolean('send_email', true)) {
+            app(StudentMailService::class)->sendCourseCompletionCertificate($issuedCert);
+        }
+
+        return back()->with('success', "Certificate generated and emailed to {$student->name}.");
     }
 
     public function revokeCertificate(int $certificateId)
@@ -901,7 +950,7 @@ class AdminLmsController extends Controller
                 $validated['instructor_name'] = $instructor->name;
             }
         }
-        $validated['instructor_name'] = trim((string) ($validated['instructor_name'] ?? '')) ?: 'CODE2WORK Faculty';
+        $validated['instructor_name'] = trim((string) ($validated['instructor_name'] ?? '')) ?: (Setting::siteName() . ' Faculty');
 
         $rawModules = $request->input('modules');
         $modulesList = is_array($rawModules)

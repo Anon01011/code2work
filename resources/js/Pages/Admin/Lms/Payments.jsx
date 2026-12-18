@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import {
-    CheckCircle2, Clock, CreditCard, Download, Eye, Landmark,
+    CheckCircle2, Clock, CreditCard, Download, Eye, Landmark, Mail,
     Plus, Search, Settings as SettingsIcon, ShieldCheck, X, XCircle
 } from 'lucide-react';
 
@@ -105,11 +106,12 @@ export default function Payments({
         });
     };
 
+    const { settings } = usePage().props;
     const pendingOffline = payments.filter(p => p.status === 'pending_verification');
 
     return (
         <AdminLayout>
-            <Head title="Payments & Verification | CODE2WORK Admin" />
+            <Head title={pageTitle('Payments & Verification — Admin', settings)} />
 
             <div className="admin-title-row">
                 <div>
@@ -332,6 +334,16 @@ export default function Payments({
                                                         <XCircle size={12} /> Reject
                                                     </button>
                                                 </>
+                                            )}
+                                            {p.status === 'paid' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => router.post(`/admin/lms/payments/${p.id}/send-invoice`, {}, { preserveScroll: true })}
+                                                    className="btn btn-secondary btn-small"
+                                                    title="Email Paid Invoice to Student"
+                                                >
+                                                    <Mail size={12} /> Invoice
+                                                </button>
                                             )}
                                             <Link href={`/admin/lms/students/${p.user_id}`} className="btn btn-secondary btn-small">
                                                 <Eye size={12} /> Student

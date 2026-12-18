@@ -18,7 +18,7 @@ class AdminSettingController extends Controller
         $settings = Setting::pluck('value', 'key')->all();
         // Mask secrets before returning to Settings UI while preserving a configured indicator
         $masked = $settings;
-        foreach (['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret'] as $secretKey) {
+        foreach (['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret', 'otp_webhook_secret'] as $secretKey) {
             if (! empty($settings[$secretKey])) {
                 $masked[$secretKey . '_configured'] = '1';
                 $masked[$secretKey] = '';
@@ -36,7 +36,7 @@ class AdminSettingController extends Controller
     public function update(Request $request)
     {
         // Normalize & trim sensitive gateway / slug values before validation
-        foreach (['razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'custom_admin_slug', 'admin_login_key'] as $trimKey) {
+        foreach (['razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'custom_admin_slug', 'admin_login_key', 'otp_webhook_url', 'otp_webhook_secret'] as $trimKey) {
             if ($request->has($trimKey)) {
                 $request->merge([$trimKey => trim((string) $request->input($trimKey, ''))]);
             }
@@ -131,6 +131,11 @@ class AdminSettingController extends Controller
                 },
             ],
             'admin_login_key'           => 'nullable|string|max:100|alpha_dash',
+            'enable_mobile_otp_login'   => 'nullable|in:0,1',
+            'otp_delivery_channel'      => 'nullable|in:email,sms_webhook,email_and_webhook',
+            'otp_expiry_minutes'        => 'nullable|integer|between:3,30',
+            'otp_webhook_url'           => ['nullable', 'url', 'max:500', 'regex:/^https:\/\/[^\s]+$/i'],
+            'otp_webhook_secret'        => 'nullable|string|max:255',
 
             // Payment Gateways (Razorpay Online + Offline Verification)
             'payment_currency'              => 'nullable|string|in:INR,USD,EUR,GBP,AUD,CAD,SGD,AED',
@@ -144,6 +149,16 @@ class AdminSettingController extends Controller
             'offline_payment_instructions'  => 'nullable|string|max:2000',
             'offline_require_proof'         => 'nullable|in:0,1',
         ]);
+
+        if (($validated['enable_mobile_otp_login'] ?? '0') === '1') {
+            $otpChannel = $validated['otp_delivery_channel'] ?? Setting::getValue('otp_delivery_channel', 'email');
+            $webhookUrl = trim((string) ($validated['otp_webhook_url'] ?? Setting::getValue('otp_webhook_url', '')));
+            if (in_array($otpChannel, ['sms_webhook', 'email_and_webhook'], true) && $webhookUrl === '') {
+                return back()->withErrors([
+                    'otp_webhook_url' => 'An HTTPS SMS/WhatsApp Gateway Webhook URL is required for the selected OTP delivery channel.',
+                ]);
+            }
+        }
 
         if (($validated['razorpay_enabled'] ?? '0') === '1') {
             $keyId = trim((string) ($validated['razorpay_key_id'] ?? Setting::getValue('razorpay_key_id', '')));
@@ -167,13 +182,33 @@ class AdminSettingController extends Controller
 
         foreach ($textSettings as $key => $value) {
             // Never save a blank secret/password over an existing one
-            if (in_array($key, ['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret'], true) && ($value === null || $value === '')) {
+            if (in_array($key, ['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret', 'otp_webhook_secret'], true) && ($value === null || $value === '')) {
                 continue;
+            }
+            if ($key === 'custom_admin_slug') {
+                $value = strtolower(trim((string) ($value ?? ''), "/ \t\n\r\0\x0B"));
             }
             Setting::updateOrCreate(
                 ['key' => $key],
                 ['value' => $value ?? '']
             );
+        }
+
+        // Keep this authenticated admin's browser authorized for post-logout secret-key portal visits
+        if (array_key_exists('admin_login_key', $textSettings)) {
+            $newLoginKey = trim((string) ($textSettings['admin_login_key'] ?? ''));
+            if ($newLoginKey !== '') {
+                $hmac = hash_hmac('sha256', $newLoginKey, (string) config('app.key'));
+                cookie()->queue('c2w_admin_secret_auth', $hmac, 60 * 24 * 7, null, null, $request->isSecure(), true, false, 'lax');
+                if ($request->hasSession()) {
+                    $request->session()->put('c2w_admin_secret_auth', $hmac);
+                }
+            } else {
+                cookie()->queue(cookie()->forget('c2w_admin_secret_auth'));
+                if ($request->hasSession()) {
+                    $request->session()->forget('c2w_admin_secret_auth');
+                }
+            }
         }
 
         // Handle logo uploads, media picker URLs, or explicit logo removal
@@ -225,6 +260,7 @@ class AdminSettingController extends Controller
 
         // Override mailer config at runtime with stored SMTP settings
         $settings = Setting::pluck('value', 'key')->all();
+        $brandName = trim((string) ($settings['site_name'] ?? '')) ?: 'Application';
 
         Config::set('mail.mailers.smtp.host',       $settings['smtp_host']       ?? '');
         Config::set('mail.mailers.smtp.port',        $settings['smtp_port']       ?? 587);
@@ -232,14 +268,14 @@ class AdminSettingController extends Controller
         Config::set('mail.mailers.smtp.password',    $settings['smtp_password']   ?? '');
         Config::set('mail.mailers.smtp.encryption',  $settings['smtp_encryption'] ?? 'tls');
         Config::set('mail.from.address',             $settings['smtp_from_email'] ?? $request->test_email);
-        Config::set('mail.from.name',                $settings['smtp_from_name']  ?? ($settings['site_name'] ?? 'CODE2WORK Admin'));
+        Config::set('mail.from.name',                trim((string) ($settings['smtp_from_name'] ?? '')) ?: $brandName);
 
         try {
             Mail::raw(
-                'This is a test email from your CODE2WORK CMS SMTP configuration.',
-                function ($message) use ($request, $settings) {
+                "This is a test email from your {$brandName} CMS SMTP configuration.",
+                function ($message) use ($request, $brandName) {
                     $message->to($request->test_email)
-                            ->subject('[CODE2WORK] SMTP Test — ' . now()->format('Y-m-d H:i'));
+                            ->subject("[{$brandName}] SMTP Test — " . now()->format('Y-m-d H:i'));
                 }
             );
 

@@ -16,8 +16,10 @@ use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
+use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
+use App\Support\PhoneHelper;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -302,8 +304,13 @@ class StudentController extends Controller
      */
     public function enroll(Request $request, int $courseId)
     {
+        if ($request->user()->is_admin) {
+            abort(403, 'Administrator accounts cannot self-enroll in student courses.');
+        }
+
         if (Setting::getValue('allow_student_self_enroll', '0') !== '1') {
-            abort(403, 'Course enrollment is managed by your CODE2WORK advisor.');
+            $siteName = Setting::siteName();
+            abort(403, "Course enrollment is managed by your {$siteName} advisor.");
         }
 
         $course = Course::where('status', 'published')->findOrFail($courseId);
@@ -327,6 +334,8 @@ class StudentController extends Controller
                 'enrolled_at' => now(),
             ]
         );
+
+        app(CartTrackingService::class)->markConverted($request->user()->id, $course->id);
 
         return back()->with('success', "Enrolled in {$course->title}!");
     }
@@ -527,6 +536,9 @@ class StudentController extends Controller
     public function storeProject(Request $request)
     {
         $user = $request->user();
+        if ($user->is_admin) {
+            abort(403, 'Administrator accounts cannot submit student portfolio projects.');
+        }
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -564,7 +576,9 @@ class StudentController extends Controller
             'progress_percent' => 25,
         ]);
 
-        return back()->with('success', 'Project added to your CODE2WORK portfolio!');
+        $siteName = Setting::siteName();
+
+        return back()->with('success', "Project added to your {$siteName} portfolio!");
     }
 
     /**
@@ -828,6 +842,9 @@ class StudentController extends Controller
     public function updateProfile(Request $request)
     {
         $user = $request->user();
+        if ($user->is_admin) {
+            abort(403, 'Use the Admin Profile settings to manage administrator accounts.');
+        }
         $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
 
         $validated = $request->validate([
@@ -844,17 +861,37 @@ class StudentController extends Controller
                     }
                 },
             ],
-            'phone' => ['nullable', 'string', 'max:40'],
+            'phone' => [
+                'nullable',
+                'string',
+                'max:40',
+                function (string $attribute, mixed $value, \Closure $fail) use ($user) {
+                    $raw = trim((string) ($value ?? ''));
+                    if ($raw === '') {
+                        return;
+                    }
+                    if (PhoneHelper::normalize($raw) === null) {
+                        $fail('Enter a valid mobile number (7 to 15 digits).');
+
+                        return;
+                    }
+                    if (PhoneHelper::existsForOtherUser($raw, $user->id)) {
+                        $fail('This mobile number is already associated with another account.');
+                    }
+                },
+            ],
             'cohort' => ['nullable', 'string', 'max:100'],
             'target_role' => ['nullable', 'string', 'max:150'],
             'bio' => ['nullable', 'string', 'max:1500'],
-            'github_url' => ['nullable', 'url', 'max:255'],
-            'linkedin_url' => ['nullable', 'url', 'max:255'],
+            'github_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\/[^\s]+$/i'],
+            'linkedin_url' => ['nullable', 'url', 'max:255', 'regex:/^https?:\/\/[^\s]+$/i'],
         ]);
 
         if ($user->email !== $validated['email']) {
             $user->email_verified_at = null;
         }
+
+        $validated['phone_normalized'] = PhoneHelper::normalize($validated['phone'] ?? null);
 
         $user->fill($validated);
         $user->save();

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
+import { getSiteName, pageTitle, resolveBrandTokens } from '@/lib/branding';
 import DOMPurify from 'dompurify';
 import { Search, Clock, ArrowRight, BookOpen, Calendar, Sparkles, X } from 'lucide-react';
 
@@ -20,6 +21,8 @@ function formatPublishedDate(dateValue) {
 }
 
 export default function Blog({ page, posts, featuredPost = null, categories = [], filters = {} }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [search, setSearch] = useState(filters?.search || '');
     const activeCategory = filters?.category || '';
 
@@ -45,8 +48,8 @@ export default function Blog({ page, posts, featuredPost = null, categories = []
     return (
         <PublicLayout page={page}>
             <Head>
-                <title>{page?.meta_title || 'Engineering & Career Blog | CODE2WORK'}</title>
-                <meta name="description" content={page?.meta_description || 'Technical guides, engineering stories, and career prep from CODE2WORK.'} />
+                <title>{page?.meta_title ? resolveBrandTokens(page.meta_title, settings) : pageTitle('Engineering & Career Blog', settings)}</title>
+                <meta name="description" content={page?.meta_description || `Technical guides, engineering stories, and career prep from ${siteName}.`} />
             </Head>
 
             {/* CMS-Editable Hero Header */}
@@ -57,13 +60,13 @@ export default function Blog({ page, posts, featuredPost = null, categories = []
             }}>
                 <div className="container">
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.85rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.85rem' }}>
-                        <BookOpen size={13} /> {heroBlock?.data?.badge || 'CODE2WORK Journal'}
+                        <BookOpen size={13} /> {heroBlock?.data?.badge || `${siteName} Journal`}
                     </div>
                     <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 800, color: '#ffffff', marginBottom: '0.6rem' }}>
                         {heroBlock?.data?.title || 'Engineering, Data & Career Insights'}
                     </h1>
                     <p style={{ color: '#cbd5e1', maxWidth: '620px', fontSize: '1rem', marginBottom: '1.75rem' }}>
-                        {heroBlock?.data?.subtitle || 'Deep dives written by CODE2WORK mentors on Full Stack architecture, SQL tuning, Data Science workflows, and landing engineering offers.'}
+                        {heroBlock?.data?.subtitle || `Deep dives written by ${siteName} mentors on Full Stack architecture, SQL tuning, Data Science workflows, and landing engineering offers.`}
                     </p>
 
                     <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.6rem', maxWidth: '540px', flexWrap: 'wrap' }}>

@@ -7,7 +7,7 @@
 <body style="font-family: Arial, sans-serif; background:#f8fafc; color:#0f172a; padding:24px;">
     <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px;">
         <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#ff0000; margin-bottom:6px;">
-            CODE2WORK Admissions Inbox
+            {{ $siteName ?? \App\Models\Setting::siteName() }} Admissions Inbox
         </div>
         <h2 style="margin:0 0 16px; font-size:20px; color:#0f172a;">
             New Student Course / Admissions Inquiry (#{{ $inquiry->id }})

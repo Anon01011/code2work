@@ -1,13 +1,16 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
-import { ArrowLeft, Edit3, Printer, User } from 'lucide-react';
+import { pageTitle } from '@/lib/branding';
+import { ArrowLeft, Edit3, Mail, Printer, User } from 'lucide-react';
 
 export default function CertificateShow({ certificate, resolvedTemplate }) {
+    const { settings } = usePage().props;
+
     return (
         <AdminLayout>
-            <Head title={`Certificate ${certificate?.certificate_code} | CODE2WORK Admin`} />
+            <Head title={pageTitle(`Certificate ${certificate?.certificate_code} — Admin`, settings)} />
 
             <style>{`
                 @media print {
@@ -38,6 +41,16 @@ export default function CertificateShow({ certificate, resolvedTemplate }) {
                         <Link href={`/admin/lms/certificates/templates/${resolvedTemplate.id}/edit`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                             <Edit3 size={14} /> Customize Template
                         </Link>
+                    )}
+                    {certificate?.id && (
+                        <button
+                            type="button"
+                            onClick={() => router.post(`/admin/lms/certificates/${certificate.id}/send-email`, {}, { preserveScroll: true })}
+                            className="btn btn-secondary btn-small"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                        >
+                            <Mail size={14} /> Email Student
+                        </button>
                     )}
                     <button type="button" onClick={() => window.print()} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <Printer size={14} /> Print / Save PDF

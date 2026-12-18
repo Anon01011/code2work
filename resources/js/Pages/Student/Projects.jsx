@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { pageTitle } from '@/lib/branding';
+import { safeHttpUrl } from '@/utils/safeUrl';
 import { ExternalLink, FolderGit2, Plus, X } from 'lucide-react';
 
 export default function Projects({ projects = [], courses = [] }) {
+    const { settings } = usePage().props;
     const [showNew, setShowNew] = useState(false);
     const [editingId, setEditingId] = useState(null);
 
@@ -56,7 +59,7 @@ export default function Projects({ projects = [], courses = [] }) {
 
     return (
         <StudentLayout title="Projects">
-            <Head title="Projects | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Projects — Student Portal', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.92rem' }}>
@@ -179,13 +182,13 @@ export default function Projects({ projects = [], courses = [] }) {
                             </form>
                         ) : (
                             <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', paddingTop: '0.85rem', borderTop: '1px solid var(--border-color)' }}>
-                                {p.repo_url && (
-                                    <a href={p.repo_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                {safeHttpUrl(p.repo_url, null, false) && (
+                                    <a href={safeHttpUrl(p.repo_url, null, false)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                                         Repo <ExternalLink size={12} />
                                     </a>
                                 )}
-                                {p.live_url && (
-                                    <a href={p.live_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                {safeHttpUrl(p.live_url, null, false) && (
+                                    <a href={safeHttpUrl(p.live_url, null, false)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                                         Live Demo <ExternalLink size={12} />
                                     </a>
                                 )}

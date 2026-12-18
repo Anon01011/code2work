@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import {
     Award, BookOpen, ClipboardCheck, Edit3, Eye, FolderKanban, GraduationCap,
     Library, Plus, Search, Trash2, UserCheck, Users
 } from 'lucide-react';
 
 export default function Courses({ courses = [], instructors = [], categories = [] }) {
+    const { settings } = usePage().props;
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [categoryFilter, setCategoryFilter] = useState('all');
@@ -39,7 +41,7 @@ export default function Courses({ courses = [], instructors = [], categories = [
 
     return (
         <AdminLayout>
-            <Head title="Courses Manager | CODE2WORK Admin" />
+            <Head title={pageTitle('Courses Manager — Admin', settings)} />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>

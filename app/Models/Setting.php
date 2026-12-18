@@ -31,4 +31,14 @@ class Setting extends Model
             ['value' => is_null($value) ? '' : (string) $value]
         );
     }
+
+    /**
+     * Resolve the configured dynamic site name with a neutral fallback.
+     */
+    public static function siteName(string $fallback = 'Application'): string
+    {
+        $configured = trim((string) static::getValue('site_name', ''));
+
+        return $configured !== '' ? $configured : $fallback;
+    }
 }

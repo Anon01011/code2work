@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import MediaPickerModal from '@/Components/MediaPickerModal';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowDown, ArrowLeft, ArrowUp, FolderKanban, Image, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
 
 export default function CourseForm({
@@ -12,6 +13,8 @@ export default function CourseForm({
     levels = [],
     durations = [],
 }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const isEdit = Boolean(course?.id);
     const [mediaOpen, setMediaOpen] = useState(false);
     const [newModule, setNewModule] = useState('');
@@ -50,7 +53,7 @@ export default function CourseForm({
         duration: course?.duration || durationOptions.find(d => d === '24 Weeks') || durationOptions[0] || '24 Weeks',
         description: course?.description || '',
         instructor_id: course?.instructor_id ? String(course.instructor_id) : '',
-        instructor_name: course?.instructor_name || (instructors[0]?.name || 'CODE2WORK Faculty'),
+        instructor_name: course?.instructor_name || (instructors[0]?.name || `${siteName} Faculty`),
         total_lessons: course?.total_lessons || 24,
         price: course?.price ?? 29999,
         discount_price: course?.discount_price ?? '',
@@ -184,7 +187,7 @@ export default function CourseForm({
 
     return (
         <AdminLayout>
-            <Head title={isEdit ? `Edit ${course.title} | CODE2WORK Admin` : 'Create Course | CODE2WORK Admin'} />
+            <Head title={pageTitle(isEdit ? `Edit ${course.title} — Admin` : 'Create Course — Admin', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 <Link href={isEdit ? `/admin/lms/courses/${course.id}` : '/admin/lms/courses'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>

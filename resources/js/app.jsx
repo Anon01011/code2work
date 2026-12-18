@@ -1,20 +1,40 @@
 import '../css/app.css';
 import './bootstrap';
 
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import { getSiteName } from './lib/branding';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+let activeSiteName = 'Application';
+
+function syncSiteNameFromPage(page) {
+    const candidate = getSiteName(page?.props?.settings, '');
+    if (candidate) {
+        activeSiteName = candidate;
+    }
+}
+
+router.on('navigate', (event) => {
+    syncSiteNameFromPage(event?.detail?.page);
+});
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => {
+        const clean = String(title || '').trim();
+        if (!clean) return activeSiteName;
+        if (clean.toLowerCase().includes(activeSiteName.toLowerCase())) {
+            return clean;
+        }
+        return `${clean} | ${activeSiteName}`;
+    },
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.jsx`,
             import.meta.glob('./Pages/**/*.jsx'),
         ),
     setup({ el, App, props }) {
+        syncSiteNameFromPage(props?.initialPage);
         const root = createRoot(el);
 
         root.render(<App {...props} />);

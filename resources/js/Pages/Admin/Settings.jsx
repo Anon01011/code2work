@@ -106,6 +106,11 @@ export default function Settings({ settingsData }) {
         enable_honeypot_bot_trap: settingsData.enable_honeypot_bot_trap === '0' ? '0' : '1',
         custom_admin_slug: settingsData.custom_admin_slug || '',
         admin_login_key: settingsData.admin_login_key || '',
+        enable_mobile_otp_login: settingsData.enable_mobile_otp_login === '1' ? '1' : '0',
+        otp_delivery_channel: settingsData.otp_delivery_channel || 'email',
+        otp_expiry_minutes: settingsData.otp_expiry_minutes || '10',
+        otp_webhook_url: settingsData.otp_webhook_url || '',
+        otp_webhook_secret: '',
         show_footer_social: settingsData.show_footer_social !== '0' ? '1' : '0',
         show_contact_social: settingsData.show_contact_social !== '0' ? '1' : '0',
         show_facebook_footer: settingsData.show_facebook_footer !== '0' ? '1' : '0',
@@ -219,7 +224,7 @@ export default function Settings({ settingsData }) {
                                     <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_description} onChange={e => setData('footer_description', e.target.value)} placeholder="Bespoke event planning, technical production, and visual art installations..." />
                                 </FL>
                                 <FL label="Footer Copyright Text" hint="Copyright line shown at bottom of site.">
-                                    <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© 2026 CODE2WORK Academy. All rights reserved." />
+                                    <textarea className="form-control" style={{ fontSize: '0.85rem', padding: '0.5rem 0.75rem', minHeight: '75px' }} value={data.footer_text} onChange={e => setData('footer_text', e.target.value)} placeholder="© {year} {site_name}. All rights reserved." />
                                 </FL>
                             </div>
                             <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
@@ -607,7 +612,7 @@ export default function Settings({ settingsData }) {
 
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                                 <FL label="From Name" error={errors.smtp_from_name}>
-                                    <input {...inp} type="text" value={data.smtp_from_name} onChange={e => setData('smtp_from_name', e.target.value)} placeholder="CODE2WORK" />
+                                    <input {...inp} type="text" value={data.smtp_from_name} onChange={e => setData('smtp_from_name', e.target.value)} placeholder={data.site_name || 'Your Brand Name'} />
                                 </FL>
                                 <FL label="From Email Address" error={errors.smtp_from_email}>
                                     <input {...inp} type="email" value={data.smtp_from_email} onChange={e => setData('smtp_from_email', e.target.value)} placeholder="noreply@yourdomain.com" />
@@ -702,6 +707,42 @@ export default function Settings({ settingsData }) {
 
                             <ToggleSwitch field="enable_honeypot_bot_trap" label="Enable Honeypot Bot Trap"
                                 hint="Injects an invisible form field on login to trick automated brute-force bots." />
+
+                            <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
+                            <h4 style={{ fontSize: '0.85rem', color: ACCENT, marginBottom: '0.75rem', fontWeight: 700 }}>Student Mobile Number &amp; OTP Login</h4>
+                            <ToggleSwitch
+                                field="enable_mobile_otp_login"
+                                label="Enable Login with Mobile Number & OTP"
+                                hint="When enabled, students can sign in at /login using their registered mobile number + a 6-digit single-use OTP (admin login stays password-only)."
+                            />
+
+                            {data.enable_mobile_otp_login === '1' && (
+                                <div style={{ padding: '1rem', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', marginBottom: '1.25rem' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                        <FL label="OTP Delivery Channel" hint="Use Email (uses configured SMTP) cleanly out-of-the-box, or integrate an HTTPS SMS/WhatsApp webhook." error={errors.otp_delivery_channel}>
+                                            <select {...inp} value={data.otp_delivery_channel} onChange={e => setData('otp_delivery_channel', e.target.value)}>
+                                                <option value="email">Registered Student Email (Built-In SMTP)</option>
+                                                <option value="sms_webhook">SMS / WhatsApp HTTPS Webhook</option>
+                                                <option value="email_and_webhook">Both Email &amp; SMS/WhatsApp Webhook</option>
+                                            </select>
+                                        </FL>
+                                        <FL label="OTP Validity (Minutes)" hint="Single-use code expiration window (3–30 minutes)." error={errors.otp_expiry_minutes}>
+                                            <input {...inp} type="number" min="3" max="30" value={data.otp_expiry_minutes} onChange={e => setData('otp_expiry_minutes', e.target.value)} />
+                                        </FL>
+                                    </div>
+
+                                    {data.otp_delivery_channel !== 'email' && (
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                            <FL label="HTTPS SMS / WhatsApp Webhook URL" hint="Must use https:// on a public endpoint (localhost/private IPs are blocked)." error={errors.otp_webhook_url}>
+                                                <input {...inp} type="url" value={data.otp_webhook_url} onChange={e => setData('otp_webhook_url', e.target.value)} placeholder="https://sms-gateway.example.com/send-otp" />
+                                            </FL>
+                                            <FL label="Webhook Bearer Secret (Optional)" hint={settingsData.otp_webhook_secret_configured === '1' ? 'Configured (leave blank to keep existing secret).' : 'Sent in Authorization: Bearer header.'} error={errors.otp_webhook_secret}>
+                                                <input {...inp} type="password" value={data.otp_webhook_secret} onChange={e => setData('otp_webhook_secret', e.target.value)} placeholder="Leave blank to keep existing" />
+                                            </FL>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <hr style={{ borderColor: 'var(--border-color, #e6e4df)', margin: '1.5rem 0' }} />
                             <h4 style={{ fontSize: '0.85rem', color: ACCENT, marginBottom: '1rem', fontWeight: 700 }}>Custom Admin URL Path & Secret Key Protection</h4>

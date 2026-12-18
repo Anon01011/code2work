@@ -119,8 +119,8 @@ class AdminEventController extends Controller
 
         // Handle Image Upload
         if ($request->hasFile('image')) {
-            // Delete old image if exists
-            if ($event->image_path) {
+            // Delete old image only if safely inside local public storage
+            if ($event->image_path && str_starts_with($event->image_path, '/storage/')) {
                 $oldPath = str_replace('/storage/', '', $event->image_path);
                 Storage::disk('public')->delete($oldPath);
             }
@@ -144,8 +144,8 @@ class AdminEventController extends Controller
     {
         $event = Event::findOrFail($id);
 
-        // Delete image file
-        if ($event->image_path) {
+        // Delete image file only if safely stored in local public storage
+        if ($event->image_path && str_starts_with($event->image_path, '/storage/')) {
             $oldPath = str_replace('/storage/', '', $event->image_path);
             Storage::disk('public')->delete($oldPath);
         }

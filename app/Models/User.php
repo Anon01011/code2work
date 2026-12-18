@@ -22,6 +22,7 @@ class User extends Authenticatable
         'password',
         'is_admin',
         'phone',
+        'phone_normalized',
         'cohort',
         'target_role',
         'bio',
@@ -79,5 +80,10 @@ class User extends Authenticatable
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function cartItems(): HasMany
+    {
+        return $this->hasMany(CourseCartItem::class);
     }
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Mail, RefreshCw, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
 
 function generateStrongPassword() {
@@ -123,11 +124,12 @@ export default function StudentForm({
         }
     };
 
+    const { settings } = usePage().props;
     const selectedInquiry = inquiry || pendingInquiries.find(i => String(i.id) === String(data.inquiry_id));
 
     return (
         <AdminLayout>
-            <Head title={isEdit ? `Edit Student: ${student?.name} | CODE2WORK` : 'Create & Enroll Student | CODE2WORK'} />
+            <Head title={pageTitle(isEdit ? `Edit Student: ${student?.name}` : 'Create & Enroll Student', settings)} />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
@@ -240,7 +242,7 @@ export default function StudentForm({
                                 className="form-control"
                                 value={data.email}
                                 onChange={e => setData('email', e.target.value)}
-                                placeholder="student@code2work.io"
+                                placeholder="student@example.com"
                             />
                             {errors.email && <div style={{ color: 'var(--error)', fontSize: '0.78rem', marginTop: '0.25rem' }}>{errors.email}</div>}
                         </div>

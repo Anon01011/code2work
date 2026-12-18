@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\LmsFileService;
 use App\Services\RazorpayService;
+use App\Services\StudentMailService;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -164,8 +165,27 @@ class AdminPaymentController extends Controller
         ]);
 
         $razorpayService->activateEnrollmentForPayment($payment, $request->user()->id, $payment->admin_notes);
+        app(StudentMailService::class)->sendPaymentInvoice($payment);
 
-        return back()->with('success', "Recorded payment {$payment->receipt_number} and enrolled {$student->name} into {$course->title}.");
+        return back()->with('success', "Recorded payment {$payment->receipt_number}, emailed invoice, and enrolled {$student->name} into {$course->title}.");
+    }
+
+    /**
+     * Admin emails / resends the payment invoice receipt to the student.
+     */
+    public function sendInvoice(int $id, StudentMailService $mailService)
+    {
+        $payment = Payment::with(['user:id,name,email', 'course:id,title'])->findOrFail($id);
+        if ($payment->status !== 'paid') {
+            return back()->with('error', 'Invoices can only be emailed for paid and verified transactions.');
+        }
+
+        $sent = $mailService->sendPaymentInvoice($payment);
+        if (! $sent) {
+            return back()->with('error', 'Failed to send invoice email — check student email and SMTP settings.');
+        }
+
+        return back()->with('success', "Payment invoice {$payment->receipt_number} emailed to {$payment->user->email}.");
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Instructor;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -18,12 +19,13 @@ class AdminInstructorController extends Controller
         $instructors = Instructor::with(['courses:id,instructor_id,title,slug,status'])
             ->withCount('courses')
             ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($sub) use ($search) {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('title', 'like', "%{$search}%")
-                        ->orWhere('specialties', 'like', "%{$search}%")
-                        ->orWhere('company', 'like', "%{$search}%");
+                $like = SqlHelper::escapeLike($search);
+                $query->where(function ($sub) use ($like) {
+                    $sub->where('name', 'like', "%{$like}%")
+                        ->orWhere('email', 'like', "%{$like}%")
+                        ->orWhere('title', 'like', "%{$like}%")
+                        ->orWhere('specialties', 'like', "%{$like}%")
+                        ->orWhere('company', 'like', "%{$like}%");
                 });
             })
             ->when($statusFilter === 'active', fn ($q) => $q->where('is_active', true))

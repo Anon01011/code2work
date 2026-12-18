@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminBlogController;
+use App\Http\Controllers\AdminCartCheckoutController;
 use App\Http\Controllers\AdminCertificateController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminEventController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\AdminSeoController;
 use App\Http\Controllers\AdminSettingController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\StudentCartController;
 use App\Http\Controllers\StudentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -80,7 +82,12 @@ Route::post('/payments/razorpay/webhook', [PaymentController::class, 'razorpayWe
     ->middleware('throttle:120,1')
     ->name('payments.razorpay.webhook');
 
-// Public checkout deep-link -> auth middleware stores intended checkout URL if guest needs to login/register first
+// Public Add-to-Cart & checkout deep-links
+Route::post('/cart/add/{courseId}', [StudentCartController::class, 'addPublic'])
+    ->whereNumber('courseId')
+    ->middleware('throttle:30,1')
+    ->name('cart.add');
+
 Route::middleware(['auth'])->get('/checkout/course/{slug}', [PaymentController::class, 'checkoutBySlug'])
     ->where('slug', '[a-z0-9\-]+')
     ->name('checkout.course');
@@ -88,6 +95,14 @@ Route::middleware(['auth'])->get('/checkout/course/{slug}', [PaymentController::
 // ─── Student Portal Routes (Protected by Auth) ───────────────────────────────
 Route::middleware(['auth'])->prefix('student')->name('student.')->group(function () {
     Route::get('/', [StudentController::class, 'dashboard'])->name('dashboard');
+    Route::get('/cart', [StudentCartController::class, 'index'])->name('cart');
+    Route::post('/cart/add/{courseId}', [StudentCartController::class, 'add'])
+        ->whereNumber('courseId')
+        ->middleware('throttle:30,1')
+        ->name('cart.add');
+    Route::delete('/cart/{id}', [StudentCartController::class, 'destroy'])
+        ->whereNumber('id')
+        ->name('cart.destroy');
     Route::get('/courses', [StudentController::class, 'courses'])->name('courses');
     Route::get('/courses/{courseId}', [StudentController::class, 'showCourse'])->whereNumber('courseId')->name('courses.show');
     Route::get('/courses/{courseId}/checkout', [PaymentController::class, 'checkoutByCourseId'])->whereNumber('courseId')->name('courses.checkout');
@@ -217,6 +232,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/payments/{id}/approve', [AdminPaymentController::class, 'approve'])->whereNumber('id')->name('payments.approve');
         Route::patch('/payments/{id}/reject', [AdminPaymentController::class, 'reject'])->whereNumber('id')->name('payments.reject');
         Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'downloadProof'])->whereNumber('id')->name('payments.proof');
+        Route::post('/payments/{id}/send-invoice', [AdminPaymentController::class, 'sendInvoice'])->whereNumber('id')->name('payments.sendInvoice');
+        Route::get('/cart-checkouts', [AdminCartCheckoutController::class, 'index'])->name('cartCheckouts');
+        Route::patch('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'update'])->whereNumber('id')->name('cartCheckouts.update');
+        Route::post('/cart-checkouts/{id}/send-reminder', [AdminCartCheckoutController::class, 'sendReminder'])->whereNumber('id')->name('cartCheckouts.sendReminder');
+        Route::post('/cart-checkouts/{id}/enroll', [AdminCartCheckoutController::class, 'convertEnroll'])->whereNumber('id')->name('cartCheckouts.enroll');
+        Route::delete('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'destroy'])->whereNumber('id')->name('cartCheckouts.destroy');
         Route::get('/certificates/create', [AdminCertificateController::class, 'create'])->name('certificates.create');
         Route::post('/certificates/templates', [AdminCertificateController::class, 'storeTemplate'])->name('certificates.templates.store');
         Route::get('/certificates/templates/{id}/edit', [AdminCertificateController::class, 'editTemplate'])->whereNumber('id')->name('certificates.templates.edit');
@@ -224,6 +245,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/certificates/templates/{id}/default', [AdminCertificateController::class, 'setDefaultTemplate'])->whereNumber('id')->name('certificates.templates.default');
         Route::delete('/certificates/templates/{id}', [AdminCertificateController::class, 'destroyTemplate'])->whereNumber('id')->name('certificates.templates.destroy');
         Route::get('/certificates/{id}/view', [AdminCertificateController::class, 'showCertificate'])->whereNumber('id')->name('certificates.show');
+        Route::post('/certificates/{id}/send-email', [AdminCertificateController::class, 'sendCertificateEmail'])->whereNumber('id')->name('certificates.sendEmail');
 
         Route::get('/instructors', [AdminInstructorController::class, 'index'])->name('instructors');
         Route::get('/instructors/create', [AdminInstructorController::class, 'create'])->name('instructors.create');
@@ -294,7 +316,11 @@ Route::middleware('auth')->get('/dashboard', function (Request $request) {
 // Load authentication routes
 require __DIR__ . '/auth.php';
 
-// Custom Admin Portal Login Routes (when custom_admin_slug is configured)
+// Custom Admin Portal Routes (when custom_admin_slug is configured)
+Route::get('/{adminSlug}', [\App\Http\Controllers\Auth\AdminAuthenticatedSessionController::class, 'redirectCustomRoot'])
+    ->where('adminSlug', '[A-Za-z0-9\-_]+')
+    ->name('admin.custom.root');
+
 Route::middleware('guest')->group(function () {
     Route::get('/{adminSlug}/login', [\App\Http\Controllers\Auth\AdminAuthenticatedSessionController::class, 'createCustom'])
         ->where('adminSlug', '[A-Za-z0-9\-_]+')

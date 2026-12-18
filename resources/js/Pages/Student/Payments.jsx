@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import {
     BookOpen, CheckCircle2, Clock, CreditCard, Download,
     Printer, Receipt, X, XCircle
@@ -44,6 +45,8 @@ function StatusPill({ status }) {
 }
 
 export default function Payments({ payments = [], currency = 'INR', stats = {} }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [statusFilter, setStatusFilter] = useState('all');
     const [receiptModal, setReceiptModal] = useState(null);
 
@@ -51,7 +54,7 @@ export default function Payments({ payments = [], currency = 'INR', stats = {} }
 
     return (
         <StudentLayout title="Payment History & Receipts">
-            <Head title="Payment History | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Payment History — Student Portal', settings)} />
 
             {/* KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -203,7 +206,7 @@ export default function Payments({ payments = [], currency = 'INR', stats = {} }
                         <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.25rem', background: 'var(--bg-secondary)' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-color)' }}>
                                 <div>
-                                    <div style={{ fontWeight: 900, fontSize: '1.1rem', color: 'var(--text-primary)' }}>CODE2WORK Academy</div>
+                                    <div style={{ fontWeight: 900, fontSize: '1.1rem', color: 'var(--text-primary)' }}>{siteName}</div>
                                     <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{receiptModal.receipt_number}</div>
                                 </div>
                                 <StatusPill status={receiptModal.status} />

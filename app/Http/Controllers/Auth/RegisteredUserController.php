@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
+use App\Services\CartTrackingService;
+use App\Support\PhoneHelper;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,7 +37,7 @@ class RegisteredUserController extends Controller
      *
      * @throws ValidationException
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, CartTrackingService $cartService): RedirectResponse
     {
         if (Setting::getValue('registration_open', '1') === '0') {
             abort(403, 'Student registration is currently closed.');
@@ -59,14 +61,37 @@ class RegisteredUserController extends Controller
                 },
             ],
             'password' => ['required', 'confirmed', new StrongPasswordNotEmail($normalizedEmail)],
+            'phone' => [
+                'nullable',
+                'string',
+                'max:40',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $raw = trim((string) ($value ?? ''));
+                    if ($raw === '') {
+                        return;
+                    }
+                    if (PhoneHelper::normalize($raw) === null) {
+                        $fail('Enter a valid mobile number (7 to 15 digits).');
+
+                        return;
+                    }
+                    if (PhoneHelper::existsForOtherUser($raw)) {
+                        $fail('This mobile number is already associated with another account.');
+                    }
+                },
+            ],
             'target_role' => 'nullable|string|max:150',
         ]);
+
+        $rawPhone = trim((string) ($request->input('phone') ?? ''));
 
         $user = User::create([
             'name' => trim((string) $request->name),
             'email' => $normalizedEmail,
             'password' => Hash::make($request->password),
             'is_admin' => false,
+            'phone' => $rawPhone !== '' ? $rawPhone : null,
+            'phone_normalized' => PhoneHelper::normalize($rawPhone),
             'cohort' => 'Cohort ' . now()->format('M Y'),
             'target_role' => $request->input('target_role') ?: 'Full Stack Developer',
         ]);
@@ -76,6 +101,7 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
 
         Auth::login($user);
+        $cartService->flushPendingGuestCart($request, $user);
 
         return redirect()->intended(route('student.dashboard', absolute: false));
     }

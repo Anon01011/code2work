@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
 import {
     ArrowRight, BookOpen, Edit3, Eye, Inbox, Mail, Phone,
     Search, Trash2, UserCheck, UserPlus, Users
@@ -14,6 +15,7 @@ export default function Students({
     stats = {},
     filters = {},
 }) {
+    const { settings } = usePage().props;
     const [search, setSearch] = useState(filters?.search || '');
     const [statusFilter, setStatusFilter] = useState(filters?.status || 'all');
 
@@ -33,7 +35,7 @@ export default function Students({
 
     return (
         <AdminLayout>
-            <Head title="Students & Enrollments | CODE2WORK Admin" />
+            <Head title={pageTitle('Students & Enrollments — Admin', settings)} />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>

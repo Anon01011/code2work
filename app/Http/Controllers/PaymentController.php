@@ -7,6 +7,7 @@ use App\Models\CourseLesson;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\RazorpayService;
 use Illuminate\Http\Request;
@@ -18,29 +19,29 @@ class PaymentController extends Controller
     /**
      * Public entry point from Course / Widget buttons -> requires authenticated student via auth middleware.
      */
-    public function checkoutBySlug(Request $request, string $slug, RazorpayService $razorpayService)
+    public function checkoutBySlug(Request $request, string $slug, RazorpayService $razorpayService, CartTrackingService $cartService)
     {
         $course = Course::with('instructor:id,name,title,company')
             ->where('slug', $slug)
             ->where('status', 'published')
             ->firstOrFail();
 
-        return $this->renderCheckout($request, $course, $razorpayService);
+        return $this->renderCheckout($request, $course, $razorpayService, $cartService);
     }
 
     /**
      * Authenticated Student Portal checkout route by course ID.
      */
-    public function checkoutByCourseId(Request $request, int $courseId, RazorpayService $razorpayService)
+    public function checkoutByCourseId(Request $request, int $courseId, RazorpayService $razorpayService, CartTrackingService $cartService)
     {
         $course = Course::with('instructor:id,name,title,company')
             ->where('status', 'published')
             ->findOrFail($courseId);
 
-        return $this->renderCheckout($request, $course, $razorpayService);
+        return $this->renderCheckout($request, $course, $razorpayService, $cartService);
     }
 
-    private function renderCheckout(Request $request, Course $course, RazorpayService $razorpayService)
+    private function renderCheckout(Request $request, Course $course, RazorpayService $razorpayService, CartTrackingService $cartService)
     {
         $user = $request->user();
         if ($user->is_admin) {
@@ -53,9 +54,13 @@ class PaymentController extends Controller
             ->first();
 
         if ($existingEnrollment) {
+            $cartService->markConverted($user->id, $course->id);
+
             return redirect()->route('student.courses.show', $course->id)
                 ->with('success', 'You are already enrolled in this course.');
         }
+
+        $cartService->markCheckoutStarted($user, $course, null, 'checkout_page');
 
         $config = $razorpayService->gatewayConfig();
         $pendingPayment = Payment::where('user_id', $user->id)
@@ -91,7 +96,7 @@ class PaymentController extends Controller
     /**
      * Create a server-authoritative Razorpay Order and local Payment record.
      */
-    public function createRazorpayOrder(Request $request, int $courseId, RazorpayService $razorpayService)
+    public function createRazorpayOrder(Request $request, int $courseId, RazorpayService $razorpayService, CartTrackingService $cartService)
     {
         $user = $request->user();
         if ($user->is_admin) {
@@ -144,6 +149,7 @@ class PaymentController extends Controller
             $payment->update([
                 'gateway_order_id' => $order['id'],
             ]);
+            $cartService->markCheckoutStarted($user, $course, $payment, 'razorpay_modal');
 
             return response()->json([
                 'payment_id' => $payment->id,
@@ -162,6 +168,7 @@ class PaymentController extends Controller
                 'status' => 'failed',
                 'admin_notes' => 'Order init failed: ' . $e->getMessage(),
             ]);
+            $cartService->markAbandoned($user->id, $course->id, $payment->id, 'Order init failed: ' . $e->getMessage());
 
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -252,7 +259,7 @@ class PaymentController extends Controller
     /**
      * Record client-reported Razorpay payment cancellation/failure safely.
      */
-    public function markRazorpayFailed(Request $request)
+    public function markRazorpayFailed(Request $request, CartTrackingService $cartService)
     {
         $validated = $request->validate([
             'payment_id' => ['required', 'integer', 'exists:payments,id'],
@@ -264,11 +271,16 @@ class PaymentController extends Controller
             ->where('gateway', 'razorpay')
             ->firstOrFail();
 
+        $reason = $validated['reason'] ?: 'Checkout dismissed or payment declined by gateway.';
         if ($payment->status === 'created') {
             $payment->update([
                 'status' => 'failed',
-                'admin_notes' => $validated['reason'] ?: 'Checkout dismissed or payment declined by gateway.',
+                'admin_notes' => $reason,
             ]);
+        }
+
+        if ($payment->status !== 'paid') {
+            $cartService->markAbandoned($payment->user_id, $payment->course_id, $payment->id, $reason);
         }
 
         return response()->json(['status' => $payment->status]);
@@ -353,10 +365,12 @@ class PaymentController extends Controller
                 ]);
                 $razorpayService->activateEnrollmentForPayment($payment);
             } elseif ($event === 'payment.failed' && $payment->status === 'created') {
+                $reason = (string) ($entity['error_description'] ?? 'Payment failed via webhook.');
                 $payment->update([
                     'status' => 'failed',
-                    'admin_notes' => (string) ($entity['error_description'] ?? 'Payment failed via webhook.'),
+                    'admin_notes' => $reason,
                 ]);
+                app(CartTrackingService::class)->markAbandoned($payment->user_id, $payment->course_id, $payment->id, $reason);
             }
         });
 
@@ -423,7 +437,7 @@ class PaymentController extends Controller
             );
         }
 
-        Payment::create([
+        $payment = Payment::create([
             'receipt_number' => Payment::generateReceiptNumber(),
             'user_id' => $user->id,
             'course_id' => $course->id,
@@ -437,6 +451,8 @@ class PaymentController extends Controller
             'proof_path' => $proofData['file_path'] ?? null,
             'proof_name' => $proofData['file_name'] ?? null,
         ]);
+
+        app(CartTrackingService::class)->markCheckoutStarted($user, $course, $payment, 'offline_submitted');
 
         return redirect()->route('student.payments')
             ->with('success', 'Offline payment submitted! Once verified by Admissions/Admin, your course access will unlock automatically.');

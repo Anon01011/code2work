@@ -65,15 +65,15 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'home',
                 'title' => 'Home',
-                'meta_title' => 'CODE2WORK | Code With Purpose. Launch Your Tech Career.',
-                'meta_description' => 'CODE2WORK is an interactive LMS and career-focused coding academy offering Full Stack Development, Data Science, structured lesson tracking, mentor code reviews, and verified certificates.',
-                'meta_keywords' => 'CODE2WORK, LMS coding academy, full stack development, data science, interactive lesson player, verified tech certificates',
+                'meta_title' => '{site_name} | Code With Purpose. Launch Your Tech Career.',
+                'meta_description' => '{site_name} is an interactive LMS and career-focused coding academy offering Full Stack Development, Data Science, structured lesson tracking, mentor code reviews, and verified certificates.',
+                'meta_keywords' => '{site_name}, LMS coding academy, full stack development, data science, interactive lesson player, verified tech certificates',
                 'blocks' => [
                     [
                         'id' => 'home-lms-hero',
                         'type' => 'lms_hero_portal',
                         'data' => [
-                            'badge' => 'CODE2WORK LMS • COHORT 2026',
+                            'badge' => '{site_name} LMS • COHORT 2026',
                             'title' => 'From First Lesson to Hired Engineer Inside One LMS',
                             'subtitle' => 'Master Full Stack Development and Data Science with structured cohort lessons, downloadable labs, senior mentor code reviews, and verifiable completion certificates.',
                             'bullets' => [
@@ -118,7 +118,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'home-lms-journey',
                         'type' => 'lms_student_journey',
                         'data' => [
-                            'badge' => 'INSIDE THE CODE2WORK LMS',
+                            'badge' => 'INSIDE THE {site_name} LMS',
                             'title' => 'How Our Structured Learning System Works',
                             'subtitle' => 'Every milestone inside your portal connects theory directly to shipped production code.',
                             'steps' => [
@@ -135,7 +135,7 @@ class Code2WorkPagesSeeder extends Seeder
                                     'step' => '02',
                                     'badge' => 'Guided Learning',
                                     'title' => 'Interactive Lesson Player & Labs',
-                                    'summary' => 'Complete modular lessons inside the CODE2WORK Player, download companion project kits, and track real-time completion percentages.',
+                                    'summary' => 'Complete modular lessons inside the {site_name} Player, download companion project kits, and track real-time completion percentages.',
                                     'highlights' => 'Sequential lesson navigation, Downloadable starter kits & guides, Topic reference sheets',
                                     'cta_text' => 'Browse Learning Tracks',
                                     'cta_url' => '/learning-resources',
@@ -195,7 +195,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'blog_posts_feed',
                         'data' => [
                             'title' => 'Engineering & Career Insights',
-                            'subtitle' => 'Articles from CODE2WORK mentors on Full Stack architecture, SQL tuning, Data Science, and landing interviews.',
+                            'subtitle' => 'Articles from {site_name} mentors on Full Stack architecture, SQL tuning, Data Science, and landing interviews.',
                             'limit' => 3,
                             'category_filter' => '',
                             'styles' => $compactSectionStyle,
@@ -207,7 +207,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'title' => 'Graduate Outcomes & Stories',
                             'testimonials' => [
-                                ['quote' => 'Switching from operations to a Full Stack Engineer seemed impossible until CODE2WORK. My mentor code reviews and capstone repo got me three interviews in two weeks.', 'author' => 'Aarav Mehta', 'position' => 'Software Engineer @ FinPulse Labs'],
+                                ['quote' => 'Switching from operations to a Full Stack Engineer seemed impossible until {site_name}. My mentor code reviews and capstone repo got me three interviews in two weeks.', 'author' => 'Aarav Mehta', 'position' => 'Software Engineer @ FinPulse Labs'],
                                 ['quote' => 'The Data Science track forced us to clean messy real-world datasets and deploy FastAPI models—not just run toy notebooks. I landed a Data Analyst role before graduation.', 'author' => 'Elena Rostova', 'position' => 'Data Scientist @ DataForge AI'],
                                 ['quote' => 'The structured lesson player, graded assignments, and mock interviews kept me accountable every week until I signed my offer.', 'author' => 'Marcus Chen', 'position' => 'Frontend Developer @ NovaCommerce'],
                             ],
@@ -219,10 +219,10 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'faqs',
                         'data' => [
                             'title' => 'Frequently Asked Questions',
-                            'subtitle' => 'Everything you need to know about enrolling in the CODE2WORK LMS and joining the next cohort.',
+                            'subtitle' => 'Everything you need to know about enrolling in the {site_name} LMS and joining the next cohort.',
                             'items' => [
                                 ['question' => 'Do I need prior coding experience to enroll?', 'answer' => 'No prior degree or professional coding experience is required. Our pre-course prep module gets beginners comfortable with logic, terminal basics, and core syntax before Week 1.'],
-                                ['question' => 'How does the CODE2WORK Student LMS work?', 'answer' => 'You access structured course lessons, downloadable labs, graded assignments, and live progress tracking in one portal, while attending live mentor clinics 3 times a week.'],
+                                ['question' => 'How does the {site_name} Student LMS work?', 'answer' => 'You access structured course lessons, downloadable labs, graded assignments, and live progress tracking in one portal, while attending live mentor clinics 3 times a week.'],
                                 ['question' => 'Are scholarships and installment plans available?', 'answer' => 'Yes! We offer Merit, Women-in-Tech, and Career-Switcher scholarships covering 20% to 40% of tuition, plus zero-interest monthly payment plans.'],
                                 ['question' => 'Do graduates receive verified certificates?', 'answer' => 'Yes. Completing 100% of required course lessons unlocks an official printable Certificate of Completion with a unique verification code.'],
                             ],
@@ -250,8 +250,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'programs',
                 'title' => 'Programs',
-                'meta_title' => 'Programs | CODE2WORK — Full Stack & Data Science Bootcamps',
-                'meta_description' => 'Explore CODE2WORK industry-aligned programs in Full Stack Development and Data Science with live projects and career mentorship.',
+                'meta_title' => 'Programs | {site_name} — Full Stack & Data Science Bootcamps',
+                'meta_description' => 'Explore {site_name} industry-aligned programs in Full Stack Development and Data Science with live projects and career mentorship.',
                 'blocks' => [
                     [
                         'id' => 'prog-hero',
@@ -296,7 +296,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'mentor_team_grid',
                         'data' => [
                             'title' => 'Led by Practicing Staff Engineers & Data Scientists',
-                            'subtitle' => 'Every CODE2WORK cohort includes weekly live mentorship, PR code reviews, and technical mock interviews.',
+                            'subtitle' => 'Every {site_name} cohort includes weekly live mentorship, PR code reviews, and technical mock interviews.',
                             'styles' => $compactSectionStyle,
                         ],
                     ],
@@ -308,7 +308,7 @@ class Code2WorkPagesSeeder extends Seeder
                             'subtitle' => 'Compare workload, prerequisites, and certification details across tracks.',
                             'items' => [
                                 ['question' => 'Can I switch tracks after Week 2?', 'answer' => 'Yes. During the first two foundational weeks, students can transition between Full Stack Development and Data Science with advisor approval.'],
-                                ['question' => 'Do courses include verified completion certificates?', 'answer' => 'Yes. Completing lessons, graded assignments, and your final capstone earns a verifiable CODE2WORK Credential inside your Student Portal.'],
+                                ['question' => 'Do courses include verified completion certificates?', 'answer' => 'Yes. Completing lessons, graded assignments, and your final capstone earns a verifiable {site_name} Credential inside your Student Portal.'],
                                 ['question' => 'Are live sessions recorded?', 'answer' => 'Every live cohort workshop, debugging clinic, and code review walkthrough is recorded and linked directly in your Student Portal materials library.'],
                             ],
                             'styles' => $lightSectionStyle,
@@ -331,7 +331,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'programs/full-stack-development',
                 'title' => 'Full Stack Development',
-                'meta_title' => 'Full Stack Development Program | CODE2WORK',
+                'meta_title' => 'Full Stack Development Program | {site_name}',
                 'meta_description' => '24-week intensive Full Stack Development program covering HTML/CSS, JavaScript, React, Node.js, Java, SQL, Docker, and live production deployments.',
                 'blocks' => [
                     [
@@ -432,7 +432,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'programs/data-science',
                 'title' => 'Data Science',
-                'meta_title' => 'Data Science & Applied AI Program | CODE2WORK',
+                'meta_title' => 'Data Science & Applied AI Program | {site_name}',
                 'meta_description' => '20-week Data Science & AI bootcamp covering Python, Pandas, analytical SQL, statistics, Scikit-Learn, deep learning, and MLOps.',
                 'blocks' => [
                     [
@@ -535,8 +535,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-experience',
                 'title' => 'Learning Experience',
-                'meta_title' => 'Learning Experience | CODE2WORK — Hybrid Coaching & Live Projects',
-                'meta_description' => 'Discover how CODE2WORK blends live mentorship, production software projects, hybrid flexibility, and senior engineer reviews.',
+                'meta_title' => 'Learning Experience | {site_name} — Hybrid Coaching & Live Projects',
+                'meta_description' => 'Discover how {site_name} blends live mentorship, production software projects, hybrid flexibility, and senior engineer reviews.',
                 'blocks' => [
                     [
                         'id' => 'le-hero',
@@ -554,7 +554,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'le-pillars',
                         'type' => 'features',
                         'data' => [
-                            'title' => '4 Pillars of the CODE2WORK Experience',
+                            'title' => '4 Pillars of the {site_name} Experience',
                             'subtitle' => 'Structured accountability designed so busy learners finish what they start.',
                             'features' => [
                                 ['title' => 'How It Works', 'desc' => 'Weekly concept sprints, live debugging labs, graded assignments, and structured milestone unlocks.'],
@@ -570,7 +570,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'lms_courses_grid',
                         'data' => [
                             'badge' => 'PORTAL CURRICULUM',
-                            'title' => 'Programs Powered by the CODE2WORK LMS',
+                            'title' => 'Programs Powered by the {site_name} LMS',
                             'subtitle' => 'Track lessons, submit code repositories, and build verified capstones inside your Student Portal.',
                             'limit' => 4,
                             'styles' => $compactSectionStyle,
@@ -600,7 +600,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'le-cta',
                         'type' => 'cta_banner',
                         'data' => [
-                            'badge_text' => 'EXPERIENCE CODE2WORK LIVE',
+                            'badge_text' => 'EXPERIENCE {site_name} LIVE',
                             'title' => 'See Our Teaching Methodology in Action',
                             'text' => 'Attend a live technical clinic or browse our weekly cadence guide.',
                             'cta_text' => 'See Weekly Schedule',
@@ -613,15 +613,15 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-experience/how-it-works',
                 'title' => 'How It Works',
-                'meta_title' => 'How It Works | CODE2WORK Learning Cadence',
-                'meta_description' => 'Inside a typical week at CODE2WORK: interactive mentor lectures, studio labs, code reviews, and capstone sprints.',
+                'meta_title' => 'How It Works | {site_name} Learning Cadence',
+                'meta_description' => 'Inside a typical week at {site_name}: interactive mentor lectures, studio labs, code reviews, and capstone sprints.',
                 'blocks' => [
                     [
                         'id' => 'hiw-hero',
                         'type' => 'hero',
                         'data' => [
                             'badge' => 'WEEKLY LEARNING CADENCE',
-                            'title' => 'How CODE2WORK Works Week to Week',
+                            'title' => 'How {site_name} Works Week to Week',
                             'subtitle' => 'A repeatable weekly loop engineered to build engineering fluency without burnout.',
                             'styles' => $heroBannerStyle,
                         ],
@@ -684,8 +684,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-experience/live-projects',
                 'title' => 'Live Projects',
-                'meta_title' => 'Live Production Projects | CODE2WORK',
-                'meta_description' => 'Build real SaaS platforms, REST APIs, and deployed ML apps reviewed line-by-line by CODE2WORK mentors.',
+                'meta_title' => 'Live Production Projects | {site_name}',
+                'meta_description' => 'Build real SaaS platforms, REST APIs, and deployed ML apps reviewed line-by-line by {site_name} mentors.',
                 'blocks' => [
                     [
                         'id' => 'lp-hero',
@@ -754,8 +754,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-experience/hybrid-learning',
                 'title' => 'Hybrid Learning',
-                'meta_title' => 'Hybrid Learning Model | CODE2WORK',
-                'meta_description' => 'Combine live cohort workshops, optional studio hubs, and 24/7 online LMS labs with CODE2WORK Hybrid Learning.',
+                'meta_title' => 'Hybrid Learning Model | {site_name}',
+                'meta_description' => 'Combine live cohort workshops, optional studio hubs, and 24/7 online LMS labs with {site_name} Hybrid Learning.',
                 'blocks' => [
                     [
                         'id' => 'hl-hero',
@@ -774,7 +774,7 @@ class Code2WorkPagesSeeder extends Seeder
                             'title' => 'Best of Live & Asynchronous Coaching',
                             'features' => [
                                 ['title' => 'Evening & Weekend Cohorts', 'desc' => 'Keep your day job or university classes while advancing steadily toward engineering readiness.'],
-                                ['title' => 'Interactive CODE2WORK Student Portal', 'desc' => 'Track assignments, learning materials, project milestones, and progress analytics 24/7.'],
+                                ['title' => 'Interactive {site_name} Student Portal', 'desc' => 'Track assignments, learning materials, project milestones, and progress analytics 24/7.'],
                                 ['title' => 'In-Person & Virtual Sprint Hubs', 'desc' => 'Join weekend hackathon studios in person or pair program globally with Slack & Zoom rooms.'],
                             ],
                             'styles' => $lightSectionStyle,
@@ -821,8 +821,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-experience/mentors',
                 'title' => 'Mentors',
-                'meta_title' => 'Engineering & Data Mentors | CODE2WORK',
-                'meta_description' => 'Meet CODE2WORK instructors and mentors—senior software architects, staff backend engineers, and data scientists.',
+                'meta_title' => 'Engineering & Data Mentors | {site_name}',
+                'meta_description' => 'Meet {site_name} instructors and mentors—senior software architects, staff backend engineers, and data scientists.',
                 'blocks' => [
                     [
                         'id' => 'mentors-hero',
@@ -838,7 +838,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'mentors-grid',
                         'type' => 'mentor_team_grid',
                         'data' => [
-                            'title' => 'CODE2WORK Lead Mentors & Career Coaches',
+                            'title' => '{site_name} Lead Mentors & Career Coaches',
                             'subtitle' => 'Practitioners from top engineering and applied AI teams dedicated to your growth.',
                             'styles' => $lightSectionStyle,
                         ],
@@ -860,7 +860,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'mentors-testimonials',
                         'type' => 'testimonials',
                         'data' => [
-                            'title' => 'What Students Say About CODE2WORK Mentors',
+                            'title' => 'What Students Say About {site_name} Mentors',
                             'testimonials' => [
                                 ['quote' => 'Rohan reviewed my authentication PR and taught me patterns I used in my very first senior-level engineering interview.', 'author' => 'Daniel Park', 'position' => 'Full Stack Developer'],
                                 ['quote' => 'Dr. Lin pushed us to benchmark ROC-AUC and check leakage—real engineering rigor.', 'author' => 'Priya Nair', 'position' => 'Data Scientist'],
@@ -887,7 +887,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'career-support',
                 'title' => 'Career Support',
-                'meta_title' => 'Career Support & Job Placement | CODE2WORK',
+                'meta_title' => 'Career Support & Job Placement | {site_name}',
                 'meta_description' => 'Dedicated career preparation, ATS resume engineering, technical mock interviews, and verified alumni placement outcomes.',
                 'blocks' => [
                     [
@@ -919,7 +919,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'cs-partners',
                         'type' => 'brand_partners',
                         'data' => [
-                            'title' => 'Active CODE2WORK Hiring Partners',
+                            'title' => 'Active {site_name} Hiring Partners',
                             'subtitle' => 'Engineering organizations recruiting directly from our graduating cohorts.',
                             'layout' => 'grid',
                             'partners' => $hiringPartners,
@@ -957,8 +957,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'career-support/career-preparation',
                 'title' => 'Career Preparation',
-                'meta_title' => 'Technical Interview & Career Preparation | CODE2WORK',
-                'meta_description' => 'Master behavioral storytelling, coding challenges, and system design interviews with 1-on-1 CODE2WORK mock panels.',
+                'meta_title' => 'Technical Interview & Career Preparation | {site_name}',
+                'meta_description' => 'Master behavioral storytelling, coding challenges, and system design interviews with 1-on-1 {site_name} mock panels.',
                 'blocks' => [
                     [
                         'id' => 'cp-hero',
@@ -1026,8 +1026,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'career-support/resume-building',
                 'title' => 'Resume Building',
-                'meta_title' => 'Technical Resume & Portfolio Building | CODE2WORK',
-                'meta_description' => 'Build ATS-friendly developer resumes, LinkedIn profiles, and standout GitHub project READMEs with CODE2WORK.',
+                'meta_title' => 'Technical Resume & Portfolio Building | {site_name}',
+                'meta_description' => 'Build ATS-friendly developer resumes, LinkedIn profiles, and standout GitHub project READMEs with {site_name}.',
                 'blocks' => [
                     [
                         'id' => 'rb-hero',
@@ -1082,7 +1082,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge_text' => 'PORTFOLIO REVIEW',
                             'title' => 'Turn Classwork Into Hiring-Manager Case Studies',
-                            'text' => 'Every CODE2WORK graduate ships two mentor-audited production repositories.',
+                            'text' => 'Every {site_name} graduate ships two mentor-audited production repositories.',
                             'cta_text' => 'See Student Success Stories',
                             'cta_url' => '/career-support/student-success-stories',
                             'styles' => $ctaDarkStyle,
@@ -1093,8 +1093,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'career-support/student-success-stories',
                 'title' => 'Student Success Stories',
-                'meta_title' => 'Student Success Stories & Outcomes | CODE2WORK',
-                'meta_description' => 'Read how CODE2WORK alumni transitioned into software engineering, backend, and data science roles.',
+                'meta_title' => 'Student Success Stories & Outcomes | {site_name}',
+                'meta_description' => 'Read how {site_name} alumni transitioned into software engineering, backend, and data science roles.',
                 'blocks' => [
                     [
                         'id' => 'sss-hero',
@@ -1102,7 +1102,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge' => 'VERIFIED ALUMNI OUTCOMES',
                             'title' => 'Real Graduates. Real Engineering Offers.',
-                            'subtitle' => 'From career switchers to CS grads, see how CODE2WORK alumni went from structured cohorts to production tech roles.',
+                            'subtitle' => 'From career switchers to CS grads, see how {site_name} alumni went from structured cohorts to production tech roles.',
                             'styles' => $heroBannerStyle,
                         ],
                     ],
@@ -1133,7 +1133,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'sss-partners',
                         'type' => 'brand_partners',
                         'data' => [
-                            'title' => 'Companies Hiring CODE2WORK Graduates',
+                            'title' => 'Companies Hiring {site_name} Graduates',
                             'subtitle' => 'Engineering product teams participating in Demo Days and cohort referrals.',
                             'layout' => 'ribbon',
                             'partners' => $hiringPartners,
@@ -1159,7 +1159,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources',
                 'title' => 'Learning Resources',
-                'meta_title' => 'Learning Resources | CODE2WORK — Python, JS, React, Java, SQL & Data Science',
+                'meta_title' => 'Learning Resources | {site_name} — Python, JS, React, Java, SQL & Data Science',
                 'meta_description' => 'Free structured developer cheat sheets, roadmaps, and hands-on guides for Python, JavaScript, React, Java, SQL, and Data Science.',
                 'blocks' => [
                     [
@@ -1167,7 +1167,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'hero',
                         'data' => [
                             'badge' => 'OPEN DEVELOPER LIBRARY',
-                            'title' => 'CODE2WORK Learning Resources',
+                            'title' => '{site_name} Learning Resources',
                             'subtitle' => 'Curated roadmaps, syntax references, interview cheat sheets, and starter exercises across six core industry technologies.',
                             'cta_text' => 'Access Full Student Portal',
                             'cta_url' => '/login',
@@ -1200,7 +1200,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'blog_posts_feed',
                         'data' => [
                             'title' => 'Latest Engineering Articles & Cheat Sheets',
-                            'subtitle' => 'Tutorials written by CODE2WORK instructors across web, SQL, and ML.',
+                            'subtitle' => 'Tutorials written by {site_name} instructors across web, SQL, and ML.',
                             'limit' => 3,
                             'styles' => $lightSectionStyle,
                         ],
@@ -1224,8 +1224,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources/python',
                 'title' => 'Python',
-                'meta_title' => 'Python Learning Guide & Cheat Sheet | CODE2WORK',
-                'meta_description' => 'Master Python fundamentals, comprehensions, OOP, APIs, and Pandas with CODE2WORK Python learning resources.',
+                'meta_title' => 'Python Learning Guide & Cheat Sheet | {site_name}',
+                'meta_description' => 'Master Python fundamentals, comprehensions, OOP, APIs, and Pandas with {site_name} Python learning resources.',
                 'blocks' => [
                     [
                         'id' => 'lr-py-hero',
@@ -1293,8 +1293,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources/javascript',
                 'title' => 'JavaScript',
-                'meta_title' => 'JavaScript Learning Guide & Roadmap | CODE2WORK',
-                'meta_description' => 'Learn modern ES2024 JavaScript, async/await, closures, DOM APIs, and Node.js backend basics at CODE2WORK.',
+                'meta_title' => 'JavaScript Learning Guide & Roadmap | {site_name}',
+                'meta_description' => 'Learn modern ES2024 JavaScript, async/await, closures, DOM APIs, and Node.js backend basics at {site_name}.',
                 'blocks' => [
                     [
                         'id' => 'lr-js-hero',
@@ -1362,7 +1362,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources/react',
                 'title' => 'React',
-                'meta_title' => 'React Learning Guide & Patterns | CODE2WORK',
+                'meta_title' => 'React Learning Guide & Patterns | {site_name}',
                 'meta_description' => 'Build fast, modular UIs with React 18 hooks, component architecture, state management, and performance tuning.',
                 'blocks' => [
                     [
@@ -1431,7 +1431,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources/java',
                 'title' => 'Java',
-                'meta_title' => 'Java & Spring Boot Learning Guide | CODE2WORK',
+                'meta_title' => 'Java & Spring Boot Learning Guide | {site_name}',
                 'meta_description' => 'Master Java OOP, collections, concurrency, JVM internals, and Spring Boot REST microservices.',
                 'blocks' => [
                     [
@@ -1489,7 +1489,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge_text' => 'JAVA MICROSERVICES',
                             'title' => 'Build High-Throughput Spring Boot Systems',
-                            'text' => 'Enroll in CODE2WORK to practice enterprise Java architecture with senior backend mentors.',
+                            'text' => 'Enroll in {site_name} to practice enterprise Java architecture with senior backend mentors.',
                             'cta_text' => 'View Courses',
                             'cta_url' => '/programs',
                             'styles' => $ctaDarkStyle,
@@ -1500,7 +1500,7 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources/sql',
                 'title' => 'SQL',
-                'meta_title' => 'SQL & Relational Database Guide | CODE2WORK',
+                'meta_title' => 'SQL & Relational Database Guide | {site_name}',
                 'meta_description' => 'Learn SQL joins, CTEs, window functions, schema normalization, indexing, and query optimization.',
                 'blocks' => [
                     [
@@ -1558,7 +1558,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge_text' => 'PRODUCTION DATABASES',
                             'title' => 'Turn Slow Queries Into Sub-10ms APIs',
-                            'text' => 'Access guided SQL labs inside the CODE2WORK Student Portal.',
+                            'text' => 'Access guided SQL labs inside the {site_name} Student Portal.',
                             'cta_text' => 'Student Login',
                             'cta_url' => '/login',
                             'styles' => $ctaDarkStyle,
@@ -1569,8 +1569,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'learning-resources/data-science',
                 'title' => 'Data Science Resources',
-                'meta_title' => 'Data Science Resource Library | CODE2WORK',
-                'meta_description' => 'Curated statistics, Pandas, Scikit-learn, visualization, and LLM engineering guides from CODE2WORK.',
+                'meta_title' => 'Data Science Resource Library | {site_name}',
+                'meta_description' => 'Curated statistics, Pandas, Scikit-learn, visualization, and LLM engineering guides from {site_name}.',
                 'blocks' => [
                     [
                         'id' => 'lr-ds-hero',
@@ -1640,8 +1640,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'pricing-scholarships',
                 'title' => 'Pricing & Scholarships',
-                'meta_title' => 'Pricing & Scholarships | CODE2WORK',
-                'meta_description' => 'Transparent tuition plans, 0% EMI installments, and up to 40% merit and diversity scholarships at CODE2WORK.',
+                'meta_title' => 'Pricing & Scholarships | {site_name}',
+                'meta_description' => 'Transparent tuition plans, 0% EMI installments, and up to 40% merit and diversity scholarships at {site_name}.',
                 'blocks' => [
                     [
                         'id' => 'ps-hero',
@@ -1649,7 +1649,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge' => 'TRANSPARENT TUITION & AID',
                             'title' => 'Invest in Skills That Compound',
-                            'subtitle' => 'Choose upfront savings, flexible monthly plans, or apply for up to 40% CODE2WORK Merit & Career-Switcher Scholarships.',
+                            'subtitle' => 'Choose upfront savings, flexible monthly plans, or apply for up to 40% {site_name} Merit & Career-Switcher Scholarships.',
                             'cta_text' => 'Apply for Scholarship',
                             'cta_url' => '/contact',
                             'styles' => $heroBannerStyle,
@@ -1699,7 +1699,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'title' => 'Scholarship & Payment FAQs',
                             'items' => [
-                                ['question' => 'Who qualifies for a CODE2WORK Scholarship?', 'answer' => 'We award scholarships based on motivation, problem-solving assessment scores, underrepresented backgrounds in tech, and financial need.'],
+                                ['question' => 'Who qualifies for a {site_name} Scholarship?', 'answer' => 'We award scholarships based on motivation, problem-solving assessment scores, underrepresented backgrounds in tech, and financial need.'],
                                 ['question' => 'Can I split tuition into monthly payments?', 'answer' => 'Yes. All full tracks support 3-month and 6-month 0% APR installment plans with no hidden fees.'],
                                 ['question' => 'Do you offer a trial or refund window?', 'answer' => 'Yes — every cohort includes a 14-day risk-free guarantee from Day 1 of live classes.'],
                             ],
@@ -1725,8 +1725,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'about',
                 'title' => 'About Us',
-                'meta_title' => 'About Us | CODE2WORK — Our Mission & Engineering Faculty',
-                'meta_description' => 'Learn about CODE2WORK, our mission to bridge the gap between learning syntax and shipping real production software.',
+                'meta_title' => 'About Us | {site_name} — Our Mission & Engineering Faculty',
+                'meta_description' => 'Learn about {site_name}, our mission to bridge the gap between learning syntax and shipping real production software.',
                 'blocks' => [
                     [
                         'id' => 'about-hero',
@@ -1734,7 +1734,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge' => 'OUR STORY & MISSION',
                             'title' => 'Bridging the Gap Between Code and Work',
-                            'subtitle' => 'CODE2WORK was founded by practicing engineers and educators who saw talented learners struggle to bridge tutorials and production engineering jobs.',
+                            'subtitle' => '{site_name} was founded by practicing engineers and educators who saw talented learners struggle to bridge tutorials and production engineering jobs.',
                             'cta_text' => 'Talk With Our Team',
                             'cta_url' => '/contact',
                             'styles' => $heroBannerStyle,
@@ -1744,7 +1744,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'about-features',
                         'type' => 'features',
                         'data' => [
-                            'title' => 'What Sets CODE2WORK Apart',
+                            'title' => 'What Sets {site_name} Apart',
                             'subtitle' => 'Every decision in our curriculum optimizes for real engineering readiness.',
                             'features' => [
                                 ['title' => 'Production-Grade Standards', 'desc' => 'Students learn Git workflows, automated tests, security hygiene, and clean architecture from Week 1.'],
@@ -1780,7 +1780,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'about-cta',
                         'type' => 'cta_banner',
                         'data' => [
-                            'badge_text' => 'JOIN CODE2WORK',
+                            'badge_text' => 'JOIN {site_name}',
                             'title' => 'Build Your Engineering Career With Us',
                             'text' => 'Connect with Admissions or inspect our published cohort programs.',
                             'cta_text' => 'Explore Programs',
@@ -1797,16 +1797,16 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'blog',
                 'title' => 'Blog',
-                'meta_title' => 'Engineering & Career Blog | CODE2WORK',
-                'meta_description' => 'Tutorials, engineering deep dives, system design guides, and career advice from CODE2WORK mentors.',
+                'meta_title' => 'Engineering & Career Blog | {site_name}',
+                'meta_description' => 'Tutorials, engineering deep dives, system design guides, and career advice from {site_name} mentors.',
                 'blocks' => [
                     [
                         'id' => 'blog-hero',
                         'type' => 'hero',
                         'data' => [
-                            'badge' => 'CODE2WORK JOURNAL',
+                            'badge' => '{site_name} JOURNAL',
                             'title' => 'Engineering, Data & Career Insights',
-                            'subtitle' => 'Deep dives written by CODE2WORK mentors on Full Stack architecture, SQL tuning, Data Science workflows, and landing engineering offers.',
+                            'subtitle' => 'Deep dives written by {site_name} mentors on Full Stack architecture, SQL tuning, Data Science workflows, and landing engineering offers.',
                             'styles' => $heroBannerStyle,
                         ],
                     ],
@@ -1845,7 +1845,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'title' => 'Reader & Resource FAQs',
                             'items' => [
-                                ['question' => 'Are CODE2WORK engineering articles free?', 'answer' => 'Yes. All blog articles and starter study roadmaps are freely open to the engineering community.'],
+                                ['question' => 'Are {site_name} engineering articles free?', 'answer' => 'Yes. All blog articles and starter study roadmaps are freely open to the engineering community.'],
                                 ['question' => 'How can alumni submit a technical post?', 'answer' => 'Reach out through the Contact page with your topic outline and GitHub repo benchmark notes.'],
                             ],
                             'styles' => $lightSectionStyle,
@@ -1870,16 +1870,16 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'events',
                 'title' => 'Workshops & Demo Days',
-                'meta_title' => 'Live Workshops & Demo Days | CODE2WORK',
-                'meta_description' => 'Join upcoming free CODE2WORK coding workshops, system design clinics, and graduate project demo days.',
+                'meta_title' => 'Live Workshops & Demo Days | {site_name}',
+                'meta_description' => 'Join upcoming free {site_name} coding workshops, system design clinics, and graduate project demo days.',
                 'blocks' => [
                     [
                         'id' => 'events-hero',
                         'type' => 'hero',
                         'data' => [
-                            'badge' => 'CODE2WORK WORKSHOPS',
+                            'badge' => '{site_name} WORKSHOPS',
                             'title' => 'Live Workshops & Demo Days',
-                            'subtitle' => 'Join hands-on coding sessions, data science labs, and cohort project showcases hosted by CODE2WORK mentors.',
+                            'subtitle' => 'Join hands-on coding sessions, data science labs, and cohort project showcases hosted by {site_name} mentors.',
                             'styles' => $heroBannerStyle,
                         ],
                     ],
@@ -1947,8 +1947,8 @@ class Code2WorkPagesSeeder extends Seeder
             [
                 'slug' => 'contact',
                 'title' => 'Contact Us',
-                'meta_title' => 'Contact Admissions & Career Advisors | CODE2WORK',
-                'meta_description' => 'Get in touch with CODE2WORK admissions, scholarship advisors, or hiring partnership leads.',
+                'meta_title' => 'Contact Admissions & Career Advisors | {site_name}',
+                'meta_description' => 'Get in touch with {site_name} admissions, scholarship advisors, or hiring partnership leads.',
                 'blocks' => [
                     [
                         'id' => 'contact-hero',
@@ -1956,7 +1956,7 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'badge' => 'ADMISSIONS & PARTNERSHIPS',
                             'title' => "Let's Map Your Path Into Tech",
-                            'subtitle' => 'Ask about Full Stack Development, Data Science, scholarship eligibility, or hiring CODE2WORK graduates.',
+                            'subtitle' => 'Ask about Full Stack Development, Data Science, scholarship eligibility, or hiring {site_name} graduates.',
                             'styles' => $heroBannerStyle,
                         ],
                     ],
@@ -1967,7 +1967,7 @@ class Code2WorkPagesSeeder extends Seeder
                             'title' => 'Talk to an Admissions Advisor',
                             'subtitle' => 'Our admissions and student success team responds to all inquiries within 24 hours.',
                             'phone' => '+1 (800) 555-0248',
-                            'email' => 'admissions@code2work.io',
+                            'email' => '{contact_email}',
                             'address' => '450 Mission Street, Suite 400, San Francisco, CA & Hybrid Worldwide',
                             'working_hours' => 'Mon – Sat: 9:00 AM – 7:00 PM',
                             'form_title' => 'Send Us a Message',

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import MediaPickerModal from '@/Components/MediaPickerModal';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import {
     ArrowLeft, BookOpen, Calculator, ExternalLink, FolderKanban, Image as ImageIcon, FolderPlus,
     Plus, Sparkles, Tag, Trash2, Upload, X
@@ -17,6 +18,8 @@ function slugifyText(value) {
 }
 
 export default function BlogForm({ post = null, isEdit = false, categories = [] }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [categoryList, setCategoryList] = useState(categories);
     const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
     const [catModalOpen, setCatModalOpen] = useState(false);
@@ -43,7 +46,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
         tags: post?.tags || '',
         excerpt: post?.excerpt || '',
         content: post?.content || '',
-        author_name: post?.author_name || 'CODE2WORK Editorial',
+        author_name: post?.author_name || `${siteName} Editorial`,
         author_role: post?.author_role || 'Engineering Faculty',
         cover_image: post?.cover_image || '',
         cover_image_file: null,
@@ -210,7 +213,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
 
     return (
         <AdminLayout>
-            <Head title={isEdit ? `Edit Post: ${post.title}` : 'New Blog Post | CODE2WORK'} />
+            <Head title={pageTitle(isEdit ? `Edit Post: ${post.title}` : 'New Blog Post', settings)} />
 
             <div className="admin-header">
                 <div style={{ flex: '1 1 360px', minWidth: 0 }}>
@@ -221,7 +224,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
                         {isEdit ? `Edit Post: ${post.title}` : 'Create Blog Post'}
                     </h2>
                     <div style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: '0.35rem' }}>
-                        Write articles, pick or create a category inline, upload cover artwork, and publish to the CODE2WORK blog.
+                        Write articles, pick or create a category inline, upload cover artwork, and publish to the {siteName} blog.
                     </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', flexShrink: 0 }}>

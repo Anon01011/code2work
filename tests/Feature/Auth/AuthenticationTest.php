@@ -121,4 +121,57 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/');
     }
+
+    public function test_custom_admin_slug_stays_accessible_after_admin_logout(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        // Case 1: Custom admin slug WITHOUT secret key
+        Setting::updateOrCreate(['key' => 'custom_admin_slug'], ['value' => 'Portal-Ops']);
+        Setting::updateOrCreate(['key' => 'admin_login_key'], ['value' => '']);
+
+        $this->get('/portal-ops')->assertRedirect('/portal-ops/login');
+        $this->get('/portal-ops/login')->assertStatus(200);
+        $this->get('/admin')->assertStatus(404);
+        $this->get('/admin/login')->assertStatus(404);
+
+        $this->post('/portal-ops/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertRedirect(route('admin.dashboard', absolute: false));
+        $this->assertAuthenticatedAs($admin);
+
+        // Logout redirects to custom admin login URL & remains accessible (no 404)
+        $logoutResponse = $this->post('/logout');
+        $this->assertGuest();
+        $logoutResponse->assertRedirect('/portal-ops/login');
+        $this->get('/portal-ops/login')->assertStatus(200);
+        $this->get('/portal-ops')->assertRedirect('/portal-ops/login');
+        $this->get('/Portal-Ops/login')->assertStatus(200);
+
+        // Case 2: Custom admin slug WITH secret key preserves browser HMAC proof across logout
+        Setting::updateOrCreate(['key' => 'custom_admin_slug'], ['value' => 'vault-panel']);
+        Setting::updateOrCreate(['key' => 'admin_login_key'], ['value' => 'topsecret99']);
+
+        $this->get('/vault-panel/login')->assertStatus(404);
+
+        $loginRes = $this->post('/vault-panel/login?secret=topsecret99', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ]);
+        $loginRes->assertRedirect(route('admin.dashboard', absolute: false));
+        $loginRes->assertCookie('c2w_admin_secret_auth');
+        $hmacCookie = collect($loginRes->headers->getCookies())
+            ->first(fn ($c) => $c->getName() === 'c2w_admin_secret_auth')
+            ?->getValue();
+        $this->assertNotEmpty($hmacCookie);
+
+        $logoutWithSecret = $this->withCookie('c2w_admin_secret_auth', $hmacCookie)->post('/logout');
+        $this->assertGuest();
+        $logoutWithSecret->assertRedirect('/vault-panel/login');
+        $this->withCookie('c2w_admin_secret_auth', $hmacCookie)->get('/vault-panel/login')->assertStatus(200);
+
+        // Stranger without cookie or ?secret= key still receives 404
+        $this->get('/vault-panel/login')->assertStatus(404);
+    }
 }

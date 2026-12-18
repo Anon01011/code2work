@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Lock, Home, KeyRound, Sparkles } from 'lucide-react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { pageTitle } from '@/lib/branding';
 
 export default function Error403({ status, message }) {
     const { settings } = usePage().props;
@@ -13,7 +14,7 @@ export default function Error403({ status, message }) {
 
     return (
         <PublicLayout>
-            <Head title="403 - Access Forbidden | CODE2WORK" />
+            <Head title={pageTitle('403 - Access Forbidden', settings)} />
 
             <div style={{
                 minHeight: '75vh',

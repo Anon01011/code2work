@@ -25,11 +25,12 @@ class CheckMaintenanceMode
 
         if ($maintenanceMode === '1') {
             $customAdminSlug = Schema::hasTable('settings')
-                ? trim((string) Setting::getValue('custom_admin_slug', ''), '/')
+                ? strtolower(trim((string) Setting::getValue('custom_admin_slug', ''), "/ \t\n\r\0\x0B"))
                 : '';
 
+            $pathLower = strtolower(trim($request->path(), '/'));
             $isCustomAdmin = $customAdminSlug !== '' && $customAdminSlug !== 'admin'
-                && ($request->is($customAdminSlug) || $request->is($customAdminSlug . '/*'));
+                && ($pathLower === $customAdminSlug || str_starts_with($pathLower, $customAdminSlug . '/'));
 
             // Exclude admin panel (including custom admin slug), authentication routes, and system routes
             if ($request->is('admin*') ||
@@ -44,9 +45,11 @@ class CheckMaintenanceMode
                 return $next($request);
             }
 
+            $siteName = Schema::hasTable('settings') ? Setting::siteName() : 'Application';
+
             return inertia('Errors/503', [
                 'status' => 503,
-                'message' => 'CODE2WORK is currently undergoing scheduled maintenance to upgrade our learning platform. We will be back online shortly.',
+                'message' => "{$siteName} is currently undergoing scheduled maintenance to upgrade our learning platform. We will be back online shortly.",
             ])
             ->toResponse($request)
             ->setStatusCode(503);

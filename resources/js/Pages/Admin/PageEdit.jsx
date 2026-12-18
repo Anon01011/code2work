@@ -5,6 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import ThemeProvider from '@/Components/ThemeProvider';
+import { getContactEmail, getSiteName } from '@/lib/branding';
 
 import {
     // UI / layout
@@ -398,7 +399,9 @@ const ColorInput = ({ label, value, defaultValue = '#121210', onChange }) => {
 
 
 export default function PageEdit({ page, headerPageId, footerPageId, courses = [] }) {
-    const { headerBlocks, footerBlocks } = usePage().props;
+    const { headerBlocks, footerBlocks, settings } = usePage().props;
+    const siteName = getSiteName(settings);
+    const contactEmail = getContactEmail(settings);
     const [hoveringHeader, setHoveringHeader] = useState(false);
     const [hoveringFooter, setHoveringFooter] = useState(false);
     const [sidebarTab, setSidebarTab] = useState('elements');
@@ -426,7 +429,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
 
     const mockFeaturedEvents = [
-        { id: 1, title: 'Live Full Stack Architecture Workshop', slug: 'full-stack-workshop', description: 'Build a typed REST API and React dashboard live with senior engineers.', event_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), location: 'CODE2WORK Live Room', image_path: null },
+        { id: 1, title: 'Live Full Stack Architecture Workshop', slug: 'full-stack-workshop', description: 'Build a typed REST API and React dashboard live with senior engineers.', event_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), location: `${siteName} Live Room`, image_path: null },
         { id: 2, title: 'Applied AI & Data Engineering Demo Day', slug: 'data-demo-day', description: 'Graduating cohorts showcase production ML models and analytics pipelines.', event_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), location: 'Hybrid Campus & Stream', image_path: null },
     ];
 
@@ -913,7 +916,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             lms_hero_portal: {
                 ...base,
                 styles: { ...base.styles, bg_color: '#ffffff', bg_image: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1600&q=80', bg_image_opacity: 24, bg_overlay_color: '#ffffff', bg_overlay_opacity: 84, text_color: '#0f172a', padding_top: 0, padding_bottom: 0 },
-                badge: 'CODE2WORK LMS • COHORT 2026',
+                badge: `${siteName.toUpperCase()} LMS • COHORT 2026`,
                 title: 'Learn by Building Production Software in Live Mentored Cohorts',
                 subtitle: 'Follow structured weekly modules inside our interactive LMS, master real codebases with senior mentors, and graduate with verified credentials.',
                 bullets: [
@@ -938,7 +941,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 styles: { ...base.styles, align: 'center' },
                 steps: [
                     { step: '01', badge: 'Onboarding', title: 'Pick Your Track & Enroll', summary: 'Choose Full Stack Development, Data Science, or Specialized Cloud Engineering and get onboarded into your dedicated cohort.', highlights: 'Advisor track mapping, Pre-course setup checklist, Instant student portal access', cta_text: 'Request Track Guidance', cta_action: 'enroll_modal' },
-                    { step: '02', badge: 'Guided Learning', title: 'Interactive Lesson Player & Labs', summary: 'Work through structured lessons inside the CODE2WORK Student Player with progress bars, topic notes, and downloadable starter kits.', highlights: 'Real lesson completion tracking, Downloadable project briefs, Reference code cheat sheets', cta_text: 'Explore Free Labs', cta_url: '/learning-resources' },
+                    { step: '02', badge: 'Guided Learning', title: 'Interactive Lesson Player & Labs', summary: `Work through structured lessons inside the ${siteName} Student Player with progress bars, topic notes, and downloadable starter kits.`, highlights: 'Real lesson completion tracking, Downloadable project briefs, Reference code cheat sheets', cta_text: 'Explore Free Labs', cta_url: '/learning-resources' },
                     { step: '03', badge: 'Code Quality', title: 'Graded Assignments & Mentor Reviews', summary: 'Submit GitHub pull requests and sprint deliverables directly in the portal and receive actionable feedback from senior engineers.', highlights: 'Rubric-based scoring, Live office hours, Architecture & security review', cta_text: 'Meet Senior Mentors', cta_url: '/learning-experience/mentors' },
                     { step: '04', badge: 'Career Launch', title: 'Portfolio Capstone & Verified Certificate', summary: 'Complete 100% of required lessons to unlock your printable, verification-coded certificate alongside mock interviews & recruiter intros.', highlights: 'Unique credential verification code, ATS resume calibration, 180+ hiring partner network', cta_text: 'Open Student Portal', cta_url: '/login' },
                 ],
@@ -946,7 +949,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             lms_courses_grid: {
                 ...base,
                 badge: 'LIVE COHORT TRACKS',
-                title: 'Explore CODE2WORK Programs',
+                title: `Explore ${siteName} Programs`,
                 subtitle: 'Published courses from the LMS catalog rendered dynamically with live lesson counts and syllabi.',
                 limit: 4,
                 category_filter: '',
@@ -999,7 +1002,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             },
             blog_posts_feed: {
                 ...base,
-                title: 'Latest From the CODE2WORK Journal',
+                title: `Latest From the ${siteName} Journal`,
                 subtitle: 'Technical articles, system design breakdowns, and career prep guides.',
                 limit: 3,
                 category_filter: '',
@@ -1028,17 +1031,17 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 materials_heading: 'Curated Guides, Cheat Sheets & Labs',
             },
 
-            rich_text: { ...base, title: 'Engineering Excellence', text: 'Edit this section from the CODE2WORK Page Builder. Colors inherit your Admin Theme automatically.' },
-            features: { ...base, title: 'Why Choose CODE2WORK', subtitle: 'Structured cohort training engineered around real software delivery.', features: [{ title: 'Live Mentor Code Reviews', desc: 'Actionable pull-request feedback from staff engineers.' }, { title: 'Production Capstones', desc: 'Ship deployed applications rather than isolated exercises.' }, { title: 'Dedicated Career Prep', desc: 'ATS resumes, mock interviews, and direct hiring partner intros.' }] },
+            rich_text: { ...base, title: 'Engineering Excellence', text: `Edit this section from the ${siteName} Page Builder. Colors inherit your Admin Theme automatically.` },
+            features: { ...base, title: `Why Choose ${siteName}`, subtitle: 'Structured cohort training engineered around real software delivery.', features: [{ title: 'Live Mentor Code Reviews', desc: 'Actionable pull-request feedback from staff engineers.' }, { title: 'Production Capstones', desc: 'Ship deployed applications rather than isolated exercises.' }, { title: 'Dedicated Career Prep', desc: 'ATS resumes, mock interviews, and direct hiring partner intros.' }] },
             recent_events: { ...base, title: 'Upcoming Workshops & Demo Days', limit: 3 },
-            contact_info: { ...base, title: 'Speak With Admissions', subtitle: 'Schedule a 1:1 curriculum walkthrough or cohort info session.', phone: '+1 (415) 555-0192', email: 'admissions@code2work.io', address: '450 Mission Street, Suite 400, San Francisco, CA', working_hours: 'Mon-Fri: 9am - 6pm PT' },
+            contact_info: { ...base, title: 'Speak With Admissions', subtitle: 'Schedule a 1:1 curriculum walkthrough or cohort info session.', phone: '+1 (415) 555-0192', email: contactEmail, address: '450 Mission Street, Suite 400, San Francisco, CA', working_hours: 'Mon-Fri: 9am - 6pm PT' },
             events_list: { ...base, title: 'All Workshops & Live Sessions', subtitle: 'Filter upcoming free coding clinics, walkthroughs, and cohort Demo Days.' },
             gallery: { ...base, title: 'Cohort Demo Day Showcase', layout: 'grid', images: [{ url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80', caption: 'Full Stack Sprint Review' }] },
-            cta_banner: { ...base, title: 'Launch Your Engineering Career With CODE2WORK', text: 'Apply for the next hybrid cohort or request a personalized syllabus walkthrough.', cta_text: 'Apply & Request Syllabus', cta_url: '/contact' },
+            cta_banner: { ...base, title: `Launch Your Engineering Career With ${siteName}`, text: 'Apply for the next hybrid cohort or request a personalized syllabus walkthrough.', cta_text: 'Apply & Request Syllabus', cta_url: '/contact' },
             pricing: { ...base, title: 'Cohort Tuition Plans', plans: [{ tier: 'Standard Tuition', price: '$3,900', highlighted: false, features: ['Full live curriculum & LMS access', 'Weekly mentor code reviews', 'Verified completion certificate'] }] },
             testimonials: { ...base, title: 'Graduate Outcomes & Reviews', testimonials: [{ quote: 'The weekly mentor PR reviews and production capstone gave me real talking points that cleared every technical interview.', author: 'Aarav Mehta', position: 'Software Engineer @ FinPulse' }] },
             faqs: { ...base, title: 'Frequently Asked Questions', items: [{ question: 'What prerequisites are needed before joining?', answer: 'Foundational programming comfort helps, and accepted learners receive an interactive onboarding prep module before Week 1.' }] },
-            video_embed: { ...base, title: 'Inside the CODE2WORK Student Portal', desc: 'See how interactive lessons, assignments, and mentor feedback work inside your learning dashboard.', embed_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+            video_embed: { ...base, title: `Inside the ${siteName} Student Portal`, desc: 'See how interactive lessons, assignments, and mentor feedback work inside your learning dashboard.', embed_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
             // New widgets
             button: { ...base, styles: { ...base.styles, padding_top: 32, padding_bottom: 32 }, label: 'Enroll / Request Course Details', action_type: 'enroll_modal', url: '/contact', course_id: '', course_slug: '', phone: '', modal_title: '', modal_subtitle: '', icon: 'GraduationCap', size: 'medium', variant: 'primary', align: 'center' },
             course_enroll_button: { ...base, styles: { ...base.styles, padding_top: 28, padding_bottom: 28 }, label: 'Enroll / Request Call & Course Details', action_type: 'enroll_modal', url: '/contact', course_id: '', course_slug: '', phone: '', modal_title: 'Enroll & Request Course Details', modal_subtitle: 'Submit your contact details to receive course syllabus info and schedule advisor enrollment.', icon: 'GraduationCap', size: 'large', variant: 'primary', align: 'center' },
@@ -1051,7 +1054,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             social_links: { ...base, styles: { ...base.styles, padding_top: 40, padding_bottom: 40 }, links: [{ platform: 'Facebook', url: 'https://facebook.com' }, { platform: 'Instagram', url: 'https://instagram.com' }, { platform: 'LinkedIn', url: 'https://linkedin.com' }] },
             slider: {
                 ...base, styles: { ...base.styles, padding_top: 0, padding_bottom: 0, bg_color: '#000' }, autoplay: 5, show_arrows: true, show_dots: true, slides: [
-                    { title: 'Welcome to CODE2WORK', subtitle: 'Engineer Real Software. Launch Your Tech Career.', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(11,17,32,0.6)', cta_text: 'Explore Programs', cta_url: '/programs' },
+                    { title: `Welcome to ${siteName}`, subtitle: 'Engineer Real Software. Launch Your Tech Career.', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(11,17,32,0.6)', cta_text: 'Explore Programs', cta_url: '/programs' },
                     { title: 'Live Mentored Projects', subtitle: 'Build production Full Stack & Data Science applications with senior engineers', text: '', bg_image: '', text_color: '#ffffff', overlay_color: 'rgba(11,17,32,0.5)', cta_text: 'Talk to Admissions', cta_url: '/contact' },
                 ]
             },
@@ -1080,7 +1083,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             },
             brand_partners: {
                 ...base, styles: { ...base.styles, bg_color: '#fcfbfa', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
-                title: 'Trusted by Hiring Partners', subtitle: 'Engineering teams where CODE2WORK graduates ship production code.',
+                title: 'Trusted by Hiring Partners', subtitle: `Engineering teams where ${siteName} graduates ship production code.`,
                 partners: [
                     { name: 'FinPulse Systems', logo: 'FINPULSE', category: 'Fintech Hiring Partner' },
                     { name: 'DataForge AI', logo: 'DATAFORGE', category: 'Applied ML Partner' },
@@ -1103,8 +1106,8 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 title: 'Brand Guidelines',
                 subtitle: 'Visuals That Elevate • Version 1.0',
                 items: [
-                    { number: '01', title: 'INTRODUCTION', text: 'This brand guideline ensures CODE2WORK is presented consistently and confidently across every curriculum, student portal, and employer touchpoint.', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80', is_arch: true },
-                    { number: '02', title: 'LOGO USAGE', text: 'Our logo represents CODE2WORK across web, documentation, and student certificates. Keep clear contrast and consistent spacing in all applications.', image: '', is_logo_demo: true },
+                    { number: '01', title: 'INTRODUCTION', text: `This brand guideline ensures ${siteName} is presented consistently and confidently across every curriculum, student portal, and employer touchpoint.`, image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80', is_arch: true },
+                    { number: '02', title: 'LOGO USAGE', text: `Our logo represents ${siteName} across web, documentation, and student certificates. Keep clear contrast and consistent spacing in all applications.`, image: '', is_logo_demo: true },
                     { number: '03', title: 'CLEAR SPACE', text: 'To ensure legibility and impact, always keep a minimum clear space around the logo. This space should be kept clear of any text, graphics or other elements.', image: '', is_clear_space: true },
                     { number: '04', title: 'COLOR PALETTE', text: 'Our colors reflect our identity. Use them consistently to create a strong, recognizable brand. ECLIPSE SHADOW (#161107), CEDARWOOD EMBRACE (#3B3520), MOONLIT MOSS (#656E5A), GOLDEN HEARTH (#B16143), SANDSTONE GLOW (#C5BDA8), and SOFT CHAMPAGNE GOLD (#D6C29A).', is_palette: true },
                     { number: '05', title: 'TYPOGRAPHY', text: 'Our typography balances elegance and clarity. Heading Font: Cormorant Garamond (timeless serif with high contrast). Body Font: Montserrat (clean, modern and versatile).', is_typography: true },
@@ -1117,7 +1120,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 left_logo: '',
                 left_title: 'BRAND STYLE / IDENTITY',
                 left_keywords: 'Modern.\nLuxury.\nMinimal.\nTimeless.',
-                left_desc: 'CODE2WORK is an outcome-driven engineering academy combining live mentorship, hybrid learning, and production projects to turn learners into job-ready engineers.',
+                left_desc: `${siteName} is an outcome-driven engineering academy combining live mentorship, hybrid learning, and production projects to turn learners into job-ready engineers.`,
                 feeling_title: 'THE FEELING',
                 feeling_tags: 'CINEMATIC • SOPHISTICATED • CONFIDENT • REFINED • TIMELESS',
                 feeling_desc: 'We create with intention. Every frame, every detail and every story is crafted to inspire, connect and leave a lasting impact.',
@@ -1156,7 +1159,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 ...base,
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 title: 'TONE OF VOICE',
-                subtitle: 'How CODE2WORK Speaks & Connects',
+                subtitle: `How ${siteName} Speaks & Connects`,
                 desc: 'Our tone of voice is an extension of our brand. It reflects who we are, what we stand for and how we build meaningful connections with our audience.',
                 nutshell_title: 'OUR TONE IN A NUTSHELL',
                 nutshell_text: 'We speak with clarity, purpose and refinement. Our words inspire confidence, reflect sophistication and leave a lasting impression.',
@@ -1199,7 +1202,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     { title: 'HUMAN', desc: 'We\'re real people connecting with real people.' },
                     { title: 'ELEVATED', desc: 'We use refined language that reflects our premium quality.' },
                     { title: 'TIMELESS', desc: 'We avoid trends in language. We stay classic.' },
-                    { title: 'CONSISTENT', desc: 'We sound like CODE2WORK everywhere, every time.' }
+                    { title: 'CONSISTENT', desc: `We sound like ${siteName} everywhere, every time.` }
                 ],
                 quote_text: 'Our words shape perception. Our voice builds connection. Our message leaves impact.',
                 quote_sub: 'WE DON\'T JUST CREATE CONTENT. WE TELL STORIES THAT ELEVATE BRANDS.'
@@ -1208,7 +1211,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 ...base,
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 title: 'APPLICATIONS / MOCKUPS',
-                subtitle: 'Bringing our engineering identity across every touchpoint.\nConsistent. Practical. Unmistakably CODE2WORK.',
+                subtitle: `Bringing our engineering identity across every touchpoint.\nConsistent. Practical. Unmistakably ${siteName}.`,
                 items: [
                     { title: 'BUSINESS CARDS', image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=800&q=80' },
                     { title: 'LETTERHEAD', image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80' },
@@ -1226,10 +1229,10 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 title: 'BRAND STORY',
                 subtitle: 'Every brand has a story.\nWe exist to tell it beautifully.',
-                desc: 'At CODE2WORK, we turn aspiring developers and analysts into confident engineers who build real systems and pass real technical interviews.',
+                desc: `At ${siteName}, we turn aspiring developers and analysts into confident engineers who build real systems and pass real technical interviews.`,
                 top_image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=800&q=80',
                 q1_title: 'WHO WE ARE',
-                q1_text: 'CODE2WORK is a career-focused engineering academy built for modern software and data teams. Our mentors, curriculum engineers, and career coaches partner with students from first commit to signed offer.\n\nWe combine live code reviews with production architecture to build lasting technical capability.',
+                q1_text: `${siteName} is a career-focused engineering academy built for modern software and data teams. Our mentors, curriculum engineers, and career coaches partner with students from first commit to signed offer.\n\nWe combine live code reviews with production architecture to build lasting technical capability.`,
                 q2_title: 'WHAT WE DO',
                 q2_items: [
                     'Full Stack Software Engineering',
@@ -1263,7 +1266,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     { type: 'image', image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=600&q=80', caption: '' },
                     { type: 'quote', text: 'Good food just looks back at you.', bg_color: '#3B3520', text_color: '#D6C29A' },
                     { type: 'image', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80', caption: '' },
-                    { type: 'text', label: 'BEHIND THE ACADEMY', text: 'CODE2WORK', bg_color: '#C5BDA8', text_color: '#161107' },
+                    { type: 'text', label: 'BEHIND THE ACADEMY', text: siteName.toUpperCase(), bg_color: '#C5BDA8', text_color: '#161107' },
                     { type: 'logo', bg_color: '#1a1612', text_color: '#D6C29A' },
                     { type: 'image', image: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=600&q=80', caption: '' },
                     { type: 'text_dark', label: 'ELEVATING YOUR BRAND', text: 'CINEMATIC\nINTENTIONAL\nTIMELESS', bg_color: '#161107', text_color: '#D6C29A' },
@@ -1275,7 +1278,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             presentation_slide: {
                 ...base,
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
-                brand_name: 'CODE2WORK',
+                brand_name: siteName,
                 brand_tagline: 'Code. Build. Get Hired.',
                 slide_label: 'BRAND OVERVIEW',
                 slide_title: 'Brand Overview',
@@ -1331,10 +1334,10 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 person_name: 'Sarah Thompson',
                 person_role: 'CREATIVE DIRECTOR',
                 phone: '+971 50-113 4987',
-                email: 'admissions@code2work.io',
-                website: 'www.code2work.io',
+                email: contactEmail,
+                website: '',
                 location: 'San Francisco, CA',
-                brand_name: 'CODE2WORK',
+                brand_name: siteName,
                 brand_tagline: 'CODE. BUILD. GET HIRED.',
                 social_links: [
                     { platform: 'Instagram', url: 'https://instagram.com' },
@@ -1349,9 +1352,9 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 100, padding_bottom: 100 },
                 cover_label: 'PORTFOLIO',
                 cover_title: 'Selected Work',
-                brand_name: 'CODE2WORK',
+                brand_name: siteName,
                 about_title: 'ABOUT US',
-                about_text: 'CODE2WORK trains software engineers and data scientists through live projects, hybrid mentorship, and structured career preparation.',
+                about_text: `${siteName} trains software engineers and data scientists through live projects, hybrid mentorship, and structured career preparation.`,
                 featured_title: 'FEATURED WORK',
                 projects: [
                     { title: 'FinPulse Multi-Tenant Ledger API', category: 'Full Stack Capstone', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80' },
@@ -1393,7 +1396,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             site_logo: {
                 styles: { ...base.styles, bg_color: '#121210', text_color: '#ffffff', padding_top: 14, padding_bottom: 14 },
                 advanced: { ...base.advanced },
-                logo_image: '', brand_name: 'CODE2WORK', tagline: 'CODE. BUILD. GET HIRED.', logo_link: '/', show_tagline: true,
+                logo_image: '', brand_name: siteName, tagline: 'CODE. BUILD. GET HIRED.', logo_link: '/', show_tagline: true,
             },
             navigation_menu: {
                 styles: { ...base.styles, bg_color: '#121210', text_color: '#ffffff', padding_top: 14, padding_bottom: 14 },
@@ -1407,7 +1410,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             footer_copyright: {
                 styles: { ...base.styles, bg_color: '#0e0c08', text_color: '#888', padding_top: 20, padding_bottom: 20 },
                 advanced: { ...base.advanced },
-                copyright: `\u00a9 ${new Date().getFullYear()} CODE2WORK. All rights reserved.`,
+                copyright: `\u00a9 ${new Date().getFullYear()} ${siteName}. All rights reserved.`,
                 links: [{ label: 'Privacy Policy', url: '#' }, { label: 'Terms of Service', url: '#' }],
             },
         };
@@ -2036,7 +2039,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                                         <FL label="Section Title"><input {...inp} type="text" value={cbData.title || ''} onChange={e => updateChildData('title', e.target.value)} placeholder="Get In Touch" /></FL>
                                                         <FL label="Subtitle"><input {...inp} type="text" value={cbData.subtitle || ''} onChange={e => updateChildData('subtitle', e.target.value)} placeholder="We would love to hear from you..." /></FL>
                                                         <FL label="Phone Number"><input {...inp} type="text" value={cbData.phone || ''} onChange={e => updateChildData('phone', e.target.value)} placeholder="+1 (800) 555-0199" /></FL>
-                                                        <FL label="Email Address"><input {...inp} type="email" value={cbData.email || ''} onChange={e => updateChildData('email', e.target.value)} placeholder="admissions@code2work.io" /></FL>
+                                                        <FL label="Email Address"><input {...inp} type="email" value={cbData.email || ''} onChange={e => updateChildData('email', e.target.value)} placeholder={contactEmail} /></FL>
                                                         <FL label="Office Address"><input {...inp} type="text" value={cbData.address || ''} onChange={e => updateChildData('address', e.target.value)} placeholder="742 Evergreen Terrace, New York, NY" /></FL>
                                                         <FL label="Working Hours"><input {...inp} type="text" value={cbData.working_hours || ''} onChange={e => updateChildData('working_hours', e.target.value)} placeholder="Mon - Fri: 9am - 6pm" /></FL>
                                                         <FL label="Form Title"><input {...inp} type="text" value={cbData.form_title || ''} onChange={e => updateChildData('form_title', e.target.value)} placeholder="Send Us A Message" /></FL>
@@ -2087,7 +2090,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             }
 
             case 'hero': return (<>
-                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="CODE2WORK • TECH ACADEMY" /></FL>
+                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder={`${siteName} • TECH ACADEMY`} /></FL>
                 <FL label="Heading"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
                 <FL label="Subheading"><textarea {...inp} style={{ ...inp.style, minHeight: '60px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
                 <FL label="Primary Button Action">
@@ -2138,7 +2141,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Get In Touch" /></FL>
                 <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="We would love to hear from you..." /></FL>
                 <FL label="Phone Number"><input {...inp} type="text" value={block.data.phone || ''} onChange={e => handleBlockChange(idx, 'phone', e.target.value)} placeholder="+1 (800) 555-0199" /></FL>
-                <FL label="Email Address"><input {...inp} type="email" value={block.data.email || ''} onChange={e => handleBlockChange(idx, 'email', e.target.value)} placeholder="admissions@code2work.io" /></FL>
+                <FL label="Email Address"><input {...inp} type="email" value={block.data.email || ''} onChange={e => handleBlockChange(idx, 'email', e.target.value)} placeholder={contactEmail} /></FL>
                 <FL label="Office Address"><input {...inp} type="text" value={block.data.address || ''} onChange={e => handleBlockChange(idx, 'address', e.target.value)} placeholder="742 Evergreen Terrace, New York, NY" /></FL>
                 <FL label="Working Hours"><input {...inp} type="text" value={block.data.working_hours || ''} onChange={e => handleBlockChange(idx, 'working_hours', e.target.value)} placeholder="Mon - Fri: 9am - 6pm" /></FL>
                 <FL label="Form Title"><input {...inp} type="text" value={block.data.form_title || ''} onChange={e => handleBlockChange(idx, 'form_title', e.target.value)} placeholder="Send Us A Message" /></FL>
@@ -2342,7 +2345,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             case 'site_logo': return (<>
                 <ImagePickerInput label="Logo Image" value={block.data.logo_image || block.data.logo_url || ''} onChange={val => handleBlockChange(idx, 'logo_image', val)} />
                 <FL label="Brand Name (shown if no logo image)">
-                    <input {...inp} type="text" value={block.data.brand_name || block.data.logo_text || ''} onChange={e => handleBlockChange(idx, 'brand_name', e.target.value)} placeholder="CODE2WORK" />
+                    <input {...inp} type="text" value={block.data.brand_name || block.data.logo_text || ''} onChange={e => handleBlockChange(idx, 'brand_name', e.target.value)} placeholder={siteName} />
                 </FL>
                 <FL label="Tagline">
                     <input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="CODE. BUILD. GET HIRED." />
@@ -2381,7 +2384,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
             case 'footer_copyright': return (<>
                 <FL label="Copyright Text (supports {year} auto-year)">
-                    <input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder="© {year} CODE2WORK Academy. All Rights Reserved." />
+                    <input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder={`© {year} ${siteName}. All Rights Reserved.`} />
                 </FL>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                     <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: TEXT_MUTED, fontWeight: 600 }}>Footer Links</span>
@@ -2672,7 +2675,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     </select>
                 </FL>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Trusted by Global Enterprises" /></FL>
-                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="Engineering teams that hire CODE2WORK graduates" /></FL>
+                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder={`Engineering teams that hire ${siteName} graduates`} /></FL>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', marginTop: '1rem' }}>
                     <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: TEXT_MUTED, fontWeight: 600 }}>Brand & Sponsor Partners</span>
@@ -3359,7 +3362,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             </>);
 
             case 'lms_hero_portal': return (<>
-                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="CODE2WORK LMS • COHORT 2026" /></FL>
+                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder={`${siteName} LMS • COHORT 2026`} /></FL>
                 <FL label="Headline"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
                 <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '60px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
                 <FL label="Value Highlights (one per line)">
@@ -5035,7 +5038,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                             >
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                                     <span style={{ fontWeight: 800, fontSize: '0.85rem', letterSpacing: '0.12em', color: '#ddd' }}>
-                                                        CODE2<span style={{ color: ACCENT }}>WORK</span>
+                                                        {siteName}
                                                     </span>
                                                 </div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
@@ -5309,7 +5312,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                                 }}
                                             >
                                                 <div style={{ fontSize: '0.75rem', color: '#888' }}>
-                                                    © {new Date().getFullYear()} CODE2WORK. All rights reserved.
+                                                    © {new Date().getFullYear()} {siteName}. All rights reserved.
                                                 </div>
                                             </div>
                                         )}

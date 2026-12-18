@@ -13,14 +13,19 @@ class CourseInquiryAdminMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public ContactInquiry $inquiry)
-    {
+    public function __construct(
+        public ContactInquiry $inquiry,
+        public string $siteName = 'Application'
+    ) {
+        if ($this->siteName === 'Application') {
+            $this->siteName = \App\Models\Setting::siteName();
+        }
     }
 
     public function envelope(): Envelope
     {
         $courseLabel = $this->inquiry->course?->title;
-        $prefix = $courseLabel ? "[Course Inquiry: {$courseLabel}]" : '[Admissions Inquiry]';
+        $prefix = $courseLabel ? "[{$this->siteName} Inquiry: {$courseLabel}]" : "[{$this->siteName} Admissions]";
 
         return new Envelope(
             subject: "{$prefix} {$this->inquiry->subject}",

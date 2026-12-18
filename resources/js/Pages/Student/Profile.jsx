@@ -1,8 +1,10 @@
 import React from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { pageTitle } from '@/lib/branding';
 
 export default function Profile({ student }) {
+    const { settings } = usePage().props;
     const profileForm = useForm({
         name: student?.name || '',
         email: student?.email || '',
@@ -35,10 +37,10 @@ export default function Profile({ student }) {
 
     return (
         <StudentLayout title="Student Profile">
-            <Head title="Profile | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Profile — Student Portal', settings)} />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
-                <form onSubmit={handleProfileSubmit} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.75rem' }}>
+                <form onSubmit={handleProfileSubmit} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.75rem' }}>
                     <h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.25rem' }}>Personal &amp; Career Details</h2>
 
                     <div className="form-group">
@@ -90,7 +92,7 @@ export default function Profile({ student }) {
                     </button>
                 </form>
 
-                <form onSubmit={handlePasswordSubmit} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.75rem' }}>
+                <form onSubmit={handlePasswordSubmit} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.75rem' }}>
                     <h2 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '1.25rem' }}>Security &amp; Password</h2>
 
                     <div className="form-group">

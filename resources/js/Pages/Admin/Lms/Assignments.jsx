@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { pageTitle } from '@/lib/branding';
+import { safeHttpUrl } from '@/utils/safeUrl';
 import { BookOpen, ClipboardCheck, Download, Edit3, ExternalLink, FolderGit2, Link2, Plus, Trash2, Upload } from 'lucide-react';
 
 const ASSIGNMENT_MODES = [
@@ -10,6 +12,7 @@ const ASSIGNMENT_MODES = [
 ];
 
 export default function Assignments({ assignments = [], submissions = [], projects = [], courses = [], selectedCourseId = null }) {
+    const { settings } = usePage().props;
     const [tab, setTab] = useState('assignments'); // assignments | submissions | projects
     const [editingId, setEditingId] = useState(null);
     const [existingFileInfo, setExistingFileInfo] = useState(null);
@@ -117,7 +120,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
 
     return (
         <AdminLayout>
-            <Head title="Assignments & Grading | CODE2WORK Admin" />
+            <Head title={pageTitle('Assignments & Grading — Admin', settings)} />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
@@ -223,7 +226,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                         className="form-control"
                                         value={formData.resource_url}
                                         onChange={e => setField('resource_url', e.target.value)}
-                                        placeholder="https://github.com/code2work/starter-template"
+                                        placeholder="https://github.com/org/starter-template"
                                     />
                                     {errors.resource_url && <div style={{ color: 'var(--error)', fontSize: '0.75rem', marginTop: '0.2rem' }}>{errors.resource_url}</div>}
                                 </div>
@@ -311,9 +314,9 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                         </a>
                                     </div>
                                 )}
-                                {a.delivery_mode === 'url' && a.resource_url && (
+                                {a.delivery_mode === 'url' && safeHttpUrl(a.resource_url) && (
                                     <div style={{ marginTop: '0.65rem' }}>
-                                        <a href={a.resource_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}>
+                                        <a href={safeHttpUrl(a.resource_url)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}>
                                             <ExternalLink size={13} /> {a.resource_url}
                                         </a>
                                     </div>
@@ -341,8 +344,8 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                         </div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                                        {sub.submission_url && (
-                                            <a href={sub.submission_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                        {safeHttpUrl(sub.submission_url, null, false) && (
+                                            <a href={safeHttpUrl(sub.submission_url, null, false)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                                 Open URL <ExternalLink size={13} />
                                             </a>
                                         )}
@@ -402,8 +405,8 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                         </div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '0.45rem' }}>
-                                        {proj.repo_url && <a href={proj.repo_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-small">Repo ↗</a>}
-                                        {proj.live_url && <a href={proj.live_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-small">Live Demo ↗</a>}
+                                        {safeHttpUrl(proj.repo_url, null, false) && <a href={safeHttpUrl(proj.repo_url, null, false)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-small">Repo ↗</a>}
+                                        {safeHttpUrl(proj.live_url, null, false) && <a href={safeHttpUrl(proj.live_url, null, false)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-small">Live Demo ↗</a>}
                                     </div>
                                 </div>
                                 <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: '0.85rem' }}>{proj.summary}</p>

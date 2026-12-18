@@ -60,7 +60,7 @@ class LmsProgressService
 
         if ($isDone) {
             $tpl = CertificateTemplate::resolveForCourse($course);
-            Certificate::firstOrCreate(
+            $cert = Certificate::firstOrCreate(
                 ['user_id' => $enrollment->user_id, 'course_id' => $course->id],
                 [
                     'certificate_template_id' => $tpl?->id,
@@ -69,6 +69,10 @@ class LmsProgressService
                     'issued_at' => now(),
                 ]
             );
+
+            if ($cert->wasRecentlyCreated) {
+                app(StudentMailService::class)->sendCourseCompletionCertificate($cert);
+            }
         }
 
         return $enrollment->fresh();

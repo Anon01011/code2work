@@ -1,35 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { safeHttpUrl, safeVideoEmbedUrl } from '@/utils/safeUrl';
 import {
     ArrowLeft, ArrowRight, Award, BookOpen, CheckCircle2, Circle, ClipboardCheck,
     Clock, Download, ExternalLink, FileText, Library, Play, PlayCircle, User, Video
 } from 'lucide-react';
 
-function safeHttpUrl(url) {
-    if (!url || typeof url !== 'string') return null;
-    const trimmed = url.trim();
-    if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) return trimmed;
-    return null;
-}
-
 function getVideoEmbedUrl(url) {
-    const safe = safeHttpUrl(url);
-    if (!safe || !/^https?:\/\//i.test(safe)) return null;
-
-    if (safe.includes('youtube.com/watch?v=')) {
-        const id = safe.split('v=')[1]?.split('&')[0];
-        return id ? `https://www.youtube.com/embed/${id}` : null;
-    }
-    if (safe.includes('youtu.be/')) {
-        const id = safe.split('youtu.be/')[1]?.split('?')[0];
-        return id ? `https://www.youtube.com/embed/${id}` : null;
-    }
-    if (safe.includes('vimeo.com/')) {
-        const id = safe.split('vimeo.com/')[1]?.split('?')[0];
-        return id ? `https://player.vimeo.com/video/${id}` : null;
-    }
-    return null;
+    return safeVideoEmbedUrl(url);
 }
 
 export default function CoursePlayer({

@@ -2,19 +2,21 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import ThemeProvider from '@/Components/ThemeProvider';
 import BlockRenderer from '@/Components/BlockRenderer';
+import { getSiteName, resolveBrandTokens } from '@/lib/branding';
 import {
     Edit3, Plus, LogOut, User, Terminal,
     Sliders, Layers, Menu, X, ChevronDown, Mail, Phone,
-    MapPin, ArrowRight, GraduationCap, ShieldCheck, CheckCircle2
+    MapPin, ArrowRight, GraduationCap, ShieldCheck, CheckCircle2, ShoppingCart
 } from 'lucide-react';
 
 function formatDynamicCopyright(rawText, siteName) {
     const year = String(new Date().getFullYear());
     if (!rawText || !String(rawText).trim()) {
-        return `© ${year} ${siteName} Academy. All Rights Reserved.`;
+        return `© ${year} ${siteName}. All Rights Reserved.`;
     }
     return String(rawText)
         .replace(/\{year\}/gi, year)
+        .replace(/\{site_name\}/gi, siteName)
         .replace(/©\s*\d{4}/, `© ${year}`);
 }
 
@@ -24,6 +26,7 @@ export default function PublicLayout({ children, page }) {
         menus,
         flash,
         auth,
+        cartCount = 0,
         headerBlocks = [],
         footerBlocks = [],
         courses = [],
@@ -39,9 +42,9 @@ export default function PublicLayout({ children, page }) {
     const newsletterForm = useForm({ email: '' });
 
     const currentPage = page || usePage().props.page;
-    const siteName = settings?.site_name || 'CODE2WORK';
-    const siteTagline = settings?.site_tagline || 'From Code to Career';
-    const email = settings?.contact_email || 'admissions@code2work.io';
+    const siteName = getSiteName(settings);
+    const siteTagline = settings?.site_tagline || '';
+    const email = settings?.contact_email || 'admissions@example.com';
     const phone = settings?.contact_phone || '+1 (800) 555-0248';
     const address = settings?.address || '450 Mission Street, Suite 400, San Francisco, CA';
 
@@ -153,7 +156,7 @@ export default function PublicLayout({ children, page }) {
         }
         : cleanUrl === '/about' || cleanUrl === '/contact'
         ? {
-            title: 'CODE2WORK Academy',
+            title: siteName,
             links: [
                 { label: 'About Us', url: '/about' },
                 { label: 'Pricing & Scholarships', url: '/pricing-scholarships' },
@@ -248,7 +251,7 @@ export default function PublicLayout({ children, page }) {
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexShrink: 0 }}>
                         <Link href="/admin" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold-bright)', textDecoration: 'none', fontWeight: 700, flexShrink: 0 }}>
-                            <ShieldCheck size={14} /><span>CODE2WORK Admin</span>
+                            <ShieldCheck size={14} /><span>{siteName} Admin</span>
                         </Link>
                         <div style={{ height: '14px', width: '1px', backgroundColor: '#334155', flexShrink: 0 }} />
                         {currentPage?.id ? (
@@ -321,7 +324,7 @@ export default function PublicLayout({ children, page }) {
                                         <Terminal size={17} strokeWidth={2.5} />
                                     </div>
                                     <span style={{ fontSize: '1.05rem', fontWeight: 800, letterSpacing: '0.04em', color: '#0f172a', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap' }}>
-                                        CODE<span style={{ color: 'var(--accent-gold)' }}>2</span>WORK
+                                        {siteName}
                                     </span>
                                 </>
                             )}
@@ -429,6 +432,24 @@ export default function PublicLayout({ children, page }) {
 
                         {/* Right Action CTA + Mobile Toggle */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }} className="desktop-nav-actions">
+                            {auth?.user && !isAdmin && cartCount > 0 && (
+                                <Link
+                                    href="/student/cart"
+                                    className="header-portal-cta"
+                                    style={{
+                                        padding: '0.46rem 0.78rem',
+                                        background: 'var(--accent-gold-subtle)',
+                                        border: '1px solid var(--accent-soft-border)',
+                                        color: 'var(--accent-gold)', borderRadius: '8px',
+                                        fontSize: '0.79rem', fontWeight: 700,
+                                        textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                        whiteSpace: 'nowrap',
+                                    }}
+                                >
+                                    <ShoppingCart size={14} />
+                                    <span>Cart ({cartCount})</span>
+                                </Link>
+                            )}
                             <Link
                                 href="/contact"
                                 className="header-portal-cta"
@@ -735,7 +756,7 @@ export default function PublicLayout({ children, page }) {
                                         </div>
                                         <div>
                                             <div style={{ fontSize: '1rem', fontWeight: 800, letterSpacing: '0.06em', color: '#ffffff', fontFamily: 'var(--font-title)' }}>
-                                                CODE<span style={{ color: 'var(--accent-gold-bright)' }}>2</span>WORK
+                                                {siteName}
                                             </div>
                                             <div style={{ fontSize: '0.6rem', color: '#94a3b8', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
                                                 {siteTagline}
@@ -745,7 +766,7 @@ export default function PublicLayout({ children, page }) {
                                 )}
                             </div>
                             <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.65, marginBottom: '1.15rem', maxWidth: '295px' }}>
-                                {settings?.footer_description || 'CODE2WORK equips aspiring developers and data scientists with production coding skills, mentor reviews, and job placement support.'}
+                                {settings?.footer_description ? resolveBrandTokens(settings.footer_description, settings) : `${siteName} equips learners with practical engineering skills, mentor guidance, and career support.`}
                             </p>
                             {settings?.show_footer_social !== '0' && (
                                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>

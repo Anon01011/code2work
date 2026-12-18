@@ -1,13 +1,17 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
+import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowLeft, Printer, ShieldCheck } from 'lucide-react';
 
 export default function CertificateView({ certificate, resolvedTemplate }) {
+    const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
+
     return (
         <StudentLayout title="Certificate Credential">
-            <Head title={`${certificate?.title || 'Certificate'} | CODE2WORK`} />
+            <Head title={pageTitle(certificate?.title || 'Certificate', settings)} />
 
             <style>{`
                 @media print {
@@ -20,7 +24,7 @@ export default function CertificateView({ certificate, resolvedTemplate }) {
             <div className="c2w-no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', fontWeight: 700, color: '#10b981' }}>
-                        <ShieldCheck size={14} /> Verified CODE2WORK Credential • ID: {certificate?.certificate_code}
+                        <ShieldCheck size={14} /> Verified {siteName} Credential • ID: {certificate?.certificate_code}
                     </div>
                     <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                         {certificate?.title}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { pageTitle } from '@/lib/branding';
 import { BookOpen, Calendar, Download, ExternalLink, Send, Upload } from 'lucide-react';
 
 function safeExternalUrl(url) {
@@ -11,6 +12,7 @@ function safeExternalUrl(url) {
 }
 
 export default function Assignments({ assignments = [] }) {
+    const { settings } = usePage().props;
     const [activeId, setActiveId] = useState(null);
     const [expandedBriefId, setExpandedBriefId] = useState(null);
     const [processing, setProcessing] = useState(false);
@@ -58,7 +60,7 @@ export default function Assignments({ assignments = [] }) {
 
     return (
         <StudentLayout title="Assignments">
-            <Head title="Assignments | CODE2WORK Student Portal" />
+            <Head title={pageTitle('Assignments — Student Portal', settings)} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 {assignments.length === 0 ? (

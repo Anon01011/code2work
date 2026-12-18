@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import DOMPurify from 'dompurify';
+import { safeHttpUrl } from '@/utils/safeUrl';
+import { getBrandInitials, getContactEmail, getSiteName, resolveBrandTokens } from '@/lib/branding';
 
 import {
     Sparkles, Zap, Globe, Star, Crown, ShieldCheck, Award,
     Music, Calendar, MapPin, User, CheckCircle2, ArrowRight,
     ChevronRight, Clock, Mail, Phone, Share2, Heart, Sliders,
     Layers, Search, Plus, ExternalLink, X, ChevronDown, Check,
-    Quote, Tag, TrendingUp, Ticket, GraduationCap, BookOpen, Code2, FileCode2, PlayCircle, Terminal
+    Quote, Tag, TrendingUp, Ticket, GraduationCap, BookOpen, Code2, FileCode2, PlayCircle, Terminal, ShoppingCart
 } from 'lucide-react';
 
 function CourseEnrollModal({
@@ -18,7 +20,7 @@ function CourseEnrollModal({
     modalTitle = '',
     modalSubtitle = '',
     contactPhone = '+1 (800) 555-0248',
-    contactEmail = 'admissions@code2work.io',
+    contactEmail = 'admissions@example.com',
 }) {
     const defaultCourseId = initialCourse?.id ? String(initialCourse.id) : (courses[0]?.id ? String(courses[0].id) : '');
     const { data, setData, post, processing, errors, reset, wasSuccessful } = useForm({
@@ -294,6 +296,9 @@ export default function BlockRenderer({
 }) {
     const pageProps = usePage().props;
     const { settings, auth } = pageProps;
+    const siteName = getSiteName(settings);
+    const brandInitials = getBrandInitials(siteName);
+    const brandEmail = getContactEmail(settings);
     const liveCourses = Array.isArray(courses) ? courses : (pageProps.courses || []);
     const liveInstructors = Array.isArray(instructors) ? instructors : (Array.isArray(pageProps.instructors) ? pageProps.instructors : []);
     const livePosts = Array.isArray(latestPosts) ? latestPosts : (pageProps.latestPosts || []);
@@ -364,14 +369,7 @@ export default function BlockRenderer({
     };
 
     // Safe URL normalizer rejecting javascript:/vbscript:/data: URIs across links and CSS urls
-    const safeUrl = (url, fallback = '#') => {
-        if (!url || typeof url !== 'string') return fallback;
-        const trimmed = url.trim();
-        if (trimmed === '#' || /^\/(?!\/)/.test(trimmed) || /^https?:\/\//i.test(trimmed)) {
-            return trimmed;
-        }
-        return fallback;
-    };
+    const safeUrl = (url, fallback = '#') => safeHttpUrl(url, fallback, true);
 
     const getHexLuminance = (hex) => {
         if (!hex || typeof hex !== 'string') return null;
@@ -786,7 +784,7 @@ export default function BlockRenderer({
 
                         case 'hero': {
                             const hasBgImg = !!safeSectionBgImage;
-                            const badgeText = block.data.badge || 'CODE2WORK • TECH ACADEMY';
+                            const badgeText = resolveBrandTokens(block.data.badge || `${siteName.toUpperCase()} • TECH ACADEMY`, settings);
                             const heroDarkSurface = isDarkBlockBg;
                             return (
                                 <div className="container" style={{ position: 'relative', zIndex: 2, textAlign: styles.align || 'center', maxWidth: '1050px', margin: '0 auto' }}>
@@ -985,7 +983,7 @@ export default function BlockRenderer({
                                                         ) : (
                                                             <div className="event-card-placeholder">
                                                                 <Calendar size={28} style={{ marginBottom: '0.4rem', color: 'var(--accent-gold)' }} />
-                                                                <span>CODE2WORK WORKSHOP</span>
+                                                                <span>{siteName.toUpperCase()} WORKSHOP</span>
                                                             </div>
                                                         )}
                                                         <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: isDarkBlockBg ? '#0f172a' : 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${isDarkBlockBg ? 'var(--accent-soft-border)' : 'var(--accent-soft-border)'}`, padding: '0.3rem 0.7rem', borderRadius: '20px', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
@@ -1157,7 +1155,7 @@ export default function BlockRenderer({
                                                             <label style={{ display: 'block', marginBottom: '0.3rem', fontFamily: 'Montserrat, sans-serif', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: isDark ? 'rgba(214,194,154,0.55)' : '#9e9890' }}>Message</label>
                                                             <textarea name="message" required placeholder="Tell us about your learning goals..." style={{ width: '100%', minHeight: '110px', padding: '0.75rem 1rem', borderRadius: '8px', border: `1px solid ${inputBorder}`, background: inputBg, color: textPrimary, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif', fontSize: '0.88rem', resize: 'vertical', outline: 'none' }} />
                                                         </div>
-                                                        <button type="submit" style={{ width: '100%', padding: '0.88rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', border: 'none', borderRadius: '8px', fontFamily: 'Montserrat, sans-serif', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', boxShadow: '0 8px 24px rgba(177,97,67,0.35)' }}>
+                                                        <button type="submit" style={{ width: '100%', padding: '0.88rem', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', border: 'none', borderRadius: '8px', fontFamily: 'Montserrat, sans-serif', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', boxShadow: '0 8px 24px var(--accent-soft-border)' }}>
                                                             <span>Send Inquiry</span>
                                                             <ArrowRight size={14} />
                                                         </button>
@@ -1173,8 +1171,11 @@ export default function BlockRenderer({
 
                         case 'site_logo': {
                             const { logo_url, logo_image, logo_text, brand_name, tagline, href, logo_link, show_tagline } = block.data || {};
-                            const resolvedLogo = logo_url || logo_image;
-                            const resolvedName = logo_text || brand_name || 'CODE2WORK';
+                            const resolvedLogo = logo_url || logo_image || settings?.header_logo;
+                            const resolvedName = (logo_text || brand_name) && !['CODE2WORK'].includes((logo_text || brand_name || '').trim())
+                                ? (logo_text || brand_name)
+                                : siteName;
+                            const resolvedLogoInitials = getBrandInitials(resolvedName);
                             return (
                                 <div className="container" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0' }}>
                                     <Link href={href || logo_link || '/'} style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -1188,7 +1189,7 @@ export default function BlockRenderer({
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                     fontWeight: 900, fontSize: '0.9rem', color: '#ffffff',
                                                     fontFamily: 'var(--font-title)',
-                                                }}>C2W</div>
+                                                }}>{resolvedLogoInitials}</div>
                                                 <div>
                                                     <div style={{ fontSize: '0.95rem', fontWeight: 800, letterSpacing: '0.12em', color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1 }}>
                                                         {resolvedName}
@@ -1221,7 +1222,7 @@ export default function BlockRenderer({
                                         {menuItems.map((item, mi) => (
                                             <a
                                                 key={mi}
-                                                href={item.url}
+                                                href={safeUrl(item.url)}
                                                 style={{
                                                     padding: '0.45rem 0.8rem', fontSize: '0.82rem', fontWeight: 600,
                                                     letterSpacing: '0.03em', color: primaryColor, textDecoration: 'none',
@@ -1233,7 +1234,7 @@ export default function BlockRenderer({
                                         ))}
                                     </nav>
                                     {cta_text && (
-                                        <a href={cta_url || '/contact'} style={{ display: 'inline-block', padding: '0.5rem 1.15rem', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--btn-primary-text, #ffffff)', background: 'var(--btn-primary-bg, var(--accent-gold))', borderRadius: '6px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                        <a href={safeUrl(cta_url, '/contact')} style={{ display: 'inline-block', padding: '0.5rem 1.15rem', fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--btn-primary-text, #ffffff)', background: 'var(--btn-primary-bg, var(--accent-gold))', borderRadius: '6px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                             {cta_text}
                                         </a>
                                     )}
@@ -1249,15 +1250,16 @@ export default function BlockRenderer({
                             ];
                             const textCol = block.data?.styles?.text_color || '#94a3b8';
                             const year = String(new Date().getFullYear());
-                            const renderedCopyright = (copyright || `© {year} CODE2WORK Academy. All Rights Reserved.`)
+                            const renderedCopyright = (copyright || `© {year} ${siteName}. All Rights Reserved.`)
                                 .replace(/\{year\}/gi, year)
+                                .replace(/\{site_name\}/gi, siteName)
                                 .replace(/©\s*\d{4}/, `© ${year}`);
                             return (
                                 <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 1rem', fontSize: '0.8rem', color: textCol, flexWrap: 'wrap', gap: '0.75rem' }}>
                                     <div>{renderedCopyright}</div>
                                     <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
                                         {footerLinks.map((l, li) => (
-                                            <a key={li} href={l.url} style={{ color: textCol, textDecoration: 'none', opacity: 0.85 }}>{l.label}</a>
+                                            <a key={li} href={safeUrl(l.url)} style={{ color: textCol, textDecoration: 'none', opacity: 0.85 }}>{l.label}</a>
                                         ))}
                                     </div>
                                 </div>
@@ -1317,7 +1319,7 @@ export default function BlockRenderer({
                                                                     <line x1="8" y1="2" x2="8" y2="6"></line>
                                                                     <line x1="3" y1="10" x2="21" y2="10"></line>
                                                                 </svg>
-                                                                <span>CODE2WORK WORKSHOP</span>
+                                                                <span>{siteName.toUpperCase()} WORKSHOP</span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -1467,7 +1469,7 @@ export default function BlockRenderer({
                                                     </div>
                                                 )}
                                                 <h2 style={{ fontSize: '2.4rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#ffffff', marginBottom: '1rem', lineHeight: 1.2, textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>{renderHTML(title || 'Launch Your Engineering Career')}</h2>
-                                                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.05rem', lineHeight: 1.7, marginBottom: '2rem' }}>{renderHTML(text || 'Partner with CODE2WORK for career-ready engineering skills, mentor code reviews, and job placement support.')}</div>
+                                                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.05rem', lineHeight: 1.7, marginBottom: '2rem' }}>{renderHTML(text || `Partner with ${siteName} for career-ready engineering skills, mentor reviews, and placement support.`)}</div>
                                                 <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                                                     {renderPrimaryCtaButton()}
                                                     {secondary_cta_text && (
@@ -1765,10 +1767,10 @@ export default function BlockRenderer({
                                                 {/* Right Column: Academy Visual Card */}
                                                 <div style={{ position: 'relative' }}>
                                                     <div className="hover-float" style={{ borderRadius: '20px', overflow: 'hidden', border: '1px solid var(--accent-soft-border)', boxShadow: '0 25px 60px rgba(2,6,23,0.6)', minHeight: '430px', position: 'relative' }}>
-                                                        <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=900&q=80'} alt="CODE2WORK Engineering Cohort" style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
+                                                        <img src={activeSlide.bg_image || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=900&q=80'} alt={`${siteName} Engineering Cohort`} style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
                                                         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.15) 65%)' }} />
                                                         <div style={{ position: 'absolute', bottom: '1.75rem', left: '1.75rem', right: '1.75rem', color: '#fff' }}>
-                                                            <div style={{ fontSize: '0.68rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700, marginBottom: '0.3rem' }}>CODE2WORK ACADEMY</div>
+                                                            <div style={{ fontSize: '0.68rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700, marginBottom: '0.3rem' }}>{siteName.toUpperCase()}</div>
                                                             <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 700, color: '#fff' }}>{activeSlide.title || 'Job-Ready Engineering Cohorts'}</div>
                                                         </div>
                                                     </div>
@@ -1799,7 +1801,7 @@ export default function BlockRenderer({
                                             {/* Pulsing Badge */}
                                             <div className="pulse-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.45rem 1.25rem', borderRadius: '30px', background: 'var(--accent-gold-subtle)', backdropFilter: 'blur(12px)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: '1.75rem' }}>
                                                 <Sparkles size={14} />
-                                                <span>CODE2WORK CAREER ACCELERATOR</span>
+                                                <span>{siteName.toUpperCase()} CAREER ACCELERATOR</span>
                                             </div>
 
                                             {/* Centered Title */}
@@ -1896,7 +1898,7 @@ export default function BlockRenderer({
                                             <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center' }}>
                                                 <div>
                                                     <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '1rem' }}>
-                                                        CODE2WORK ACADEMY
+                                                        {siteName.toUpperCase()}
                                                     </span>
                                                     <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 5.5vw, 4.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: '#ffffff', margin: '0 0 1rem' }}>
                                                         {renderHTML(activeSlide.title || 'Build Production Software')}
@@ -1975,8 +1977,8 @@ export default function BlockRenderer({
                                     {/* Top-left brand mark */}
                                     {block.data.show_brand_mark !== false && (
                                         <div style={{ position: 'absolute', top: '2rem', left: '2.5rem', zIndex: 5, display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid var(--accent-soft-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-title)', fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold-bright)' }}>C2W</div>
-                                            <div style={{ fontFamily: 'var(--font-body)', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.22em', color: 'rgba(248,250,252,0.75)', textTransform: 'uppercase' }}>CODE2WORK ACADEMY</div>
+                                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid var(--accent-soft-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-title)', fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold-bright)' }}>{brandInitials}</div>
+                                            <div style={{ fontFamily: 'var(--font-body)', fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.22em', color: 'rgba(248,250,252,0.75)', textTransform: 'uppercase' }}>{siteName.toUpperCase()}</div>
                                         </div>
                                     )}
 
@@ -2220,7 +2222,7 @@ export default function BlockRenderer({
                             return (
                                 <div className="container" style={{ textAlign: align || 'center' }}>
                                     <Link
-                                        href={url || '#'}
+                                        href={safeUrl(url)}
                                         target={open_new_tab ? '_blank' : undefined}
                                         rel={open_new_tab ? 'noopener noreferrer' : undefined}
                                         className="btn-shimmer hover-float c2w-widget-btn"
@@ -2255,7 +2257,7 @@ export default function BlockRenderer({
 
                             return (
                                 <div className="container" style={{ textAlign: 'center' }}>
-                                    {link_url ? <Link href={link_url}>{imgElem}</Link> : imgElem}
+                                    {link_url ? <Link href={safeUrl(link_url)}>{imgElem}</Link> : imgElem}
                                     {caption && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #555550)', marginTop: '0.75rem' }}>{caption}</p>}
                                 </div>
                             );
@@ -2436,7 +2438,7 @@ export default function BlockRenderer({
                                         {links.map((link, lIdx) => (
                                             <a
                                                 key={lIdx}
-                                                href={link.url || '#'}
+                                                href={safeUrl(link.url)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="hover-float"
@@ -2469,7 +2471,7 @@ export default function BlockRenderer({
                         case 'event_schedule_timeline': {
                             const { title, subtitle, items, layout } = block.data || {};
                             const timelineItems = items || [
-                                { time: '09:00 AM', title: 'Cohort Onboarding & Environment Setup', speaker: 'CODE2WORK Mentor Team', location: 'Virtual Cohort Room', tag: 'Kickoff' },
+                                { time: '09:00 AM', title: 'Cohort Onboarding & Environment Setup', speaker: `${siteName} Mentor Team`, location: 'Virtual Cohort Room', tag: 'Kickoff' },
                                 { time: '11:00 AM', title: 'Full Stack API & Database Architecture Clinic', speaker: 'Rohan Kulkarni', location: 'Live Lab Room', tag: 'Workshop' },
                                 { time: '02:30 PM', title: 'Python & Machine Learning Pipeline Sprint', speaker: 'Dr. Maya Lin', location: 'Data Sandbox', tag: 'Lab' },
                                 { time: '05:30 PM', title: 'Live Code Review & Capstone Demo Showcase', speaker: 'Sofia Alvarez & Panel', location: 'Demo Hall', tag: 'Showcase' },
@@ -2901,7 +2903,7 @@ export default function BlockRenderer({
                                                         <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'space-around', alignItems: 'center' }}>
                                                             <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#0f172a', color: '#ffffff' }}>
                                                                 <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '0.25rem' }}>Primary</span>
-                                                                <div style={{ fontFamily: 'var(--font-title)', fontSize: '1rem', fontWeight: 800, letterSpacing: '0.1em' }}>CODE2WORK</div>
+                                                                <div style={{ fontFamily: 'var(--font-title)', fontSize: '1rem', fontWeight: 800, letterSpacing: '0.1em' }}>{siteName.toUpperCase()}</div>
                                                             </div>
                                                             <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#ffffff', color: '#0f172a' }}>
                                                                 <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.25rem' }}>Alternate</span>
@@ -2941,8 +2943,8 @@ export default function BlockRenderer({
                                                         <img src={d.left_logo} alt="Logo" style={{ width: '80px', height: 'auto' }} />
                                                     ) : (
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                                                            <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2.5px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', fontWeight: 900, fontFamily: 'var(--font-title)', color: 'var(--accent-gold)' }}>C2W</div>
-                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--accent-gold)', marginTop: '0.5rem' }}>CODE2WORK</div>
+                                                            <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2.5px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', fontWeight: 900, fontFamily: 'var(--font-title)', color: 'var(--accent-gold)' }}>{brandInitials}</div>
+                                                            <div style={{ fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--accent-gold)', marginTop: '0.5rem' }}>{siteName.toUpperCase()}</div>
                                                             <div style={{ fontSize: '0.5rem', letterSpacing: '0.2em', color: '#c5bda8', textTransform: 'uppercase' }}>From Code to Career</div>
                                                         </div>
                                                     )}
@@ -3137,7 +3139,7 @@ export default function BlockRenderer({
                                                     ) : (
                                                         <div style={{ width: '85px', height: '110px', borderRadius: '10px', background: 'var(--hero-surface)', border: '1px solid ' + borderColor, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-gold-bright)', fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-title)', gap: '0.3rem', flexShrink: 0 }}>
                                                             <Sparkles size={16} color="var(--accent-gold-bright)" />
-                                                            <span>CODE2WORK</span>
+                                                            <span>{siteName.toUpperCase()}</span>
                                                         </div>
                                                     )}
                                                 </div>
@@ -3336,7 +3338,7 @@ export default function BlockRenderer({
                                                     {item.image ? (
                                                         <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s' }} className="zoom-hover" />
                                                     ) : (
-                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--accent-gold)', fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 700 }}>CODE2WORK</div>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--accent-gold)', fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 700 }}>{siteName}</div>
                                                     )}
                                                 </div>
                                                 <div style={{ padding: '1.25rem', borderTop: '1px solid ' + borderColor }}>
@@ -3369,7 +3371,7 @@ export default function BlockRenderer({
                                                 </div>
                                             ) : (
                                                 <div style={{ height: '300px', background: '#0f172a', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid ' + borderColor }}>
-                                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', color: 'var(--accent-gold)' }}>CODE2WORK</span>
+                                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', color: 'var(--accent-gold)' }}>{siteName}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -3493,8 +3495,8 @@ export default function BlockRenderer({
 
                                         {/* Row 2 Cell B: Logo card */}
                                         <div style={{ gridColumn: '2', gridRow: '2', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: '#0f172a', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.3rem', border: '1px solid var(--accent-soft-border)', padding: '0.75rem 0.5rem', textAlign: 'center' }}>
-                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1rem', fontWeight: 800, color: 'var(--accent-gold)', flexShrink: 0 }}>C2W</div>
-                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>CODE2WORK</div>
+                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1rem', fontWeight: 800, color: 'var(--accent-gold)', flexShrink: 0 }}>{brandInitials}</div>
+                                            <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>{siteName.toUpperCase()}</div>
                                             <div style={{ fontSize: '0.48rem', letterSpacing: '0.04em', color: 'rgba(214,194,154,0.65)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>From Code to Career</div>
                                         </div>
 
@@ -3533,9 +3535,9 @@ export default function BlockRenderer({
                                         {/* Top header strip */}
                                         <div style={{ background: isDarkBlockBg ? '#0e0c07' : '#161107', padding: '0.85rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent-gold)' }}>C2W</div>
+                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1.5px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent-gold)' }}>{brandInitials}</div>
                                                 <div>
-                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.18em', color: 'var(--accent-gold)' }}>{d.brand_name || 'CODE2WORK'}</div>
+                                                    <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.18em', color: 'var(--accent-gold)' }}>{d.brand_name || siteName}</div>
                                                     <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.52rem', color: 'rgba(214,194,154,0.6)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'From Code to Career'}</div>
                                                 </div>
                                             </div>
@@ -3674,15 +3676,15 @@ export default function BlockRenderer({
                                             {d.logo_image ? (
                                                 <img src={d.logo_image} alt="logo" style={{ width: '60px', height: '60px', objectFit: 'contain' }} />
                                             ) : (
-                                                <div style={{ width: '56px', height: '56px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-title)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent-gold)' }}>C2W</div>
+                                                <div style={{ width: '56px', height: '56px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-title)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent-gold)' }}>{brandInitials}</div>
                                             )}
                                             <div style={{ textAlign: 'center' }}>
-                                                <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', color: 'var(--accent-gold)', marginBottom: '0.2rem' }}>{d.brand_name || 'CODE2WORK'}</div>
+                                                <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', color: 'var(--accent-gold)', marginBottom: '0.2rem' }}>{d.brand_name || siteName}</div>
                                                 <div style={{ fontSize: '0.62rem', color: 'rgba(248,250,252,0.7)', letterSpacing: '0.08em' }}>{d.brand_tagline || 'FROM CODE TO CAREER'}</div>
                                             </div>
                                             <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
                                                 {(d.social_links || []).map((link, li) => (
-                                                    <a key={li} href={link.url || '#'} target="_blank" rel="noopener noreferrer" style={{ width: '26px', height: '26px', borderRadius: '50%', border: '1px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', color: 'var(--accent-gold)', textDecoration: 'none' }}>
+                                                    <a key={li} href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" style={{ width: '26px', height: '26px', borderRadius: '50%', border: '1px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', color: 'var(--accent-gold)', textDecoration: 'none' }}>
                                                         {link.platform ? link.platform[0].toUpperCase() : '◉'}
                                                     </a>
                                                 ))}
@@ -3956,12 +3958,12 @@ export default function BlockRenderer({
                                             {/* CTAs */}
                                             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                                                 {d.cta_text && (
-                                                    <Link href={d.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.8rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', boxShadow: '0 8px 24px rgba(177,97,67,0.35)' }}>
+                                                    <Link href={safeUrl(d.cta_url)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.8rem', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', boxShadow: '0 8px 24px var(--accent-soft-border)' }}>
                                                         <span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} />
                                                     </Link>
                                                 )}
                                                 {d.cta2_text && (
-                                                    <Link href={d.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.8rem', background: 'transparent', color: accent, textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', border: `1px solid rgba(214,194,154,0.3)` }}>
+                                                    <Link href={safeUrl(d.cta2_url)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.8rem', background: 'transparent', color: accent, textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', border: `1px solid rgba(214,194,154,0.3)` }}>
                                                         <span>{renderHTML(d.cta2_text)}</span>
                                                     </Link>
                                                 )}
@@ -4012,7 +4014,7 @@ export default function BlockRenderer({
                                                 </div>
                                             )}
                                             {d.cta_text && (
-                                                <Link href={d.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.82rem 1.8rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', boxShadow: '0 8px 24px rgba(177,97,67,0.35)', alignSelf: 'flex-start' }}>
+                                                <Link href={safeUrl(d.cta_url)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.82rem 1.8rem', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', boxShadow: '0 8px 24px var(--accent-soft-border)', alignSelf: 'flex-start' }}>
                                                     <span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} />
                                                 </Link>
                                             )}
@@ -4045,8 +4047,8 @@ export default function BlockRenderer({
                                             <div style={{ width: '48px', height: '2px', background: `linear-gradient(to right, ${burn}, ${accent})`, margin: '0 0 1.5rem' }} />
                                             {d.text && <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.78, color: 'rgba(252,251,250,0.78)', fontWeight: 300, margin: '0 0 2rem' }}>{renderHTML(d.text)}</div>}
                                             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                                                {d.cta_text && (<Link href={d.cta_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.82rem 1.8rem', background: `linear-gradient(135deg, ${burn}, #8f4c33)`, color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px' }}><span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} /></Link>)}
-                                                {d.cta2_text && (<Link href={d.cta2_url || '#'} style={{ display: 'inline-flex', alignItems: 'center', padding: '0.82rem 1.8rem', background: 'transparent', color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', border: '1px solid rgba(252,251,250,0.3)' }}>{renderHTML(d.cta2_text)}</Link>)}
+                                                {d.cta_text && (<Link href={safeUrl(d.cta_url)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.82rem 1.8rem', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px' }}><span>{renderHTML(d.cta_text)}</span><ArrowRight size={13} /></Link>)}
+                                                {d.cta2_text && (<Link href={safeUrl(d.cta2_url)} style={{ display: 'inline-flex', alignItems: 'center', padding: '0.82rem 1.8rem', background: 'transparent', color: '#fcfbfa', textDecoration: 'none', fontFamily: 'Montserrat, sans-serif', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', borderRadius: '3px', border: '1px solid rgba(252,251,250,0.3)' }}>{renderHTML(d.cta2_text)}</Link>)}
                                             </div>
                                         </div>
                                     </div>
@@ -4108,7 +4110,7 @@ export default function BlockRenderer({
                                                     letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '1.15rem',
                                                 }}>
                                                     <GraduationCap size={14} />
-                                                    <span>{d.badge || 'CODE2WORK LMS • COHORT 2026'}</span>
+                                                    <span>{resolveBrandTokens(d.badge || `${siteName.toUpperCase()} LMS • COHORT 2026`, settings)}</span>
                                                 </div>
 
                                                 <h1 style={{
@@ -4379,7 +4381,7 @@ export default function BlockRenderer({
                                     step: '02',
                                     title: 'Interactive Lesson Player & Labs',
                                     badge: 'Guided Learning',
-                                    summary: 'Work through structured lessons inside the CODE2WORK Student Player with progress bars, topic notes, and downloadable starter kits.',
+                                    summary: `Work through structured lessons inside the ${siteName} Student Player with progress bars, topic notes, and downloadable starter kits.`,
                                     highlights: 'Real lesson completion tracking, Downloadable project briefs, Reference code cheat sheets',
                                     cta_text: 'Explore Free Labs',
                                     cta_url: '/learning-resources',
@@ -4678,7 +4680,7 @@ export default function BlockRenderer({
                                                                         </div>
                                                                     )}
                                                                 </div>
-                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                                                                     {(settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(course.effective_price ?? 0) > 0 ? (
                                                                         <Link
                                                                             href={`/checkout/course/${course.slug}`}
@@ -4717,6 +4719,30 @@ export default function BlockRenderer({
                                                                             Enroll / Info
                                                                         </button>
                                                                     )}
+                                                                    {isPublic && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                router.post(`/cart/add/${course.id}`, { source: 'public_catalog' }, { preserveScroll: true });
+                                                                            }}
+                                                                            style={{
+                                                                                background: 'transparent',
+                                                                                color: 'var(--text-primary)',
+                                                                                border: `1px solid ${borderColor}`,
+                                                                                borderRadius: '8px',
+                                                                                padding: '0.42rem 0.72rem',
+                                                                                fontSize: '0.76rem',
+                                                                                fontWeight: 700,
+                                                                                cursor: 'pointer',
+                                                                                display: 'inline-flex',
+                                                                                alignItems: 'center',
+                                                                                gap: '0.3rem',
+                                                                            }}
+                                                                        >
+                                                                            <ShoppingCart size={12} /> Add to Cart
+                                                                        </button>
+                                                                    )}
                                                                     <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 800, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
                                                                         Syllabus <ArrowRight size={13} />
                                                                     </Link>
@@ -4752,7 +4778,7 @@ export default function BlockRenderer({
                                         )}
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '1rem' }}>
                                             {tracks.map((tr, ti) => (
-                                                <Link key={ti} href={tr.url || `/learning-resources/${tr.slug || 'python'}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
+                                                <Link key={ti} href={safeUrl(tr.url, `/learning-resources/${tr.slug || 'python'}`)} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                         <Code2 size={20} style={{ color: 'var(--accent-gold)' }} />
                                                         {tr.lessons && <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>{tr.lessons}</span>}
@@ -5032,6 +5058,18 @@ export default function BlockRenderer({
                                                             <GraduationCap size={16} /> Enroll &amp; Pay Now
                                                         </Link>
                                                     )}
+                                                    {isPublic && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                router.post(`/cart/add/${resolvedCourse.id}`, { source: 'program_page', go_to_cart: true });
+                                                            }}
+                                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.82rem', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.22)', cursor: 'pointer', background: 'rgba(255,255,255,0.1)', color: '#ffffff', fontWeight: 700, fontSize: '0.88rem' }}
+                                                        >
+                                                            <ShoppingCart size={16} /> Add Course to Cart
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={(e) => {
@@ -5266,7 +5304,7 @@ export default function BlockRenderer({
                                                 modalTitle={enrollModal.modalTitle}
                                                 modalSubtitle={enrollModal.modalSubtitle}
                                                 contactPhone={enrollModal.phone || settings?.contact_phone || '+1 (800) 555-0248'}
-                                                contactEmail={settings?.contact_email || 'admissions@code2work.io'}
+                                                contactEmail={brandEmail}
                                             />
                                         )}
                                     </>

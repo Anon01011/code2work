@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Home, Search, Calendar, Compass, ArrowRight, Mail, Sparkles, Ticket, Music, Star, PartyPopper } from 'lucide-react';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { getSiteName, pageTitle } from '@/lib/branding';
 
 export default function Error404({ status, message }) {
     const { settings } = usePage().props;
+    const siteName = getSiteName(settings);
     const [searchQuery, setSearchQuery] = useState('');
 
     const accentColor = settings?.primary_color || 'var(--accent-gold, #ff0000)';
@@ -17,12 +19,12 @@ export default function Error404({ status, message }) {
     };
 
     const formattedMessage = (!message || message.includes('No query results') || message.includes('NotFound'))
-        ? 'The CODE2WORK page, guide, or program you requested could not be located.'
+        ? `The ${siteName} page, guide, or program you requested could not be located.`
         : message;
 
     return (
         <PublicLayout>
-            <Head title="404 - Page Not Found | CODE2WORK" />
+            <Head title={pageTitle('404 - Page Not Found', settings)} />
 
             {/* Keyframe Animation & Mobile Responsiveness Styles */}
             <style>{`
@@ -253,7 +255,7 @@ export default function Error404({ status, message }) {
                     maxWidth: '820px'
                 }}>
                     {[
-                        { title: 'Return Home', desc: 'Back to CODE2WORK home', icon: Home, link: '/' },
+                        { title: 'Return Home', desc: `Back to ${siteName} home`, icon: Home, link: '/' },
                         { title: 'Programs', desc: 'Full Stack & Data Science', icon: Calendar, link: '/programs' },
                         { title: 'Contact Support', desc: 'Talk with an advisor', icon: Mail, link: '/contact' },
                         { title: 'Learning Resources', desc: 'Python, React, SQL & more', icon: Compass, link: '/learning-resources' },
