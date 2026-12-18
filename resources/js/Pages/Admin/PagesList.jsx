@@ -250,7 +250,7 @@ export default function PagesList({ pages, trashedPages }) {
                                     {headerPage.blocks_count > 0 ? `Custom Builder Active (${headerPage.blocks_count} block${headerPage.blocks_count === 1 ? '' : 's'})` : 'Using Default Simple Header'}
                                 </div>
                             </div>
-                            <div style={{ display: 'flex', gap: '0.45rem' }}>
+                            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                                 <Link href="/admin/menus" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                     <Sliders size={12} /> Menus
                                 </Link>
@@ -270,7 +270,7 @@ export default function PagesList({ pages, trashedPages }) {
                                     {footerPage.blocks_count > 0 ? `Custom Builder Active (${footerPage.blocks_count} block${footerPage.blocks_count === 1 ? '' : 's'})` : 'Using Default Academy Footer'}
                                 </div>
                             </div>
-                            <div style={{ display: 'flex', gap: '0.45rem' }}>
+                            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                                 <Link href="/admin/settings" className="btn btn-secondary btn-small">
                                     Settings
                                 </Link>
@@ -303,20 +303,20 @@ export default function PagesList({ pages, trashedPages }) {
                 </div>
 
                 {currentTab === 'active' && (
-                    <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 320px', justifyContent: 'flex-end', maxWidth: '100%' }}>
                         <input
                             type="text"
                             className="form-control"
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
                             placeholder="Filter pages or slugs..."
-                            style={{ width: '210px', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
+                            style={{ flex: '1 1 190px', minWidth: '150px', maxWidth: '240px', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
                         />
                         <select
                             className="form-control"
                             value={groupFilter}
                             onChange={e => setGroupFilter(e.target.value)}
-                            style={{ width: '175px', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
+                            style={{ flex: '1 1 175px', minWidth: '150px', maxWidth: '210px', padding: '0.45rem 0.75rem', fontSize: '0.84rem' }}
                         >
                             <option value="all">All Sitemap Groups</option>
                             <option value="core">Core &amp; Academy</option>
@@ -360,17 +360,17 @@ export default function PagesList({ pages, trashedPages }) {
                                             )}
                                         </td>
                                         <td>
-                                            <code style={{ color: 'var(--accent-gold)', background: 'var(--accent-gold-subtle)', padding: '0.2rem 0.55rem', borderRadius: '4px', fontSize: '0.8rem' }}>
+                                            <code style={{ display: 'inline-block', color: 'var(--accent-gold)', background: 'var(--accent-gold-subtle)', padding: '0.2rem 0.55rem', borderRadius: '4px', fontSize: '0.79rem', wordBreak: 'break-word' }}>
                                                 {p.slug === 'home' ? '/' : `/${p.slug}`}
                                             </code>
                                         </td>
-                                        <td>
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.22rem 0.65rem', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                                                <Layers size={12} style={{ color: 'var(--accent-gold)' }} />
+                                        <td style={{ whiteSpace: 'nowrap' }}>
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', padding: '0.22rem 0.65rem', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                                                <Layers size={12} style={{ color: 'var(--accent-gold)', flexShrink: 0 }} />
                                                 {p.blocks_count ?? 0} Sections
                                             </span>
                                         </td>
-                                        <td>
+                                        <td style={{ whiteSpace: 'nowrap' }}>
                                             <span className={`badge ${p.status === 'draft' ? 'badge-warning' : 'badge-success'}`} style={{ fontSize: '0.7rem', textTransform: 'uppercase' }}>
                                                 {p.status || 'published'}
                                             </span>
@@ -442,6 +442,7 @@ export default function PagesList({ pages, trashedPages }) {
                 </div>
             ) : (
                 <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                    <div style={{ overflowX: 'auto', width: '100%', WebkitOverflowScrolling: 'touch' }}>
                     <table className="admin-table">
                         <thead>
                             <tr>
@@ -503,6 +504,7 @@ export default function PagesList({ pages, trashedPages }) {
                             )}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             )}
         </AdminLayout>

@@ -7,7 +7,7 @@ import {
     Music, Calendar, MapPin, User, CheckCircle2, ArrowRight,
     ChevronRight, Clock, Mail, Phone, Share2, Heart, Sliders,
     Layers, Search, Plus, ExternalLink, X, ChevronDown, Check,
-    Quote, Tag, TrendingUp, Ticket, GraduationCap, BookOpen, Code2, FileCode2
+    Quote, Tag, TrendingUp, Ticket, GraduationCap, BookOpen, Code2, FileCode2, PlayCircle, Terminal
 } from 'lucide-react';
 
 function CourseEnrollModal({
@@ -165,7 +165,7 @@ function CourseEnrollModal({
                             {errors.name && <div style={{ color: 'var(--error)', fontSize: '0.76rem' }}>{errors.name}</div>}
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                        <div className="c2w-modal-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
                             <div>
                                 <label className="form-label">Email Address *</label>
                                 <input type="email" required className="form-control" value={data.email} onChange={e => setData('email', e.target.value)} placeholder="you@example.com" />
@@ -277,6 +277,9 @@ export default function BlockRenderer({
     events,
     courses,
     latestPosts,
+    instructors,
+    materials,
+    lmsStats,
     filters,
     contactForm,
     onSearchChange,
@@ -291,10 +294,11 @@ export default function BlockRenderer({
     const pageProps = usePage().props;
     const { settings, auth } = pageProps;
     const liveCourses = Array.isArray(courses) ? courses : (pageProps.courses || []);
-    const liveInstructors = Array.isArray(pageProps.instructors) ? pageProps.instructors : [];
+    const liveInstructors = Array.isArray(instructors) ? instructors : (Array.isArray(pageProps.instructors) ? pageProps.instructors : []);
     const livePosts = Array.isArray(latestPosts) ? latestPosts : (pageProps.latestPosts || []);
     const liveFeaturedEvents = Array.isArray(featuredEvents) ? featuredEvents : (pageProps.featuredEvents || []);
-    const liveMaterials = pageProps.materials || [];
+    const liveMaterials = Array.isArray(materials) ? materials : (pageProps.materials || []);
+    const liveLmsStats = lmsStats || pageProps.lmsStats || {};
     const liveSelectedCourse = pageProps.selectedCourse || null;
     const liveSectionSlug = pageProps.sectionSlug || null;
     const liveActiveTopic = pageProps.activeTopic || null;
@@ -304,6 +308,10 @@ export default function BlockRenderer({
 
     // Slide index state: key format: `${blockId}`
     const [slideIndices, setSlideIndices] = useState({});
+
+    // Interactive LMS Hero / Student Journey / Course Grid UI states
+    const [activeJourneySteps, setActiveJourneySteps] = useState({});
+    const [courseFilters, setCourseFilters] = useState({});
 
     // Interactive Course Details & Enrollment Inquiry Modal state
     const [enrollModal, setEnrollModal] = useState({
@@ -473,8 +481,41 @@ export default function BlockRenderer({
                     isBgDarkByLuminance = lum < 140;
                 }
 
+                const rawBgImgOpacity = styles.bg_image_opacity;
+                const resolvedBgImgOpacity = rawBgImgOpacity !== undefined && rawBgImgOpacity !== ''
+                    ? Math.min(1, Math.max(0, Number(rawBgImgOpacity) > 1 ? Number(rawBgImgOpacity) / 100 : Number(rawBgImgOpacity)))
+                    : 1;
+
+                const hasCustomOverlay = !!(
+                    (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent') ||
+                    styles.bg_overlay_image ||
+                    (styles.bg_overlay_opacity !== undefined && styles.bg_overlay_opacity !== '')
+                );
+                const rawOverlayOpacity = styles.bg_overlay_opacity;
+                const resolvedOverlayOpacity = rawOverlayOpacity !== undefined && rawOverlayOpacity !== ''
+                    ? Math.min(1, Math.max(0, Number(rawOverlayOpacity) > 1 ? Number(rawOverlayOpacity) / 100 : Number(rawOverlayOpacity)))
+                    : (styles.bg_image ? 0.62 : (hasCustomOverlay ? 0.55 : 0));
+
+                const resolvedOverlayColor = (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent')
+                    ? styles.bg_overlay_color
+                    : (styles.bg_image && !styles.bg_overlay_image && (!styles.bg_gradient || !/rgba?\(|hsla?\(/i.test(styles.bg_gradient)) ? '#0b1120' : 'transparent');
+
+                const isGradientTranslucent = !!(styles.bg_gradient && /rgba?\(|hsla?\(/i.test(styles.bg_gradient) && !/,\s*1\)/.test(styles.bg_gradient));
+                const resolvedOverlayBgImage = styles.bg_overlay_image
+                    ? `url(${styles.bg_overlay_image})`
+                    : (styles.bg_image && isGradientTranslucent ? styles.bg_gradient : 'none');
+
+                const hasBgOverlayLayer = Boolean(
+                    (styles.bg_image && resolvedOverlayOpacity > 0) ||
+                    (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent' && resolvedOverlayOpacity > 0) ||
+                    (styles.bg_overlay_image && resolvedOverlayOpacity > 0)
+                );
+
+                const resolvedBgImage = (!styles.bg_image && styles.bg_gradient) ? styles.bg_gradient : 'none';
+
                 const isDarkBg = !!(
                     styles.bg_image ||
+                    (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent' && resolvedOverlayOpacity >= 0.35) ||
                     (styles.bg_gradient && (styles.bg_gradient.includes('#1') || styles.bg_gradient.includes('#2') || styles.bg_gradient.includes('#0'))) ||
                     ['#161412', '#121210', '#161614', '#1a1a18', '#000000', '#111110', '#251f18', '#0e0c08', '#141412', '#161107', '#221c11', '#1c1712', '#1a1410'].includes(lowerBg) ||
                     isBgDarkByLuminance
@@ -485,7 +526,7 @@ export default function BlockRenderer({
                 const hasCustomTextColor = !!(styles.text_color && styles.text_color !== 'inherit');
                 const userTextColor = hasCustomTextColor ? styles.text_color : null;
 
-                const isDefaultTransparent = resolvedBgColor === 'transparent' && !styles.bg_image && !styles.bg_gradient;
+                const isDefaultTransparent = resolvedBgColor === 'transparent' && !styles.bg_image && !styles.bg_gradient && !hasCustomOverlay;
 
                 const resolvedTextColor = userTextColor
                     ? userTextColor
@@ -505,9 +546,25 @@ export default function BlockRenderer({
                     ? `${styles.bg_pos_x !== undefined ? styles.bg_pos_x : 50}% ${styles.bg_pos_y !== undefined ? styles.bg_pos_y : 50}%`
                     : (styles.bg_position || 'center');
 
+                const rawOpacity = styles.opacity;
+                const resolvedOpacity = rawOpacity !== undefined && rawOpacity !== ''
+                    ? Math.min(1, Math.max(0.05, Number(rawOpacity) > 1 ? Number(rawOpacity) / 100 : Number(rawOpacity)))
+                    : undefined;
+
+                const resolvedBackdropBlur = styles.backdrop_blur && Number(styles.backdrop_blur) > 0
+                    ? `blur(${Math.min(40, Math.max(0, parseInt(styles.backdrop_blur, 10) || 0))}px)`
+                    : undefined;
+
+                const rawCustomWidth = parseInt(styles.custom_width || 1200, 10);
+                const resolvedContainerWidth = styles.content_width === 'full_width'
+                    ? '100%'
+                    : styles.content_width === 'custom' && !Number.isNaN(rawCustomWidth)
+                        ? `${Math.max(400, Math.min(1920, rawCustomWidth))}px`
+                        : undefined;
+
                 const wrapperStyle = {
                     backgroundColor: resolvedBgColor,
-                    backgroundImage: styles.bg_gradient || (styles.bg_image ? `linear-gradient(180deg, rgba(14, 12, 10, 0.65) 0%, rgba(14, 12, 10, 0.85) 100%), url(${styles.bg_image})` : 'none'),
+                    backgroundImage: resolvedBgImage,
                     backgroundSize: styles.bg_size || 'cover',
                     backgroundPosition: resolvedBgPosition,
                     backgroundRepeat: styles.bg_repeat || 'no-repeat',
@@ -525,14 +582,23 @@ export default function BlockRenderer({
                     marginRight: formatCSSValue(styles.margin_right, undefined),
                     borderRadius: formatCSSValue(styles.border_radius, '0px'),
                     border: styles.border_style && styles.border_style !== 'none'
-                        ? `${formatCSSValue(styles.border_width, '1px')} ${styles.border_style} ${styles.border_color || '#e6e4df'}`
+                        ? `${formatCSSValue(styles.border_width, '1px')} ${styles.border_style} ${styles.border_color || 'var(--border-color, #e2e8f0)'}`
                         : 'none',
                     boxShadow: boxShadow,
                     textAlign: styles.align || 'left',
                     letterSpacing: styles.letter_spacing || undefined,
                     lineHeight: styles.line_height || undefined,
                     position: 'relative',
-                    overflow: 'hidden',
+                    overflow: styles.overflow === 'visible' ? 'visible' : 'hidden',
+                    opacity: resolvedOpacity,
+                    backdropFilter: resolvedBackdropBlur,
+                    WebkitBackdropFilter: resolvedBackdropBlur,
+                    ...(resolvedContainerWidth ? { '--block-container-width': resolvedContainerWidth } : {}),
+                    ...(styles.btn_bg_color && styles.btn_bg_color !== 'transparent' ? { '--btn-primary-bg': styles.btn_bg_color } : {}),
+                    ...(styles.btn_text_color && styles.btn_text_color !== 'inherit' ? { '--btn-primary-text': styles.btn_text_color } : {}),
+                    ...(styles.btn_radius !== undefined && styles.btn_radius !== '' ? { '--widget-btn-radius': `${parseInt(styles.btn_radius, 10) || 8}px` } : {}),
+                    ...(styles.card_bg_color && styles.card_bg_color !== 'transparent' ? { '--widget-card-bg': styles.card_bg_color } : {}),
+                    ...(styles.heading_color && styles.heading_color !== 'inherit' ? { '--widget-heading-color': styles.heading_color } : {}),
                     minHeight: minHeight,
                     display: minHeight !== 'auto' ? 'flex' : 'block',
                     flexDirection: 'column',
@@ -551,16 +617,19 @@ export default function BlockRenderer({
                     ? `animate-${advanced.animation}`
                     : '';
 
-                const hideDesktopClass = advanced.hide_desktop ? 'hide-desktop' : '';
-                const hideTabletClass = advanced.hide_tablet ? 'hide-tablet' : '';
-                const hideMobileClass = advanced.hide_mobile ? 'hide-mobile' : '';
+                const hideDesktopClass = (advanced.hide_desktop || styles.hide_desktop) ? 'hide-desktop' : '';
+                const hideTabletClass = (advanced.hide_tablet || styles.hide_tablet) ? 'hide-tablet' : '';
+                const hideMobileClass = (advanced.hide_mobile || styles.hide_mobile) ? 'hide-mobile' : '';
+
+                const widthClass = styles.content_width === 'full_width' ? 'widget-block-fullwidth' : '';
+                const hoverClass = ['lift', 'glow', 'scale'].includes(styles.hover_effect) ? `elem-hover-${styles.hover_effect}` : '';
 
                 const mobileLayoutClass = advanced.mobile_layout === 'horizontal_scroll' ? 'mobile-scroll-container' : advanced.mobile_layout === 'force_stack' ? 'mobile-force-stack' : advanced.mobile_layout === 'keep_grid' ? 'mobile-keep-grid' : '';
                 const mobileTextAlignClass = advanced.mobile_text_align === 'center' ? 'mobile-text-center' : advanced.mobile_text_align === 'left' ? 'mobile-text-left' : '';
                 const mobilePaddingClass = advanced.mobile_padding === 'compact' ? 'mobile-padding-compact' : advanced.mobile_padding === 'spacious' ? 'mobile-padding-spacious' : '';
 
                 const customClass = advanced.css_class || '';
-                const combinedClass = `widget-block-outer ${animationClass} ${hideDesktopClass} ${hideTabletClass} ${hideMobileClass} ${mobileLayoutClass} ${mobileTextAlignClass} ${mobilePaddingClass} ${customClass}`.replace(/\s+/g, ' ').trim();
+                const combinedClass = `widget-block-outer ${widthClass} ${hoverClass} ${animationClass} ${hideDesktopClass} ${hideTabletClass} ${hideMobileClass} ${mobileLayoutClass} ${mobileTextAlignClass} ${mobilePaddingClass} ${customClass}`.replace(/\s+/g, ' ').trim();
 
 
                 const renderInner = () => {
@@ -732,17 +801,43 @@ export default function BlockRenderer({
                                         lineHeight: 1.75,
                                         fontWeight: 300,
                                         color: hasBgImg ? 'rgba(255, 255, 255, 0.92)' : secondaryColor,
-                                        margin: styles.align === 'left' ? '0 0 2.5rem 0' : '0 auto 2.5rem auto',
+                                        margin: styles.align === 'left' ? '0 0 2.5rem 0' : styles.align === 'right' ? '0 0 2.5rem auto' : '0 auto 2.5rem auto',
                                         maxWidth: '780px',
                                         textShadow: hasBgImg ? '0 2px 12px rgba(0, 0, 0, 0.75)' : 'none'
                                     }}>
                                         {renderHTML(block.data.subtitle)}
                                     </div>
-                                    {block.data.cta_text && (
-                                        <Link href={block.data.cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                                            <span>{renderHTML(block.data.cta_text)}</span>
-                                            <ArrowRight size={16} />
-                                        </Link>
+                                    {(block.data.cta_text || block.data.secondary_cta_text) && (
+                                        <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', justifyContent: styles.align === 'left' ? 'flex-start' : styles.align === 'right' ? 'flex-end' : 'center' }}>
+                                            {block.data.cta_text && (
+                                                block.data.cta_action === 'enroll_modal' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => isPublic && openEnrollModal(liveSelectedCourse || liveCourses[0] || null)}
+                                                        className="btn btn-primary btn-shimmer hover-float c2w-widget-btn"
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}
+                                                    >
+                                                        <span>{renderHTML(block.data.cta_text)}</span>
+                                                        <ArrowRight size={16} />
+                                                    </button>
+                                                ) : block.data.cta_action === 'call' ? (
+                                                    <a href={`tel:${String(settings?.contact_phone || '+18005550248').replace(/[^0-9+]/g, '')}`} className="btn btn-primary btn-shimmer hover-float c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                                                        <span>{renderHTML(block.data.cta_text)}</span>
+                                                        <Phone size={16} />
+                                                    </a>
+                                                ) : (
+                                                    <Link href={block.data.cta_url || '#'} className="btn btn-primary btn-shimmer hover-float c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.65rem', padding: '0.9rem 2.2rem', fontSize: '0.85rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                                                        <span>{renderHTML(block.data.cta_text)}</span>
+                                                        <ArrowRight size={16} />
+                                                    </Link>
+                                                )
+                                            )}
+                                            {block.data.secondary_cta_text && (
+                                                <Link href={block.data.secondary_cta_url || '/contact'} className="btn btn-secondary c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', padding: '0.9rem 1.8rem', fontSize: '0.85rem' }}>
+                                                    <span>{renderHTML(block.data.secondary_cta_text)}</span>
+                                                </Link>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             );
@@ -755,7 +850,7 @@ export default function BlockRenderer({
                                         <div style={{ marginBottom: '1.5rem' }}>
                                             <h2 style={{ fontSize: '2.2rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: primaryColor, letterSpacing: '0.02em', position: 'relative', display: 'inline-block' }}>
                                                 {renderHTML(block.data.title)}
-                                                <div style={{ height: '3px', width: '50px', background: 'linear-gradient(90deg, #b8860b, transparent)', marginTop: '0.5rem', borderRadius: '2px' }} />
+                                                <div style={{ height: '3px', width: '50px', background: 'linear-gradient(90deg, var(--accent-gold), transparent)', marginTop: '0.5rem', borderRadius: '2px' }} />
                                             </h2>
                                         </div>
                                     )}
@@ -790,8 +885,8 @@ export default function BlockRenderer({
                                                         width: '50px',
                                                         height: '50px',
                                                         borderRadius: '12px',
-                                                        background: 'linear-gradient(135deg, #b8860b, #996e06)',
-                                                        color: '#ffffff',
+                                                        background: 'var(--btn-primary-bg, var(--brand-gradient, var(--accent-gold)))',
+                                                        color: 'var(--btn-primary-text, #ffffff)',
                                                         fontWeight: 900,
                                                         fontSize: '1.1rem',
                                                         display: 'flex',
@@ -820,7 +915,7 @@ export default function BlockRenderer({
                                     <div className="features-grid">
                                         {list.map((feat, idx) => (
                                             <div className="feature-card card hover-float" key={idx} style={{ position: 'relative', overflow: 'hidden' }}>
-                                                <div style={{ position: 'absolute', top: 0, right: 0, width: '80px', height: '80px', background: 'radial-gradient(circle at top right, rgba(184,134,11,0.12), transparent 70%)', pointerEvents: 'none' }} />
+                                                <div style={{ position: 'absolute', top: 0, right: 0, width: '80px', height: '80px', background: 'radial-gradient(circle at top right, var(--accent-gold-subtle), transparent 70%)', pointerEvents: 'none' }} />
                                                 <div className="feature-icon-wrapper">
                                                     {String(idx + 1).padStart(2, '0')}
                                                 </div>
@@ -856,21 +951,21 @@ export default function BlockRenderer({
                                                                 <span>CODE2WORK WORKSHOP</span>
                                                             </div>
                                                         )}
-                                                        <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: isDarkBlockBg ? '#161107' : 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${isDarkBlockBg ? '#3b3520' : 'rgba(184,134,11,0.3)'}`, padding: '0.3rem 0.7rem', borderRadius: '20px', fontSize: '0.72rem', color: 'var(--accent-gold, #b8860b)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
+                                                        <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: isDarkBlockBg ? '#0f172a' : 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${isDarkBlockBg ? 'var(--accent-soft-border)' : 'var(--accent-soft-border)'}`, padding: '0.3rem 0.7rem', borderRadius: '20px', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
                                                             <Calendar size={12} />
                                                             <span>{new Date(event.event_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
                                                         </div>
                                                     </div>
                                                     <div className="event-card-body">
                                                         <div className="event-card-meta">
-                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent-gold, #b8860b)' }}>
-                                                                <MapPin size={13} style={{ color: 'var(--accent-gold, #b8860b)' }} />
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent-gold)' }}>
+                                                                <MapPin size={13} style={{ color: 'var(--accent-gold)' }} />
                                                                 <span style={{ color: secondaryColor }}>{event.location}</span>
                                                             </span>
                                                         </div>
                                                         <h3 className="event-card-title" style={{ color: primaryColor }}>{event.title}</h3>
                                                         <p className="event-card-desc" style={{ color: secondaryColor }}>{event.description}</p>
-                                                        <Link href={`/events/${event.slug}`} className="event-card-link" style={{ color: 'var(--accent-gold, #b8860b)' }}>
+                                                        <Link href={`/events/${event.slug}`} className="event-card-link" style={{ color: 'var(--accent-gold)' }}>
                                                             <span>View Details</span>
                                                             <ArrowRight size={14} />
                                                         </Link>
@@ -1137,6 +1232,12 @@ export default function BlockRenderer({
                             const limit = parseInt(block.data?.limit || 6);
                             return (
                                 <div className="container">
+                                    {(block.data?.title || block.data?.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2rem' }}>
+                                            {block.data?.title && <h2 className="section-title">{block.data.title}</h2>}
+                                            {block.data?.subtitle && <p className="section-subtitle">{block.data.subtitle}</p>}
+                                        </div>
+                                    )}
                                     {/* Search Bar */}
                                     {showSearch && (
                                         <div className="search-wrapper">
@@ -1230,14 +1331,14 @@ export default function BlockRenderer({
                                                     <button
                                                         type="button"
                                                         onClick={() => handlePrevSlide(block.id, images.length)}
-                                                        style={{ position: 'absolute', top: '50%', left: '1.5rem', transform: 'translateY(-50%)', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', border: '1px solid rgba(184,134,11,0.3)', color: '#b8860b', width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                                        style={{ position: 'absolute', top: '50%', left: '1.5rem', transform: 'translateY(-50%)', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold)', width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                                                     >
                                                         &#9664;
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleNextSlide(block.id, images.length)}
-                                                        style={{ position: 'absolute', top: '50%', right: '1.5rem', transform: 'translateY(-50%)', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', border: '1px solid rgba(184,134,11,0.3)', color: '#b8860b', width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                                        style={{ position: 'absolute', top: '50%', right: '1.5rem', transform: 'translateY(-50%)', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold)', width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                                                     >
                                                         &#9654;
                                                     </button>
@@ -1251,7 +1352,7 @@ export default function BlockRenderer({
                             return (
                                 <div className="container">
                                     {block.data.title && <h2 className="section-title" style={{ textAlign: styles.align || 'center' }}>{block.data.title}</h2>}
-                                    <div className="gallery-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.25rem', marginTop: '2rem' }}>
+                                    <div className="gallery-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '1.25rem', marginTop: '2rem' }}>
                                         {images.map((img, idx) => (
                                             <div className="gallery-card hover-scale" key={idx} style={{ position: 'relative', height: '260px', borderRadius: '14px', overflow: 'hidden', border: '1px solid #e6e4df', background: '#ffffff', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
                                                 <img src={img.url || 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=600&auto=format&fit=crop'} alt={`Gallery Item ${idx}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1267,17 +1368,54 @@ export default function BlockRenderer({
                             );
 
                         case 'cta_banner': {
-                            const { title, text, cta_text, cta_url, secondary_cta_text, secondary_cta_url, badge_text, layout, image_url } = block.data || {};
+                            const { title, text, cta_text, cta_url, cta_action, secondary_cta_text, secondary_cta_url, badge_text, layout, image_url } = block.data || {};
+                            const hasOuterBgVisual = Boolean(styles.bg_image || styles.bg_overlay_image || (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent'));
+                            const ctaCardBackground = hasOuterBgVisual
+                                ? {
+                                    background: 'rgba(11, 17, 32, 0.34)',
+                                    backdropFilter: 'blur(6px)',
+                                    WebkitBackdropFilter: 'blur(6px)',
+                                }
+                                : {
+                                    background: styles.bg_gradient || 'var(--hero-surface)',
+                                };
+                            const renderPrimaryCtaButton = () => {
+                                if (!cta_text) return null;
+                                const btnClass = 'btn btn-primary btn-shimmer hover-float c2w-widget-btn';
+                                const btnInline = { display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 2rem', fontSize: '0.95rem' };
+                                if (cta_action === 'enroll_modal') {
+                                    return (
+                                        <button type="button" onClick={() => isPublic && openEnrollModal(liveSelectedCourse || liveCourses[0] || null)} className={btnClass} style={btnInline}>
+                                            <GraduationCap size={18} />
+                                            <span>{cta_text}</span>
+                                        </button>
+                                    );
+                                }
+                                if (cta_action === 'call') {
+                                    return (
+                                        <a href={`tel:${String(settings?.contact_phone || '+18005550248').replace(/[^0-9+]/g, '')}`} className={btnClass} style={btnInline}>
+                                            <Phone size={18} />
+                                            <span>{cta_text}</span>
+                                        </a>
+                                    );
+                                }
+                                return (
+                                    <Link href={cta_url || '#'} className={btnClass} style={btnInline}>
+                                        <span>{cta_text}</span>
+                                        <ArrowRight size={18} />
+                                    </Link>
+                                );
+                            };
 
                             if (layout === 'split_hero') {
                                 return (
                                     <div className="container">
-                                        <div style={{
+                                        <div className="cta-split-grid cta-banner-card" style={{
                                             position: 'relative',
                                             borderRadius: '24px',
                                             padding: '3.5rem 3rem',
-                                            background: styles.bg_gradient || 'linear-gradient(135deg, #161412 0%, #251f18 100%)',
-                                            border: '1px solid rgba(184,134,11,0.35)',
+                                            ...ctaCardBackground,
+                                            border: '1px solid var(--accent-soft-border)',
                                             boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
                                             display: 'grid',
                                             gridTemplateColumns: '1.2fr 1fr',
@@ -1287,27 +1425,22 @@ export default function BlockRenderer({
                                         }}>
                                             <div style={{ position: 'relative', zIndex: 2 }}>
                                                 {badge_text && (
-                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.9rem', borderRadius: '20px', background: 'rgba(184,134,11,0.2)', border: '1px solid #b8860b', color: '#ffffff', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem' }}>
-                                                        <Sparkles size={13} color="#b8860b" /> {badge_text}
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.9rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: '#ffffff', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem' }}>
+                                                        <Sparkles size={13} color="var(--accent-gold-bright)" /> {badge_text}
                                                     </div>
                                                 )}
-                                                <h2 style={{ fontSize: '2.4rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#ffffff', marginBottom: '1rem', lineHeight: 1.2, textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>{renderHTML(title || 'Elevate Your Next Gala')}</h2>
+                                                <h2 style={{ fontSize: '2.4rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#ffffff', marginBottom: '1rem', lineHeight: 1.2, textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>{renderHTML(title || 'Launch Your Engineering Career')}</h2>
                                                 <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.05rem', lineHeight: 1.7, marginBottom: '2rem' }}>{renderHTML(text || 'Partner with CODE2WORK for career-ready engineering skills, mentor code reviews, and job placement support.')}</div>
                                                 <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                                                    {cta_text && (
-                                                        <Link href={cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 2rem', fontSize: '0.95rem' }}>
-                                                            <span>{cta_text}</span>
-                                                            <ArrowRight size={18} />
-                                                        </Link>
-                                                    )}
+                                                    {renderPrimaryCtaButton()}
                                                     {secondary_cta_text && (
-                                                        <Link href={secondary_cta_url || '#'} className="btn btn-secondary hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 1.8rem', fontSize: '0.95rem', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
+                                                        <Link href={secondary_cta_url || '#'} className="btn btn-secondary hover-float c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 1.8rem', fontSize: '0.95rem', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
                                                             <span>{secondary_cta_text}</span>
                                                         </Link>
                                                     )}
                                                 </div>
                                             </div>
-                                            <div className="hover-float" style={{ position: 'relative', height: '320px', borderRadius: '16px', overflow: 'hidden', border: '1px solid rgba(184,134,11,0.4)', boxShadow: '0 15px 40px rgba(0,0,0,0.3)' }}>
+                                            <div className="hover-float" style={{ position: 'relative', height: '320px', borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--accent-soft-border)', boxShadow: '0 15px 40px rgba(0,0,0,0.3)' }}>
                                                 <img src={image_url || 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80'} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                             </div>
                                         </div>
@@ -1317,33 +1450,28 @@ export default function BlockRenderer({
 
                             return (
                                 <div className="container">
-                                    <div style={{
+                                    <div className="cta-banner-card" style={{
                                         position: 'relative',
                                         borderRadius: '20px',
                                         padding: '4rem 2.5rem',
-                                        background: styles.bg_gradient || 'linear-gradient(135deg, #1a1a18 0%, #2c2a24 100%)',
-                                        border: '1px solid rgba(184,134,11,0.3)',
+                                        ...ctaCardBackground,
+                                        border: '1px solid var(--accent-soft-border)',
                                         boxShadow: '0 20px 50px rgba(0,0,0,0.12)',
                                         textAlign: styles.align || 'center',
                                         overflow: 'hidden'
                                     }}>
-                                        <div className="float-gentle" style={{ position: 'absolute', top: '-50%', left: '-20%', width: '300px', height: '300px', background: 'radial-gradient(circle, rgba(184,134,11,0.25), transparent 70%)', pointerEvents: 'none' }} />
+                                        <div className="float-gentle" style={{ position: 'absolute', top: '-50%', left: '-20%', width: '300px', height: '300px', background: 'radial-gradient(circle, var(--accent-gold-subtle), transparent 70%)', pointerEvents: 'none' }} />
                                         {badge_text && (
-                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.9rem', borderRadius: '20px', background: 'rgba(184,134,11,0.2)', border: '1px solid #b8860b', color: '#ffffff', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem' }}>
-                                                <Sparkles size={13} color="#b8860b" /> {badge_text}
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.9rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: '#ffffff', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1.25rem' }}>
+                                                <Sparkles size={13} color="var(--accent-gold-bright)" /> {badge_text}
                                             </div>
                                         )}
                                         <h2 style={{ fontSize: '2.2rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: '#fff', marginBottom: '1rem', letterSpacing: '0.02em' }}>{renderHTML(block.data.title)}</h2>
                                         <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.1rem', maxWidth: '650px', margin: styles.align === 'left' ? '0 0 2rem 0' : '0 auto 2rem auto', lineHeight: 1.7 }}>{renderHTML(block.data.text)}</div>
                                         <div style={{ display: 'flex', gap: '1rem', justifyContent: styles.align === 'left' ? 'flex-start' : 'center', flexWrap: 'wrap' }}>
-                                            {block.data.cta_text && (
-                                                <Link href={block.data.cta_url || '#'} className="btn btn-primary btn-shimmer hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 2.2rem', fontSize: '1rem' }}>
-                                                    <span>{block.data.cta_text}</span>
-                                                    <ArrowRight size={18} />
-                                                </Link>
-                                            )}
+                                            {renderPrimaryCtaButton()}
                                             {secondary_cta_text && (
-                                                <Link href={secondary_cta_url || '#'} className="btn btn-secondary hover-float" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 1.8rem', fontSize: '1rem', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
+                                                <Link href={secondary_cta_url || '#'} className="btn btn-secondary hover-float c2w-widget-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '0.85rem 1.8rem', fontSize: '1rem', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
                                                     <span>{secondary_cta_text}</span>
                                                 </Link>
                                             )}
@@ -1364,37 +1492,37 @@ export default function BlockRenderer({
                                                 className="hover-float"
                                                 style={{
                                                     position: 'relative',
-                                                    background: '#ffffff',
-                                                    border: plan.highlighted ? '2px solid #b8860b' : '1px solid #e6e4df',
+                                                    background: 'var(--bg-card)',
+                                                    border: plan.highlighted ? '2px solid var(--accent-gold)' : '1px solid var(--border-color)',
                                                     borderRadius: '18px',
                                                     padding: '2.5rem 2rem',
                                                     display: 'flex',
                                                     flexDirection: 'column',
                                                     justifyContent: 'space-between',
-                                                    boxShadow: plan.highlighted ? '0 20px 45px -5px rgba(184,134,11,0.2)' : '0 10px 30px -5px rgba(0,0,0,0.04)',
+                                                    boxShadow: plan.highlighted ? '0 20px 45px -5px var(--accent-gold-subtle)' : '0 10px 30px -5px rgba(0,0,0,0.04)',
                                                     transition: 'all 0.3s ease'
                                                 }}
                                             >
                                                 {plan.highlighted && (
-                                                    <div className="pulse-badge" style={{ position: 'absolute', top: '-14px', left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg, #b8860b, #996e06)', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, padding: '0.3rem 1rem', borderRadius: '20px', letterSpacing: '0.08em', textTransform: 'uppercase', boxShadow: '0 4px 12px rgba(184,134,11,0.35)' }}>
+                                                    <div className="pulse-badge" style={{ position: 'absolute', top: '-14px', left: '50%', transform: 'translateX(-50%)', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', fontSize: '0.72rem', fontWeight: 800, padding: '0.3rem 1rem', borderRadius: '20px', letterSpacing: '0.08em', textTransform: 'uppercase', boxShadow: '0 4px 12px var(--accent-soft-border)' }}>
                                                         Most Popular
                                                     </div>
                                                 )}
                                                 <div>
-                                                    <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: plan.highlighted ? '#b8860b' : '#1a1a18', marginBottom: '0.75rem', fontFamily: 'var(--font-title)' }}>{plan.tier}</h3>
-                                                    <div style={{ fontSize: '2.5rem', fontWeight: 800, color: '#1a1a18', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>{plan.price}</div>
-                                                    <div style={{ height: '1px', background: '#e6e4df', marginBottom: '1.5rem' }} />
+                                                    <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: plan.highlighted ? 'var(--accent-gold)' : 'var(--text-primary)', marginBottom: '0.75rem', fontFamily: 'var(--font-title)' }}>{plan.tier}</h3>
+                                                    <div style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>{plan.price}</div>
+                                                    <div style={{ height: '1px', background: 'var(--border-color)', marginBottom: '1.5rem' }} />
                                                     <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 2rem 0', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                                                         {plan.features && plan.features.map((feat, featIdx) => (
-                                                            <li key={featIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', fontSize: '0.9rem', color: '#555550' }}>
-                                                                <CheckCircle2 size={16} style={{ color: '#b8860b', flexShrink: 0 }} />
+                                                            <li key={featIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                                                                <CheckCircle2 size={16} style={{ color: 'var(--accent-gold)', flexShrink: 0 }} />
                                                                 <span>{feat}</span>
                                                             </li>
                                                         ))}
                                                     </ul>
                                                 </div>
-                                                <Link href="/contact" className={plan.highlighted ? "btn btn-primary btn-shimmer" : "btn btn-secondary"} style={{ width: '100%', textAlign: 'center', padding: '0.8rem 1rem' }}>
-                                                    Select Plan
+                                                <Link href={plan.cta_url || '/contact'} className={plan.highlighted ? "btn btn-primary btn-shimmer c2w-widget-btn" : "btn btn-secondary c2w-widget-btn"} style={{ width: '100%', textAlign: 'center', padding: '0.8rem 1rem' }}>
+                                                    {plan.cta_text || 'Select Plan'}
                                                 </Link>
                                             </div>
                                         ))}
@@ -1406,27 +1534,27 @@ export default function BlockRenderer({
                             return (
                                 <div className="container">
                                     {block.data.title && <h2 className="section-title" style={{ textAlign: 'center' }}>{renderHTML(block.data.title)}</h2>}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.75rem', marginTop: '2.5rem' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.75rem', marginTop: '2.5rem' }}>
                                         {block.data.testimonials && block.data.testimonials.map((t, idx) => (
-                                            <div key={idx} className="hover-float" style={{ background: '#ffffff', border: '1px solid #e6e4df', borderRadius: '16px', padding: '2rem', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)' }}>
+                                            <div key={idx} className="hover-float" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '2rem', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)' }}>
                                                 <div>
-                                                    <Quote size={28} style={{ color: '#b8860b', opacity: 0.7, marginBottom: '0.5rem' }} />
-                                                    <div style={{ display: 'flex', gap: '3px', marginBottom: '1rem', color: '#b8860b' }}>
+                                                    <Quote size={28} style={{ color: 'var(--accent-gold)', opacity: 0.78, marginBottom: '0.5rem' }} />
+                                                    <div style={{ display: 'flex', gap: '3px', marginBottom: '1rem', color: 'var(--accent-gold)' }}>
                                                         {Array.from({ length: parseInt(t.rating || 5) }).map((_, sIdx) => (
                                                             <svg key={sIdx} width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" style={{ display: 'inline-block' }}>
                                                                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
                                                             </svg>
                                                         ))}
                                                     </div>
-                                                    <div style={{ fontSize: '0.98rem', color: '#333330', lineHeight: 1.7, fontStyle: 'italic', marginBottom: '1.5rem' }}>{renderHTML(t.quote)}</div>
+                                                    <div style={{ fontSize: '0.98rem', color: 'var(--text-primary)', lineHeight: 1.7, fontStyle: 'italic', marginBottom: '1.5rem' }}>{renderHTML(t.quote)}</div>
                                                 </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', paddingTop: '1rem', borderTop: '1px solid #e6e4df' }}>
-                                                    <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'linear-gradient(135deg, #b8860b, #996e06)', color: '#ffffff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', boxShadow: '0 4px 10px rgba(184,134,11,0.25)' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+                                                    <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'var(--btn-primary-bg, var(--brand-gradient, var(--accent-gold)))', color: 'var(--btn-primary-text, #ffffff)', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0, boxShadow: '0 4px 10px var(--accent-soft-border)' }}>
                                                         {t.author ? t.author.charAt(0) : 'U'}
                                                     </div>
                                                     <div>
-                                                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1a1a18', margin: 0 }}>{renderHTML(t.author)}</h4>
-                                                        <div style={{ fontSize: '0.8rem', color: '#666' }}>{renderHTML(t.position)}</div>
+                                                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{renderHTML(t.author)}</h4>
+                                                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{renderHTML(t.position)}</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1690,17 +1818,17 @@ export default function BlockRenderer({
 
                                         <div className="container" style={{ position: 'relative', zIndex: 3, paddingTop: '7rem', paddingBottom: '7rem' }}>
                                             <div style={{ maxWidth: '640px' }}>
-                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(177,97,67,0.2)', border: '1px solid #b16143', padding: '0.4rem 1rem', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700, color: '#D6C29A', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '1.5rem' }}>
-                                                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#b16143', display: 'inline-block' }} />
-                                                    LIVE 4K PROJECTION SHOWCASE
+                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', padding: '0.4rem 1rem', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold-bright)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '1.5rem' }}>
+                                                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-gold)', display: 'inline-block' }} />
+                                                    LIVE HYBRID LMS SHOWCASE
                                                 </div>
 
                                                 <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 6vw, 4.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: '#ffffff', margin: '0 0 1rem' }}>
-                                                    {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                                    {renderHTML(activeSlide.title || 'Code. Build. Get Hired.')}
                                                 </h1>
 
                                                 <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1.02rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.85)', marginBottom: '2.5rem', fontWeight: 300 }}>
-                                                    {renderHTML(activeSlide.subtitle || 'Experience 360° projection mapping, spatial audio arrays, and architectural staging for global brands.')}
+                                                    {renderHTML(activeSlide.subtitle || 'Master Full Stack engineering & Data Science with live mentor reviews, GitHub workflows, and career coaching.')}
                                                 </p>
 
                                                 <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1712,7 +1840,7 @@ export default function BlockRenderer({
                                                     )}
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#ffffff', cursor: 'pointer', background: 'rgba(255,255,255,0.1)', padding: '0.6rem 1.2rem', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.2)', backdropFilter: 'blur(10px)' }}>
                                                         <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', paddingLeft: '2px' }}>▶</div>
-                                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Watch Showreel (2:45)</span>
+                                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Explore Cohort Walkthrough</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1731,14 +1859,14 @@ export default function BlockRenderer({
                                             <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center' }}>
                                                 <div>
                                                     <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '1rem' }}>
-                                                        MASTERCLASS PRODUCTION
+                                                        CODE2WORK ACADEMY
                                                     </span>
                                                     <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2.8rem, 5.5vw, 4.8rem)', fontWeight: 400, fontStyle: 'italic', lineHeight: 1.08, color: '#ffffff', margin: '0 0 1rem' }}>
-                                                        {renderHTML(activeSlide.title || 'Visuals That Elevate')}
+                                                        {renderHTML(activeSlide.title || 'Build Production Software')}
                                                     </h1>
                                                     <div style={{ width: '50px', height: '2px', background: 'var(--accent-gold)', marginBottom: '1.5rem' }} />
                                                     <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '1rem', lineHeight: 1.8, color: 'rgba(252,251,250,0.8)', marginBottom: '2rem' }}>
-                                                        {renderHTML(activeSlide.subtitle || 'Engineering multi-sensory atmospheres across stadiums, galas, and luxury brand summits.')}
+                                                        {renderHTML(activeSlide.subtitle || 'Cohort-based engineering training with interactive lessons, mentor code reviews, and verified completion credentials.')}
                                                     </p>
 
                                                     <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
@@ -1969,6 +2097,7 @@ export default function BlockRenderer({
                                 label, url, size, variant, align,
                                 action_type, course_id, course_slug,
                                 modal_title, modal_subtitle, phone, icon,
+                                btn_bg_color, btn_text_color, border_radius, full_width, open_new_tab,
                             } = block.data || {};
                             const paddingMap = { small: '0.5rem 1.2rem', medium: '0.8rem 1.8rem', large: '1.05rem 2.5rem' };
                             const fontSizeMap = { small: '0.82rem', medium: '0.95rem', large: '1.1rem' };
@@ -1979,25 +2108,33 @@ export default function BlockRenderer({
                             const IconComp = icon === 'GraduationCap'
                                 ? GraduationCap
                                 : icon === 'Phone'
-                                ? Phone
-                                : icon === 'Mail'
-                                ? Mail
-                                : ArrowRight;
+                                    ? Phone
+                                    : icon === 'Mail'
+                                        ? Mail
+                                        : ArrowRight;
+
+                            const customBg = (btn_bg_color && btn_bg_color !== 'transparent') ? btn_bg_color : 'var(--btn-primary-bg, var(--accent-gold))';
+                            const customText = (btn_text_color && btn_text_color !== 'inherit') ? btn_text_color : 'var(--btn-primary-text, #ffffff)';
+                            const customRadius = border_radius !== undefined && border_radius !== ''
+                                ? `${parseInt(border_radius, 10) || 8}px`
+                                : (styles.btn_radius !== undefined && styles.btn_radius !== '' ? `${parseInt(styles.btn_radius, 10) || 8}px` : '8px');
 
                             const btnStyle = {
-                                display: 'inline-flex',
+                                display: full_width ? 'flex' : 'inline-flex',
+                                width: full_width ? '100%' : 'auto',
+                                justifyContent: 'center',
                                 alignItems: 'center',
                                 gap: '0.5rem',
                                 padding: paddingMap[size] || paddingMap.medium,
                                 fontSize: fontSizeMap[size] || fontSizeMap.medium,
                                 fontWeight: 700,
-                                borderRadius: '8px',
+                                borderRadius: customRadius,
                                 textDecoration: 'none',
                                 transition: 'all 0.25s ease',
                                 cursor: 'pointer',
-                                backgroundColor: isGhost ? 'transparent' : isOutline ? 'transparent' : 'var(--btn-primary-bg, var(--accent-gold))',
-                                color: isGhost ? 'var(--accent-gold)' : isOutline ? 'var(--accent-gold)' : 'var(--btn-primary-text, #ffffff)',
-                                border: isGhost ? 'none' : isOutline ? '2px solid var(--accent-gold)' : 'none',
+                                backgroundColor: isGhost ? 'transparent' : isOutline ? 'transparent' : customBg,
+                                color: isGhost ? (btn_bg_color || 'var(--accent-gold)') : isOutline ? (btn_bg_color || 'var(--accent-gold)') : customText,
+                                border: isGhost ? 'none' : isOutline ? `2px solid ${btn_bg_color || 'var(--accent-gold)'}` : 'none',
                                 boxShadow: !isGhost && !isOutline ? '0 8px 22px rgba(15, 23, 42, 0.18)' : 'none',
                             };
 
@@ -2021,7 +2158,7 @@ export default function BlockRenderer({
                                                     phone,
                                                 });
                                             }}
-                                            className="btn-shimmer hover-float"
+                                            className="btn-shimmer hover-float c2w-widget-btn"
                                             style={btnStyle}
                                         >
                                             <IconComp size={16} />
@@ -2035,7 +2172,7 @@ export default function BlockRenderer({
                                 const telNum = String(phone || settings?.contact_phone || '+18005550248').replace(/[^0-9+]/g, '');
                                 return (
                                     <div className="container" style={{ textAlign: align || 'center' }}>
-                                        <a href={`tel:${telNum}`} className="btn-shimmer hover-float" style={btnStyle}>
+                                        <a href={`tel:${telNum}`} className="btn-shimmer hover-float c2w-widget-btn" style={btnStyle}>
                                             <Phone size={16} />
                                             <span>{label || `Call Admissions: ${phone || settings?.contact_phone || '+1 (800) 555-0248'}`}</span>
                                         </a>
@@ -2047,7 +2184,9 @@ export default function BlockRenderer({
                                 <div className="container" style={{ textAlign: align || 'center' }}>
                                     <Link
                                         href={url || '#'}
-                                        className="btn-shimmer hover-float"
+                                        target={open_new_tab ? '_blank' : undefined}
+                                        rel={open_new_tab ? 'noopener noreferrer' : undefined}
+                                        className="btn-shimmer hover-float c2w-widget-btn"
                                         style={btnStyle}
                                     >
                                         <span>{label || 'Click Here'}</span>
@@ -2105,9 +2244,9 @@ export default function BlockRenderer({
                                             width: '54px',
                                             height: '54px',
                                             borderRadius: '14px',
-                                            background: 'rgba(184,134,11,0.1)',
-                                            border: '1px solid rgba(184,134,11,0.25)',
-                                            color: '#b8860b',
+                                            background: 'var(--accent-gold-subtle)',
+                                            border: '1px solid var(--accent-soft-border)',
+                                            color: 'var(--accent-gold)',
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
@@ -2115,8 +2254,8 @@ export default function BlockRenderer({
                                         }}>
                                             <IconComponent size={26} />
                                         </div>
-                                        {title && <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1a1a18', marginBottom: '0.65rem', fontFamily: 'var(--font-title)' }}>{renderHTML(title)}</h3>}
-                                        {text && <div style={{ color: 'var(--text-secondary, #555550)', fontSize: '0.92rem', lineHeight: 1.65, margin: 0 }}>{renderHTML(text)}</div>}
+                                        {title && <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.65rem', fontFamily: 'var(--font-title)' }}>{renderHTML(title)}</h3>}
+                                        {text && <div style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.65, margin: 0 }}>{renderHTML(text)}</div>}
                                     </div>
                                 </div>
                             );
@@ -2149,7 +2288,7 @@ export default function BlockRenderer({
 
                             return (
                                 <div className="container" style={{ maxWidth: '850px' }}>
-                                    <div style={{ display: 'flex', gap: '0.65rem', paddingBottom: '0.5rem', marginBottom: '1.75rem', overflowX: 'auto', borderBottom: '1px solid #e6e4df' }}>
+                                    <div style={{ display: 'flex', gap: '0.65rem', paddingBottom: '0.5rem', marginBottom: '1.75rem', overflowX: 'auto', borderBottom: '1px solid var(--border-color)' }}>
                                         {tabs.map((tab, tIdx) => (
                                             <button
                                                 key={tIdx}
@@ -2158,22 +2297,22 @@ export default function BlockRenderer({
                                                 style={{
                                                     padding: '0.65rem 1.4rem',
                                                     borderRadius: '20px',
-                                                    background: tIdx === activeIdx ? 'linear-gradient(135deg, #b8860b, #996e06)' : '#f4f3ef',
-                                                    border: tIdx === activeIdx ? 'none' : '1px solid #e6e4df',
-                                                    color: tIdx === activeIdx ? '#ffffff' : '#555550',
+                                                    background: tIdx === activeIdx ? 'var(--btn-primary-bg, var(--accent-gold))' : 'var(--bg-secondary)',
+                                                    border: tIdx === activeIdx ? 'none' : '1px solid var(--border-color)',
+                                                    color: tIdx === activeIdx ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-secondary)',
                                                     fontWeight: 700,
                                                     fontSize: '0.88rem',
                                                     cursor: 'pointer',
                                                     transition: 'all 0.25s ease',
                                                     whiteSpace: 'nowrap',
-                                                    boxShadow: tIdx === activeIdx ? '0 4px 12px rgba(184,134,11,0.25)' : 'none'
+                                                    boxShadow: tIdx === activeIdx ? '0 4px 12px var(--accent-soft-border)' : 'none'
                                                 }}
                                             >
                                                 {tab.label}
                                             </button>
                                         ))}
                                     </div>
-                                    <div className="tab-content-anim" key={activeIdx} style={{ background: '#ffffff', border: '1px solid #e6e4df', borderRadius: '16px', padding: '2.2rem', fontSize: '1rem', lineHeight: 1.8, color: '#333330', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)' }}>
+                                    <div className="tab-content-anim" key={activeIdx} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '2.2rem', fontSize: '1rem', lineHeight: 1.8, color: 'var(--text-primary)', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)' }}>
                                         {renderHTML(activeTab.content)}
                                     </div>
                                 </div>
@@ -2185,8 +2324,8 @@ export default function BlockRenderer({
                             return (
                                 <div className="container" style={{ textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }}>
                                     <div className="hover-float" style={{
-                                        background: 'linear-gradient(135deg, #ffffff 0%, #fcfbfa 100%)',
-                                        border: '1px solid rgba(184,134,11,0.25)',
+                                        background: 'var(--bg-card)',
+                                        border: '1px solid var(--accent-soft-border)',
                                         borderRadius: '16px',
                                         padding: '1.5rem 1.15rem',
                                         display: 'flex',
@@ -2196,14 +2335,14 @@ export default function BlockRenderer({
                                         minHeight: '160px',
                                         height: '100%',
                                         width: '100%',
-                                        boxShadow: '0 10px 28px -6px rgba(184,134,11,0.07), 0 2px 5px rgba(0,0,0,0.02)',
+                                        boxShadow: '0 10px 28px -6px var(--accent-gold-subtle), 0 2px 5px rgba(0,0,0,0.02)',
                                         transition: 'all 0.3s ease',
                                         boxSizing: 'border-box'
                                     }}>
                                         <div style={{
                                             fontSize: 'clamp(2rem, 3.5vw, 2.8rem)',
                                             fontWeight: 800,
-                                            color: '#b8860b',
+                                            color: 'var(--accent-gold)',
                                             lineHeight: 1,
                                             marginBottom: '0.4rem',
                                             fontFamily: 'var(--font-title)',
@@ -2211,8 +2350,8 @@ export default function BlockRenderer({
                                         }}>
                                             {prefix || ''}{end_number || 0}{suffix || ''}
                                         </div>
-                                        {title && <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#1a1a18', marginBottom: '0.25rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{title}</h4>}
-                                        {description && <p style={{ fontSize: '0.78rem', color: '#666660', margin: 0, fontWeight: 500, lineHeight: 1.35 }}>{description}</p>}
+                                        {title && <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.25rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{title}</h4>}
+                                        {description && <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: 0, fontWeight: 500, lineHeight: 1.35 }}>{description}</p>}
                                     </div>
                                 </div>
                             );
@@ -2293,10 +2432,10 @@ export default function BlockRenderer({
                         case 'event_schedule_timeline': {
                             const { title, subtitle, items, layout } = block.data || {};
                             const timelineItems = items || [
-                                { time: '09:00 AM', title: 'Registration & Cohort Kickoff', speaker: 'CODE2WORK Mentor Team', location: 'Main Studio', tag: 'Kickoff' },
-                                { time: '11:00 AM', title: 'Immersive Projection Mapping Keynote', speaker: 'Marcus Delacroix', location: 'Stage Alpha', tag: 'Keynote' },
-                                { time: '02:30 PM', title: 'Spatial Audio & Live Sound Showcase', speaker: 'Dr. Priya Nair', location: 'Dome Theater', tag: 'Workshop' },
-                                { time: '07:00 PM', title: 'VIP Black-Tie Dinner & Award Ceremony', speaker: 'Isabella Fontaine', location: 'Skyline Ballroom', tag: 'Evening Gala' },
+                                { time: '09:00 AM', title: 'Cohort Onboarding & Environment Setup', speaker: 'CODE2WORK Mentor Team', location: 'Virtual Cohort Room', tag: 'Kickoff' },
+                                { time: '11:00 AM', title: 'Full Stack API & Database Architecture Clinic', speaker: 'Rohan Kulkarni', location: 'Live Lab Room', tag: 'Workshop' },
+                                { time: '02:30 PM', title: 'Python & Machine Learning Pipeline Sprint', speaker: 'Dr. Maya Lin', location: 'Data Sandbox', tag: 'Lab' },
+                                { time: '05:30 PM', title: 'Live Code Review & Capstone Demo Showcase', speaker: 'Sofia Alvarez & Panel', location: 'Demo Hall', tag: 'Showcase' },
                             ];
 
                             if (layout === 'grid') {
@@ -2318,16 +2457,16 @@ export default function BlockRenderer({
                                                 }}>
                                                     <div>
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'rgba(184,134,11,0.1)', color: '#b8860b', padding: '0.3rem 0.75rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 700 }}>
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', padding: '0.3rem 0.75rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 700 }}>
                                                                 <Clock size={12} />
                                                                 {item.time}
                                                             </span>
-                                                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#b8860b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{item.tag}</span>
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{item.tag}</span>
                                                         </div>
-                                                        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.65rem', fontFamily: 'var(--font-title)', lineHeight: 1.35 }}>{item.title}</h3>
-                                                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #666)', marginBottom: '0.4rem' }}>Host: {item.speaker}</div>
+                                                        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.65rem', fontFamily: 'var(--font-title)', lineHeight: 1.35 }}>{item.title}</h3>
+                                                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>Host: {item.speaker}</div>
                                                     </div>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#b8860b', fontSize: '0.82rem', fontWeight: 600, marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-color, #e6e4df)' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent-gold)', fontSize: '0.82rem', fontWeight: 600, marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-color)' }}>
                                                         <MapPin size={13} />
                                                         <span>{item.location}</span>
                                                     </div>
@@ -2342,13 +2481,13 @@ export default function BlockRenderer({
                                 <div className="container" style={{ maxWidth: '900px' }}>
                                     {title && <h2 className="section-title" style={{ textAlign: 'center' }}>{title}</h2>}
                                     {subtitle && <p className="section-subtitle" style={{ textAlign: 'center' }}>{subtitle}</p>}
-                                    <div style={{ position: 'relative', marginTop: '3rem', paddingLeft: '1.5rem', borderLeft: '2px solid rgba(184,134,11,0.3)' }}>
+                                    <div style={{ position: 'relative', marginTop: '3rem', paddingLeft: '1.5rem', borderLeft: '2px solid var(--accent-soft-border)' }}>
                                         {timelineItems.map((item, tIdx) => (
                                             <div key={tIdx} className="hover-float" style={{
                                                 position: 'relative',
                                                 marginBottom: '2rem',
-                                                background: 'var(--bg-card, #ffffff)',
-                                                border: '1px solid var(--border-color, #e6e4df)',
+                                                background: 'var(--bg-card)',
+                                                border: '1px solid var(--border-color)',
                                                 borderRadius: '16px',
                                                 padding: '1.75rem 2rem',
                                                 boxShadow: '0 10px 30px -5px rgba(0,0,0,0.04)',
@@ -2361,9 +2500,9 @@ export default function BlockRenderer({
                                                     width: '16px',
                                                     height: '16px',
                                                     borderRadius: '50%',
-                                                    background: '#b8860b',
-                                                    border: '3px solid var(--bg-card, #ffffff)',
-                                                    boxShadow: '0 0 0 4px rgba(184,134,11,0.2)'
+                                                    background: 'var(--accent-gold)',
+                                                    border: '3px solid var(--bg-card)',
+                                                    boxShadow: '0 0 0 4px var(--accent-gold-subtle)'
                                                 }} />
                                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
                                                     <span
@@ -2373,20 +2512,20 @@ export default function BlockRenderer({
                                                             }
                                                         }}
                                                         title="Click to copy time chip"
-                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(184,134,11,0.1)', color: '#b8860b', padding: '0.35rem 0.85rem', borderRadius: '20px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', userSelect: 'all' }}
+                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', padding: '0.35rem 0.85rem', borderRadius: '20px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', userSelect: 'all' }}
                                                     >
                                                         <Clock size={13} />
                                                         {item.time}
                                                     </span>
-                                                    <span style={{ background: 'rgba(184,134,11,0.08)', border: '1px solid rgba(184,134,11,0.25)', color: '#b8860b', padding: '0.25rem 0.7rem', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>
+                                                    <span style={{ background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold)', padding: '0.25rem 0.7rem', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>
                                                         {item.tag}
                                                     </span>
                                                 </div>
-                                                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.4rem', fontFamily: 'var(--font-title)' }}>{item.title}</h3>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.88rem', color: 'var(--text-secondary, #666)' }}>
-                                                    <span>Speaker: <strong style={{ color: 'var(--text-primary, #1a1a18)' }}>{item.speaker}</strong></span>
+                                                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.4rem', fontFamily: 'var(--font-title)' }}>{item.title}</h3>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                                                    <span>Speaker: <strong style={{ color: 'var(--text-primary)' }}>{item.speaker}</strong></span>
                                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                                                        <MapPin size={14} color="#b8860b" />
+                                                        <MapPin size={14} color="var(--accent-gold)" />
                                                         {item.location}
                                                     </span>
                                                 </div>
@@ -2400,10 +2539,10 @@ export default function BlockRenderer({
                         case 'event_categories': {
                             const { title, subtitle, categories, card_title_color, card_badge_color, card_badge_text_color } = block.data || {};
                             const catList = categories || [
-                                { name: 'Corporate Galas', count: '14 Events', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80' },
-                                { name: 'Music & Live Shows', count: '28 Events', image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80' },
-                                { name: 'Luxury Weddings', count: '19 Events', image: 'https://images.unsplash.com/photo-1519671282429-b44660ead0a7?w=600&q=80' },
-                                { name: 'Tech Summits', count: '12 Events', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=600&q=80' },
+                                { name: 'Full Stack Clinics', count: '14 Workshops', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80', link: '/events' },
+                                { name: 'Data Science & ML Labs', count: '18 Workshops', image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&q=80', link: '/events' },
+                                { name: 'System Design Rounds', count: '12 Sessions', image: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=600&q=80', link: '/events' },
+                                { name: 'Capstone Demo Days', count: '8 Showcases', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=600&q=80', link: '/events' },
                             ];
 
                             return (
@@ -2412,7 +2551,7 @@ export default function BlockRenderer({
                                     {subtitle && <p className="section-subtitle" style={{ textAlign: 'center' }}>{subtitle}</p>}
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.5rem', marginTop: '2.5rem' }}>
                                         {catList.map((cat, cIdx) => (
-                                            <Link href="/events" key={cIdx} className="hover-float" style={{
+                                            <Link href={cat.link || '/events'} key={cIdx} className="hover-float" style={{
                                                 position: 'relative',
                                                 height: '240px',
                                                 borderRadius: '16px',
@@ -2431,8 +2570,8 @@ export default function BlockRenderer({
                                                                 alignItems: 'center',
                                                                 padding: '0.2rem 0.65rem',
                                                                 borderRadius: '30px',
-                                                                backgroundColor: card_badge_color || 'rgba(184, 134, 11, 0.15)',
-                                                                border: `1px solid ${card_badge_color || 'rgba(184, 134, 11, 0.35)'}`,
+                                                                backgroundColor: card_badge_color || 'var(--accent-gold-subtle)',
+                                                                border: `1px solid ${card_badge_color || 'var(--accent-soft-border)'}`,
                                                                 color: card_badge_text_color || '#ffffff',
                                                                 fontSize: '0.68rem',
                                                                 fontWeight: 700,
@@ -2456,10 +2595,10 @@ export default function BlockRenderer({
                         case 'brand_partners': {
                             const { title, subtitle, partners, layout } = block.data || {};
                             const brandList = partners || [
-                                { name: 'BMW Group', logo: 'BMW', category: 'Official Automotive Partner' },
-                                { name: 'Rolex Luxury', logo: 'ROLEX', category: 'Official Timekeeper' },
-                                { name: 'Sony Music Global', logo: 'SONY MUSIC', category: 'Audio & Live Broadcast' },
-                                { name: 'Red Bull Media', logo: 'RED BULL', category: 'Experience Sponsor' },
+                                { name: 'FinPulse Systems', logo: 'FINPULSE', category: 'Fintech Hiring Partner' },
+                                { name: 'DataForge AI', logo: 'DATAFORGE', category: 'Applied ML Partner' },
+                                { name: 'NovaCommerce', logo: 'NOVACOMMERCE', category: 'Full Stack Hiring Partner' },
+                                { name: 'CloudScale Dev', logo: 'CLOUDSCALE', category: 'Cloud Infrastructure Partner' },
                             ];
 
                             if (layout === 'ribbon') {
@@ -2473,21 +2612,21 @@ export default function BlockRenderer({
                                             justifyContent: 'space-around',
                                             flexWrap: 'wrap',
                                             gap: '2rem',
-                                            background: 'rgba(184,134,11,0.06)',
-                                            border: '1px solid rgba(184,134,11,0.25)',
+                                            background: 'var(--accent-gold-subtle)',
+                                            border: '1px solid var(--accent-soft-border)',
                                             borderRadius: '20px',
                                             padding: '1.5rem 2rem'
                                         }}>
                                             {brandList.map((b, bIdx) => (
                                                 <div key={bIdx} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                                                     <div style={{ textAlign: 'center' }}>
-                                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#b8860b', letterSpacing: '0.12em', fontFamily: 'var(--font-title)' }}>
+                                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--accent-gold)', letterSpacing: '0.12em', fontFamily: 'var(--font-title)' }}>
                                                             {b.logo || b.name}
                                                         </div>
-                                                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #666)', fontWeight: 600, marginTop: '0.15rem' }}>{b.category || 'Global Partner'}</div>
+                                                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600, marginTop: '0.15rem' }}>{b.category || 'Global Partner'}</div>
                                                     </div>
                                                     {bIdx < brandList.length - 1 && (
-                                                        <span style={{ color: 'rgba(184,134,11,0.4)', fontSize: '1.2rem', fontWeight: 300 }}>•</span>
+                                                        <span style={{ color: 'var(--accent-soft-border)', fontSize: '1.2rem', fontWeight: 300 }}>•</span>
                                                     )}
                                                 </div>
                                             ))}
@@ -2532,9 +2671,9 @@ export default function BlockRenderer({
                         case 'venue_stage_showcase': {
                             const { title, subtitle, venues, layout, title_color } = block.data || {};
                             const venueList = venues || [
-                                { name: 'Skyline Grand Ballroom', location: 'Metropolitan Center', capacity: 'Up to 2,500 Guests', spec: '360° Projection & 4K LED', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80' },
-                                { name: 'Dome Sound Theater', location: 'Innovation District', capacity: 'Up to 1,200 Guests', spec: 'Dolby Spatial Audio', image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80' },
-                                { name: 'Outdoor Amphitheater', location: 'Waterfront Park', capacity: 'Up to 8,000 Guests', spec: 'Custom Concert Staging', image: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=800&q=80' },
+                                { name: 'San Francisco Hybrid Campus', location: '450 Mission St, SF', capacity: '24 Cohort Seats', spec: 'Live Pairing & Demo Stage', image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&q=80' },
+                                { name: 'Distributed Code Lab', location: 'Global Virtual Room', capacity: '100+ Concurrent Labs', spec: 'Low-Latency Mentorship', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80' },
+                                { name: 'Executive Hiring Lounge', location: 'Demo Day Partner Hub', capacity: '180+ Hiring Teams', spec: 'Live Capstone Pitches', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=800&q=80' },
                             ];
 
                             const isDark = isDarkBlockBg;
@@ -2635,12 +2774,12 @@ export default function BlockRenderer({
                             return (
                                 <div className="container" style={{ color: primaryColor }}>
                                     {title && <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '0.5rem', fontFamily: 'var(--font-title)', color: primaryColor }}>{title}</h2>}
-                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center', marginBottom: '3rem', fontSize: '1.1rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: 'var(--accent-gold, #b8860b)' }}>{subtitle}</p>}
+                                    {subtitle && <p className="section-subtitle" style={{ textAlign: 'center', marginBottom: '3rem', fontSize: '1.1rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: 'var(--accent-gold)' }}>{subtitle}</p>}
 
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
                                         {cards.map((item, cIdx) => (
                                             <div key={cIdx} className="hover-float" style={{
-                                                background: isDarkBlockBg ? '#221c11' : 'var(--bg-card, #ffffff)',
+                                                background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)',
                                                 border: '1px solid ' + borderColor,
                                                 borderRadius: '16px',
                                                 padding: '2.5rem 2rem',
@@ -2653,7 +2792,7 @@ export default function BlockRenderer({
                                             }}>
                                                 <div>
                                                     {item.number && (
-                                                        <div style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', color: 'var(--accent-gold, #b8860b)', opacity: 0.8, marginBottom: '0.5rem' }}>
+                                                        <div style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', color: 'var(--accent-gold)', opacity: 0.85, marginBottom: '0.5rem' }}>
                                                             {item.number}
                                                         </div>
                                                     )}
@@ -2671,7 +2810,7 @@ export default function BlockRenderer({
                                                     {/* Arched image layout */}
                                                     {item.image && item.is_arch && (
                                                         <div style={{ width: '100%', display: 'flex', justifyContent: 'center', margin: '1.5rem 0' }}>
-                                                            <div style={{ width: '170px', height: '230px', borderRadius: '120px 120px 0 0', overflow: 'hidden', border: '2px solid var(--accent-gold, #b8860b)', padding: '4px' }}>
+                                                            <div style={{ width: '170px', height: '230px', borderRadius: '120px 120px 0 0', overflow: 'hidden', border: '2px solid var(--accent-gold)', padding: '4px' }}>
                                                                 <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '116px 116px 0 0' }} />
                                                             </div>
                                                         </div>
@@ -2699,7 +2838,7 @@ export default function BlockRenderer({
                                                                     <div style={{ width: '44px', height: '44px', background: col.hex, borderRadius: '10px', flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.06)' }} />
                                                                     <div>
                                                                         <div style={{ fontSize: '0.75rem', fontWeight: 700, color: primaryColor, lineHeight: 1.2 }}>{col.name}</div>
-                                                                        <div style={{ fontSize: '0.6rem', fontFamily: 'monospace', color: 'var(--accent-gold, #b8860b)', letterSpacing: '0.05em' }}>{col.hex}</div>
+                                                                        <div style={{ fontSize: '0.6rem', fontFamily: 'monospace', color: 'var(--accent-gold)', letterSpacing: '0.05em' }}>{col.hex}</div>
                                                                     </div>
                                                                 </div>
                                                             ))}
@@ -2708,13 +2847,13 @@ export default function BlockRenderer({
 
                                                     {/* Typography spec demo */}
                                                     {item.is_typography && (
-                                                        <div style={{ border: '1px dashed var(--accent-gold, #b8860b)', borderRadius: '8px', padding: '0.75rem', marginTop: '1rem', background: 'rgba(177, 97, 67, 0.04)' }}>
+                                                        <div style={{ border: '1px dashed var(--accent-gold)', borderRadius: '8px', padding: '0.75rem', marginTop: '1rem', background: 'var(--accent-gold-subtle)' }}>
                                                             <div style={{ marginBottom: '0.75rem' }}>
-                                                                <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--accent-gold, #b8860b)', fontWeight: 700 }}>Heading (Serif)</span>
+                                                                <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700 }}>Heading (Serif)</span>
                                                                 <h4 style={{ fontFamily: 'Cormorant Garamond', fontSize: '1.4rem', fontWeight: 700, margin: '2px 0 0', color: primaryColor }}>Cormorant Garamond</h4>
                                                             </div>
                                                             <div>
-                                                                <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--accent-gold, #b8860b)', fontWeight: 700 }}>Body (Sans-Serif)</span>
+                                                                <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700 }}>Body (Sans-Serif)</span>
                                                                 <p style={{ fontFamily: 'Montserrat', fontSize: '0.85rem', fontWeight: 500, margin: '2px 0 0', color: primaryColor }}>Montserrat Regular & Bold</p>
                                                             </div>
                                                         </div>
@@ -2723,13 +2862,13 @@ export default function BlockRenderer({
                                                     {/* Logo Usage demo */}
                                                     {item.is_logo_demo && (
                                                         <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'space-around', alignItems: 'center' }}>
-                                                            <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#161107', color: '#ffffff' }}>
-                                                                <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: '#d6c29a', display: 'block', marginBottom: '0.25rem' }}>Primary</span>
+                                                            <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#0f172a', color: '#ffffff' }}>
+                                                                <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '0.25rem' }}>Primary</span>
                                                                 <div style={{ fontFamily: 'var(--font-title)', fontSize: '1rem', fontWeight: 800, letterSpacing: '0.1em' }}>CODE2WORK</div>
                                                             </div>
-                                                            <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#ffffff', color: '#161107' }}>
-                                                                <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: '#b16143', display: 'block', marginBottom: '0.25rem' }}>Alternate</span>
-                                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '2px solid #b16143', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 900 }}>L</div>
+                                                            <div style={{ textAlign: 'center', flex: 1, padding: '0.5rem', border: '1px solid ' + borderColor, borderRadius: '8px', background: '#ffffff', color: '#0f172a' }}>
+                                                                <span style={{ fontSize: '0.55rem', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.25rem' }}>Alternate</span>
+                                                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '2px solid var(--accent-gold)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 900 }}>L</div>
                                                             </div>
                                                         </div>
                                                     )}
@@ -2774,7 +2913,7 @@ export default function BlockRenderer({
 
                                                 {/* Title */}
                                                 {d.left_title && (
-                                                    <span style={{ fontSize: '0.68rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #d6c29a)', display: 'block', marginBottom: '1.5rem', fontWeight: 700 }}>
+                                                    <span style={{ fontSize: '0.68rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '1.5rem', fontWeight: 700 }}>
                                                         {d.left_title}
                                                     </span>
                                                 )}
@@ -2794,7 +2933,7 @@ export default function BlockRenderer({
                                                         overflowWrap: 'break-word'
                                                     }}>
                                                         {d.left_keywords.split('\n').map((kw, kwi) => (
-                                                            <div key={kwi} style={kwi === 3 ? { color: 'var(--accent-gold, #d6c29a)', fontStyle: 'italic', fontWeight: 600 } : {}}>{kw}</div>
+                                                            <div key={kwi} style={kwi === 3 ? { color: 'var(--accent-gold-bright)', fontStyle: 'italic', fontWeight: 600 } : {}}>{kw}</div>
                                                         ))}
                                                     </div>
                                                 )}
@@ -2803,16 +2942,16 @@ export default function BlockRenderer({
                                             <div>
                                                 {/* Desc */}
                                                 {d.left_desc && (
-                                                    <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: '#c5bda8', marginBottom: '2rem' }}>
+                                                    <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: '#cbd5e1', marginBottom: '2rem' }}>
                                                         {d.left_desc}
                                                     </p>
                                                 )}
 
                                                 {/* Dec Star */}
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                                    <div style={{ flex: 1, height: '1px', background: 'rgba(214,194,154,0.2)' }} />
-                                                    <Sparkles size={16} color="var(--accent-gold, #b16143)" />
-                                                    <div style={{ flex: 1, height: '1px', background: 'rgba(214,194,154,0.2)' }} />
+                                                    <div style={{ flex: 1, height: '1px', background: 'var(--accent-soft-border)' }} />
+                                                    <Sparkles size={16} color="var(--accent-gold-bright)" />
+                                                    <div style={{ flex: 1, height: '1px', background: 'var(--accent-soft-border)' }} />
                                                 </div>
                                             </div>
                                         </div>
@@ -2823,7 +2962,7 @@ export default function BlockRenderer({
                                             {/* Section A: The Feeling */}
                                             {(d.feeling_tags || d.feeling_desc) && (
                                                 <div>
-                                                    <div style={{ fontSize: '0.62rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 800, marginBottom: '0.5rem' }}>
+                                                    <div style={{ fontSize: '0.62rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 800, marginBottom: '0.5rem' }}>
                                                         {d.feeling_title || 'THE FEELING'}
                                                     </div>
                                                     {d.feeling_tags && (
@@ -2846,7 +2985,7 @@ export default function BlockRenderer({
                                                     return (
                                                         <div key={pi} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                                <PilIcon size={16} color="var(--accent-gold, #b16143)" />
+                                                                <PilIcon size={16} color="var(--accent-gold)" />
                                                                 <span style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.08em', fontFamily: 'var(--font-title)', color: primaryColor }}>{pil.title}</span>
                                                             </div>
                                                             <p style={{ fontSize: '0.78rem', color: secondaryColor, lineHeight: 1.5, margin: 0 }}>{pil.desc}</p>
@@ -2859,7 +2998,7 @@ export default function BlockRenderer({
                                             <div>
                                                 <div className="visual-direction-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '2rem', marginBottom: '1.5rem', alignItems: 'center' }}>
                                                     <div>
-                                                        <div style={{ fontSize: '0.62rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 800, marginBottom: '0.5rem' }}>VISUAL DIRECTION</div>
+                                                        <div style={{ fontSize: '0.62rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 800, marginBottom: '0.5rem' }}>VISUAL DIRECTION</div>
                                                         <h4 style={{ fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 600, margin: '0 0 0.5rem', color: primaryColor }}>{d.direction_title || 'Visual Feel'}</h4>
                                                         <p style={{ fontSize: '0.78rem', color: secondaryColor, lineHeight: 1.6 }}>{d.direction_desc}</p>
                                                     </div>
@@ -2885,9 +3024,9 @@ export default function BlockRenderer({
                                             <div className="brand-cards-three-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.25rem', alignItems: 'stretch' }}>
 
                                                 {/* Card 1: Excellence & Impact Highlights */}
-                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#221c11' : '#ffffff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
                                                     <div>
-                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '1rem' }}>
+                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '1rem' }}>
                                                             {d.card1_title || 'EXCELLENCE & IMPACT'}
                                                         </span>
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -2898,12 +3037,12 @@ export default function BlockRenderer({
                                                             ]).map((item, idx) => {
                                                                 const ItemIcon = getIconComponent(item.icon);
                                                                 return (
-                                                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '10px', background: isDarkBlockBg ? 'rgba(255,255,255,0.03)' : 'rgba(177,97,67,0.04)', border: '1px solid ' + (isDarkBlockBg ? 'rgba(255,255,255,0.06)' : 'rgba(177,97,67,0.12)') }}>
-                                                                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(177,97,67,0.12)', color: 'var(--accent-gold, #b16143)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '10px', background: isDarkBlockBg ? 'rgba(255,255,255,0.03)' : 'var(--accent-gold-subtle)', border: '1px solid ' + (isDarkBlockBg ? 'rgba(255,255,255,0.06)' : 'var(--accent-soft-border)') }}>
+                                                                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                                                             <ItemIcon size={16} />
                                                                         </div>
                                                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                                                            <span style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent-gold, #b16143)', fontFamily: 'var(--font-title)', display: 'block', lineHeight: 1.1 }}>{item.stat}</span>
+                                                                            <span style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent-gold)', fontFamily: 'var(--font-title)', display: 'block', lineHeight: 1.1 }}>{item.stat}</span>
                                                                             <span style={{ fontSize: '0.72rem', color: secondaryColor, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{item.label}</span>
                                                                         </div>
                                                                     </div>
@@ -2914,23 +3053,23 @@ export default function BlockRenderer({
                                                 </div>
 
                                                 {/* Card 2: Craft & Materiality */}
-                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#221c11' : '#ffffff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
                                                     <div>
-                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '1rem' }}>
+                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '1rem' }}>
                                                             {d.card2_title || 'CRAFT & MATERIALITY'}
                                                         </span>
                                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                                                             {(d.materials || [
-                                                                { title: 'Natural Timber', sub: 'Warm Cedar & Mahogany', icon: 'Sparkles' },
-                                                                { title: 'Botanicals', sub: 'Lush Floral Accents', icon: 'Zap' },
-                                                                { title: 'Raw Canvas', sub: 'Woven Linen & Vellum', icon: 'Layers' },
-                                                                { title: 'Fine Metals', sub: 'Polished Brass & Copper', icon: 'Crown' }
+                                                                { title: 'Clean Code', sub: 'TypeScript & Python', icon: 'Sparkles' },
+                                                                { title: 'Live Labs', sub: 'Real GitHub PRs', icon: 'Zap' },
+                                                                { title: 'SQL Mastery', sub: 'Indexing & Tuning', icon: 'Layers' },
+                                                                { title: 'Mentorship', sub: '1-on-1 Code Reviews', icon: 'Crown' }
                                                             ]).map((mat, mi) => {
                                                                 const MatIcon = getIconComponent(mat.icon);
                                                                 return (
-                                                                    <div key={mi} style={{ padding: '0.65rem', borderRadius: '10px', background: isDarkBlockBg ? 'rgba(255,255,255,0.03)' : 'rgba(177,97,67,0.04)', border: '1px solid ' + (isDarkBlockBg ? 'rgba(255,255,255,0.06)' : 'rgba(177,97,67,0.12)') }}>
+                                                                    <div key={mi} style={{ padding: '0.65rem', borderRadius: '10px', background: isDarkBlockBg ? 'rgba(255,255,255,0.03)' : 'var(--accent-gold-subtle)', border: '1px solid ' + (isDarkBlockBg ? 'rgba(255,255,255,0.06)' : 'var(--accent-soft-border)') }}>
                                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.25rem' }}>
-                                                                            <MatIcon size={12} color="var(--accent-gold, #b16143)" style={{ flexShrink: 0 }} />
+                                                                            <MatIcon size={12} color="var(--accent-gold)" style={{ flexShrink: 0 }} />
                                                                             <span style={{ fontSize: '0.72rem', fontWeight: 700, color: primaryColor, display: 'block', lineHeight: 1.2 }}>{mat.title}</span>
                                                                         </div>
                                                                         <span style={{ fontSize: '0.62rem', color: secondaryColor, display: 'block', lineHeight: 1.2 }}>{mat.sub}</span>
@@ -2942,15 +3081,15 @@ export default function BlockRenderer({
                                                 </div>
 
                                                 {/* Card 3: Tailored Services */}
-                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#221c11' : '#ffffff', display: 'flex', gap: '1rem', alignItems: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                                                <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '1.5rem', background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)', display: 'flex', gap: '1rem', alignItems: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
                                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '0.75rem' }}>
+                                                        <span style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: 'var(--accent-gold)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '0.75rem' }}>
                                                             {d.card3_title || 'SERVICES'}
                                                         </span>
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                                                            {(d.services_list || ['Cinematic Storytelling', 'Luxury Branding', 'Commercial Production', 'Social Media Content', 'Editorial Campaigns', 'Event Coverage']).slice(0, 6).map((item, ii) => (
+                                                            {(d.services_list || ['Full Stack Web Architecture', 'Data Science & ML Systems', '1-on-1 Code Reviews', 'Graded Portal Assignments', 'ATS Resume Engineering', 'Verified Credentials']).slice(0, 6).map((item, ii) => (
                                                                 <div key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: primaryColor, fontWeight: 500 }}>
-                                                                    <CheckCircle2 size={12} color="var(--accent-gold, #b16143)" style={{ flexShrink: 0 }} />
+                                                                    <CheckCircle2 size={12} color="var(--accent-gold)" style={{ flexShrink: 0 }} />
                                                                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item}</span>
                                                                 </div>
                                                             ))}
@@ -2959,8 +3098,8 @@ export default function BlockRenderer({
                                                     {d.services_image ? (
                                                         <img src={d.services_image} alt="Services Showcase" style={{ width: '85px', height: '110px', borderRadius: '10px', objectFit: 'cover', border: '1px solid ' + borderColor, flexShrink: 0 }} />
                                                     ) : (
-                                                        <div style={{ width: '85px', height: '110px', borderRadius: '10px', background: 'linear-gradient(135deg, #161107, #221c11)', border: '1px solid ' + borderColor, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#d6c29a', fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-title)', gap: '0.3rem', flexShrink: 0 }}>
-                                                            <Sparkles size={16} color="#d6c29a" />
+                                                        <div style={{ width: '85px', height: '110px', borderRadius: '10px', background: 'var(--hero-surface)', border: '1px solid ' + borderColor, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-gold-bright)', fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-title)', gap: '0.3rem', flexShrink: 0 }}>
+                                                            <Sparkles size={16} color="var(--accent-gold-bright)" />
                                                             <span>CODE2WORK</span>
                                                         </div>
                                                     )}
@@ -2969,8 +3108,8 @@ export default function BlockRenderer({
 
                                             {/* Bottom Quote Banner */}
                                             {d.bottom_quote && (
-                                                <div style={{ borderTop: '1px solid rgba(214,194,154,0.15)', paddingTop: '1.25rem', textAlign: 'center' }}>
-                                                    <p style={{ fontFamily: 'var(--font-title)', fontStyle: 'italic', fontSize: '1rem', color: 'var(--accent-gold, #d6c29a)', margin: 0 }}>
+                                                <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem', textAlign: 'center' }}>
+                                                    <p style={{ fontFamily: 'var(--font-title)', fontStyle: 'italic', fontSize: '1rem', color: 'var(--accent-gold)', margin: 0 }}>
                                                         {d.bottom_quote}
                                                     </p>
                                                 </div>
@@ -2987,7 +3126,7 @@ export default function BlockRenderer({
                                 <div className="container" style={{ color: primaryColor, fontFamily: 'var(--font-body)', textAlign: 'left' }}>
                                     {/* Header */}
                                     <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
-                                        {d.title && <span style={{ fontSize: '0.72rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', display: 'block', marginBottom: '0.5rem', fontWeight: 800 }}>{d.title}</span>}
+                                        {d.title && <span style={{ fontSize: '0.72rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.5rem', fontWeight: 800 }}>{d.title}</span>}
                                         {d.subtitle && <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '2.5rem', fontWeight: 400, margin: '0 0 1rem', color: primaryColor }}>{d.subtitle}</h2>}
                                         {d.desc && <p style={{ fontSize: '0.95rem', color: secondaryColor, maxWidth: '640px', margin: '0 auto', lineHeight: 1.75 }}>{d.desc}</p>}
                                     </div>
@@ -2995,31 +3134,31 @@ export default function BlockRenderer({
                                     {/* Row 1: Nutshell, How We Speak, characteristics */}
                                     <div className="brand-voice-row1" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
                                         {/* Nutshell */}
-                                        <div style={{ background: '#161107', color: '#fcfbfa', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                        <div style={{ background: '#0f172a', color: '#fcfbfa', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                                             <div>
-                                                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #d6c29a)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
                                                     {d.nutshell_title}
                                                 </h3>
-                                                <p style={{ fontSize: '0.88rem', lineHeight: 1.7, color: '#c5bda8' }}>{d.nutshell_text}</p>
+                                                <p style={{ fontSize: '0.88rem', lineHeight: 1.7, color: '#cbd5e1' }}>{d.nutshell_text}</p>
                                             </div>
                                             {d.nutshell_badge && (
-                                                <div style={{ display: 'inline-block', background: 'rgba(214,194,154,0.1)', color: 'var(--accent-gold, #d6c29a)', border: '1px solid rgba(214,194,154,0.25)', padding: '0.35rem 0.75rem', borderRadius: '4px', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: '1rem', width: 'fit-content' }}>
+                                                <div style={{ display: 'inline-block', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold-bright)', border: '1px solid var(--accent-soft-border)', padding: '0.35rem 0.75rem', borderRadius: '4px', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: '1rem', width: 'fit-content' }}>
                                                     {d.nutshell_badge}
                                                 </div>
                                             )}
                                         </div>
 
                                         {/* How We Speak */}
-                                        <div style={{ background: isDarkBlockBg ? '#221c11' : '#ffffff', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem' }}>
-                                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                        <div style={{ background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem' }}>
+                                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
                                                 {d.how_speak_title}
                                             </h3>
                                             <p style={{ fontSize: '0.88rem', lineHeight: 1.7, color: secondaryColor }}>{d.how_speak_text}</p>
                                         </div>
 
                                         {/* Voice Is */}
-                                        <div style={{ background: isDarkBlockBg ? '#221c11' : '#ffffff', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem' }}>
-                                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                        <div style={{ background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem' }}>
+                                            <h3 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
                                                 OUR VOICE IS
                                             </h3>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -3036,14 +3175,14 @@ export default function BlockRenderer({
                                     {/* Row 2: Communicates vs Communicates NOT */}
                                     <div className="brand-voice-row2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '3rem' }}>
                                         {/* DOs */}
-                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', background: isDarkBlockBg ? '#221c11' : '#ffffff' }}>
-                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
+                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)' }}>
+                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
                                                 {d.communicate_title || 'HOW WE COMMUNICATE'}
                                             </h3>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                                                 {(d.communicate_items || []).map((item, ii) => (
                                                     <div key={ii} style={{ display: 'flex', gap: '1rem' }}>
-                                                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(101,110,90,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#656E5A', flexShrink: 0, fontSize: '0.7rem', fontWeight: 900 }}>✓</div>
+                                                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981', flexShrink: 0, fontSize: '0.7rem', fontWeight: 900 }}>✓</div>
                                                         <div>
                                                             <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: primaryColor, margin: '0 0 0.2rem' }}>{item.label}</h4>
                                                             <p style={{ fontSize: '0.78rem', color: secondaryColor, margin: 0 }}>{item.desc}</p>
@@ -3054,14 +3193,14 @@ export default function BlockRenderer({
                                         </div>
 
                                         {/* DONTs */}
-                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', background: isDarkBlockBg ? '#32251a' : '#f4f3ef' }}>
-                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#b16143', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
+                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', background: isDarkBlockBg ? '#1e293b' : 'var(--bg-secondary)' }}>
+                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
                                                 {d.voice_not_title || 'OUR VOICE IS NOT'}
                                             </h3>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                                                 {(d.voice_not_items || []).map((item, ii) => (
                                                     <div key={ii} style={{ display: 'flex', gap: '1rem' }}>
-                                                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(177,97,67,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b16143', flexShrink: 0, fontSize: '0.7rem', fontWeight: 900 }}>✕</div>
+                                                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'var(--accent-gold-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-gold)', flexShrink: 0, fontSize: '0.7rem', fontWeight: 900 }}>✕</div>
                                                         <div>
                                                             <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: isDarkBlockBg ? '#fcfbfa' : '#161107', margin: '0 0 0.2rem' }}>{item.label}</h4>
                                                             <p style={{ fontSize: '0.78rem', color: isDarkBlockBg ? '#c5bda8' : '#5f5a4e', margin: 0 }}>{item.desc}</p>
@@ -3074,7 +3213,7 @@ export default function BlockRenderer({
 
                                     {/* Row 3: Examples in Action table */}
                                     <div style={{ marginBottom: '3rem' }}>
-                                        <h3 style={{ fontSize: '1rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
+                                        <h3 style={{ fontSize: '1rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)' }}>
                                             {d.examples_title || 'EXAMPLES IN ACTION'}
                                         </h3>
                                         <div style={{ overflowX: 'auto', border: '1px solid ' + borderColor, borderRadius: '12px' }}>
@@ -3092,7 +3231,7 @@ export default function BlockRenderer({
                                                         <tr key={ei} style={{ borderBottom: ei !== d.examples.length - 1 ? '1px solid ' + borderColor : 'none', background: isDarkBlockBg ? '#221c11' : '#ffffff' }}>
                                                             <td style={{ padding: '1rem', fontWeight: 700, color: primaryColor }}>{ex.scenario}</td>
                                                             <td style={{ padding: '1rem', color: secondaryColor }}>{ex.voice}</td>
-                                                            <td style={{ padding: '1rem', fontStyle: 'italic', color: 'var(--accent-gold, #b16143)' }}>{ex.example}</td>
+                                                            <td style={{ padding: '1rem', fontStyle: 'italic', color: 'var(--accent-gold)' }}>{ex.example}</td>
                                                             <td style={{ padding: '1rem', color: secondaryColor, fontSize: '0.78rem' }}>{ex.why}</td>
                                                         </tr>
                                                     ))}
@@ -3104,8 +3243,8 @@ export default function BlockRenderer({
                                     {/* Row 4: Key Principles & Quote Box */}
                                     <div className="brand-voice-row4" style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '2rem', alignItems: 'stretch' }}>
                                         {/* Key Principles */}
-                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem', background: isDarkBlockBg ? '#221c11' : '#ffffff' }}>
-                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
+                                        <div style={{ border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2rem', background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)' }}>
+                                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-gold)', marginBottom: '1.5rem', fontFamily: 'var(--font-title)' }}>
                                                 {d.principles_title || 'KEY PRINCIPLES THAT GUIDE OUR VOICE'}
                                             </h3>
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '1.25rem' }}>
@@ -3119,13 +3258,13 @@ export default function BlockRenderer({
                                         </div>
 
                                         {/* Quote Box */}
-                                        <div style={{ background: '#161107', color: '#fcfbfa', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
-                                            <span style={{ fontSize: '1.6rem', color: 'var(--accent-gold, #d6c29a)', display: 'block', marginBottom: '0.5rem', lineHeight: 1 }}>“</span>
+                                        <div style={{ background: '#0f172a', color: '#fcfbfa', border: '1px solid ' + borderColor, borderRadius: '14px', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
+                                            <span style={{ fontSize: '1.6rem', color: 'var(--accent-gold-bright)', display: 'block', marginBottom: '0.5rem', lineHeight: 1 }}>“</span>
                                             <p style={{ fontFamily: 'var(--font-title)', fontStyle: 'italic', fontSize: '1.15rem', lineHeight: 1.6, color: '#fcfbfa', margin: '0 0 1.25rem' }}>
                                                 {d.quote_text}
                                             </p>
-                                            <div style={{ width: '40px', height: '1px', background: 'var(--accent-gold, #b16143)', margin: '0 auto 1rem' }} />
-                                            <span style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #d6c29a)', fontWeight: 700 }}>
+                                            <div style={{ width: '40px', height: '1px', background: 'var(--accent-gold)', margin: '0 auto 1rem' }} />
+                                            <span style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700 }}>
                                                 {d.quote_sub}
                                             </span>
                                         </div>
@@ -3141,14 +3280,14 @@ export default function BlockRenderer({
                                     {/* Header */}
                                     <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
                                         {d.title && <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '2.2rem', fontWeight: 400, letterSpacing: '0.06em', margin: '0 0 1rem', textTransform: 'uppercase', color: primaryColor }}>{d.title}</h2>}
-                                        {d.subtitle && <p style={{ fontSize: '0.85rem', color: 'var(--accent-gold, #b16143)', letterSpacing: '0.12em', textTransform: 'uppercase', lineHeight: 1.6, whiteSpace: 'pre-line' }}>{d.subtitle}</p>}
+                                        {d.subtitle && <p style={{ fontSize: '0.85rem', color: 'var(--accent-gold)', letterSpacing: '0.12em', textTransform: 'uppercase', lineHeight: 1.6, whiteSpace: 'pre-line' }}>{d.subtitle}</p>}
                                     </div>
 
                                     {/* Grid of Mockups */}
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
                                         {(d.items || []).map((item, ii) => (
                                             <div key={ii} className="hover-float" style={{
-                                                background: isDarkBlockBg ? '#221c11' : '#ffffff',
+                                                background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)',
                                                 border: '1px solid ' + borderColor,
                                                 borderRadius: '12px',
                                                 overflow: 'hidden',
@@ -3156,7 +3295,7 @@ export default function BlockRenderer({
                                                 transition: 'var(--transition-smooth)',
                                                 textAlign: 'left'
                                             }}>
-                                                <div style={{ height: '220px', overflow: 'hidden', background: '#161107', position: 'relative' }}>
+                                                <div style={{ height: '220px', overflow: 'hidden', background: '#0f172a', position: 'relative' }}>
                                                     {item.image ? (
                                                         <img src={item.image} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s' }} className="zoom-hover" />
                                                     ) : (
@@ -3164,7 +3303,7 @@ export default function BlockRenderer({
                                                     )}
                                                 </div>
                                                 <div style={{ padding: '1.25rem', borderTop: '1px solid ' + borderColor }}>
-                                                    <span style={{ fontSize: '0.62rem', letterSpacing: '0.12em', color: 'var(--accent-gold, #b16143)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '0.25rem' }}>Touchpoint</span>
+                                                    <span style={{ fontSize: '0.62rem', letterSpacing: '0.12em', color: 'var(--accent-gold)', fontWeight: 800, textTransform: 'uppercase', display: 'block', marginBottom: '0.25rem' }}>Touchpoint</span>
                                                     <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0, color: primaryColor, letterSpacing: '0.04em' }}>{item.title}</h3>
                                                 </div>
                                             </div>
@@ -3181,9 +3320,9 @@ export default function BlockRenderer({
                                     {/* Top Section */}
                                     <div className="brand-story-top" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '3rem', marginBottom: '4rem', alignItems: 'center' }}>
                                         <div>
-                                            {d.title && <span style={{ fontSize: '0.72rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', display: 'block', marginBottom: '0.5rem', fontWeight: 800 }}>{d.title}</span>}
+                                            {d.title && <span style={{ fontSize: '0.72rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.5rem', fontWeight: 800 }}>{d.title}</span>}
                                             {d.subtitle && <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '2.5rem', fontWeight: 400, margin: '0 0 1.25rem', textTransform: 'uppercase', whiteSpace: 'pre-line', color: primaryColor }}>{d.subtitle}</h2>}
-                                            <div style={{ width: '60px', height: '2px', background: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem' }} />
+                                            <div style={{ width: '60px', height: '2px', background: 'var(--accent-gold)', marginBottom: '1.5rem' }} />
                                             {d.desc && <p style={{ fontSize: '0.98rem', lineHeight: 1.85, color: secondaryColor }}>{d.desc}</p>}
                                         </div>
                                         <div>
@@ -3192,7 +3331,7 @@ export default function BlockRenderer({
                                                     <img src={d.top_image} alt="Brand Story" style={{ width: '100%', height: 'auto', display: 'block' }} />
                                                 </div>
                                             ) : (
-                                                <div style={{ height: '300px', background: '#161107', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid ' + borderColor }}>
+                                                <div style={{ height: '300px', background: '#0f172a', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid ' + borderColor }}>
                                                     <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', color: 'var(--accent-gold)' }}>CODE2WORK</span>
                                                 </div>
                                             )}
@@ -3204,7 +3343,7 @@ export default function BlockRenderer({
                                         {/* Q1: Who We Are */}
                                         <div style={{ paddingRight: '1rem', relative: 'true' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
-                                                <User size={20} color="var(--accent-gold, #b16143)" />
+                                                <User size={20} color="var(--accent-gold)" />
                                                 <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q1_title}</h3>
                                             </div>
                                             <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: secondaryColor, whiteSpace: 'pre-line' }}>{d.q1_text}</p>
@@ -3213,13 +3352,13 @@ export default function BlockRenderer({
                                         {/* Q2: What We Do */}
                                         <div style={{ paddingLeft: '1rem' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
-                                                <Sliders size={20} color="var(--accent-gold, #b16143)" />
+                                                <Sliders size={20} color="var(--accent-gold)" />
                                                 <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q2_title}</h3>
                                             </div>
                                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                                                 {(d.q2_items || []).map((item, ii) => (
                                                     <div key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: secondaryColor }}>
-                                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'var(--accent-gold, #b16143)' }} />
+                                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'var(--accent-gold)' }} />
                                                         <span>{item}</span>
                                                     </div>
                                                 ))}
@@ -3230,14 +3369,14 @@ export default function BlockRenderer({
                                         <div style={{ paddingRight: '1rem', borderTop: '1px solid ' + borderColor, paddingTop: '2.5rem' }}>
                                             <div style={{ marginBottom: '2rem' }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-                                                    <Sparkles size={18} color="var(--accent-gold, #b16143)" />
+                                                    <Sparkles size={18} color="var(--accent-gold)" />
                                                     <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q3_title}</h3>
                                                 </div>
                                                 <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: secondaryColor, margin: 0 }}>{d.q3_text}</p>
                                             </div>
                                             <div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-                                                    <Globe size={18} color="var(--accent-gold, #b16143)" />
+                                                    <Globe size={18} color="var(--accent-gold)" />
                                                     <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q3_sub_title}</h3>
                                                 </div>
                                                 <p style={{ fontSize: '0.85rem', lineHeight: 1.7, color: secondaryColor, margin: 0 }}>{d.q3_sub_text}</p>
@@ -3247,7 +3386,7 @@ export default function BlockRenderer({
                                         {/* Q4: What Makes Us Different */}
                                         <div style={{ paddingLeft: '1rem', borderTop: '1px solid ' + borderColor, paddingTop: '2.5rem' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
-                                                <Award size={20} color="var(--accent-gold, #b16143)" />
+                                                <Award size={20} color="var(--accent-gold)" />
                                                 <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '1.15rem', fontWeight: 700, margin: 0, color: primaryColor }}>{d.q4_title}</h3>
                                             </div>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -3262,7 +3401,7 @@ export default function BlockRenderer({
                                     </div>
 
                                     {/* Bottom Footer Credits */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '2rem', fontSize: '0.68rem', letterSpacing: '0.15rem', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '2rem', fontSize: '0.68rem', letterSpacing: '0.15rem', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, flexWrap: 'wrap', gap: '0.5rem' }}>
                                         <span>{d.footer_left}</span>
                                         <span>{d.footer_right}</span>
                                     </div>
@@ -3284,7 +3423,7 @@ export default function BlockRenderer({
                             const brandCell = textCells.find(c => c.type === 'text' || c.type === 'text_dark') || textCells[1];
                             return (
                                 <div className="container">
-                                    {d.title && <div style={{ textAlign: 'center', marginBottom: '0.4rem' }}><span style={{ fontFamily: 'var(--font-title)', fontSize: '0.68rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700 }}>{d.title}</span></div>}
+                                    {d.title && <div style={{ textAlign: 'center', marginBottom: '0.4rem' }}><span style={{ fontFamily: 'var(--font-title)', fontSize: '0.68rem', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700 }}>{d.title}</span></div>}
                                     {d.subtitle && <p style={{ textAlign: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1.7rem', fontWeight: 400, color: primaryColor, marginBottom: '2.5rem', fontStyle: 'italic', letterSpacing: '0.02em' }}>{d.subtitle}</p>}
 
                                     {/* Mosaic editorial layout */}
@@ -3294,11 +3433,11 @@ export default function BlockRenderer({
                                         <div style={{ gridColumn: '1', gridRow: '1 / 3', borderRadius: '12px', overflow: 'hidden', position: 'relative', minHeight: '340px' }} className="hover-float">
                                             {heroImg ? (
                                                 <img src={heroImg} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                                            ) : <div style={{ width: '100%', height: '100%', background: '#2a231a' }} />}
-                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(22,17,7,0.75) 0%, transparent 50%)' }} />
+                                            ) : <div style={{ width: '100%', height: '100%', background: '#0f172a' }} />}
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,23,42,0.82) 0%, transparent 50%)' }} />
                                             {brandCell && (
                                                 <div style={{ position: 'absolute', bottom: '1.5rem', left: '1.5rem', right: '1.5rem' }}>
-                                                    {brandCell.label && <div style={{ fontSize: '0.58rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.3rem' }}>{brandCell.label}</div>}
+                                                    {brandCell.label && <div style={{ fontSize: '0.58rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700, marginBottom: '0.3rem' }}>{brandCell.label}</div>}
                                                     <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.6rem', fontWeight: 700, color: '#fcfbfa', lineHeight: 1.15 }}>{brandCell.text}</div>
                                                 </div>
                                             )}
@@ -3306,17 +3445,17 @@ export default function BlockRenderer({
 
                                         {/* Row 1 Cell B: Image */}
                                         <div style={{ gridColumn: '2', gridRow: '1', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', position: 'relative' }} className="hover-float">
-                                            {img2 ? <img src={img2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', background: '#221c11' }} />}
+                                            {img2 ? <img src={img2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', background: '#0f172a' }} />}
                                         </div>
 
                                         {/* Row 1 Cell C: Quote card */}
-                                        <div style={{ gridColumn: '3', gridRow: '1', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: quoteCell?.bg_color || '#3B3520', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', textAlign: 'center' }}>
-                                            <div style={{ fontSize: '1.8rem', color: 'var(--accent-gold, #D6C29A)', lineHeight: 1, marginBottom: '0.3rem', fontFamily: 'Cormorant Garamond, serif' }}>"</div>
-                                            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 400, color: quoteCell?.text_color || '#D6C29A', lineHeight: 1.4, margin: 0, fontStyle: 'italic' }}>{quoteCell?.text || 'Visuals that elevate.'}</p>
+                                        <div style={{ gridColumn: '3', gridRow: '1', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: quoteCell?.bg_color || '#0f172a', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', textAlign: 'center' }}>
+                                            <div style={{ fontSize: '1.8rem', color: 'var(--accent-gold-bright)', lineHeight: 1, marginBottom: '0.3rem', fontFamily: 'Cormorant Garamond, serif' }}>"</div>
+                                            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '0.9rem', fontWeight: 400, color: quoteCell?.text_color || '#f8fafc', lineHeight: 1.4, margin: 0, fontStyle: 'italic' }}>{quoteCell?.text || 'Visuals that elevate.'}</p>
                                         </div>
 
                                         {/* Row 2 Cell B: Logo card */}
-                                        <div style={{ gridColumn: '2', gridRow: '2', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: '#161107', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.3rem', border: '1px solid rgba(214,194,154,0.15)', padding: '0.75rem 0.5rem', textAlign: 'center' }}>
+                                        <div style={{ gridColumn: '2', gridRow: '2', borderRadius: '12px', overflow: 'hidden', aspectRatio: '1', background: '#0f172a', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.3rem', border: '1px solid var(--accent-soft-border)', padding: '0.75rem 0.5rem', textAlign: 'center' }}>
                                             <div style={{ width: '42px', height: '42px', borderRadius: '50%', border: '2px solid var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: '1rem', fontWeight: 800, color: 'var(--accent-gold)', flexShrink: 0 }}>C2W</div>
                                             <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>CODE2WORK</div>
                                             <div style={{ fontSize: '0.48rem', letterSpacing: '0.04em', color: 'rgba(214,194,154,0.65)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>From Code to Career</div>
@@ -3371,22 +3510,22 @@ export default function BlockRenderer({
                                             {/* Left panel: slide content */}
                                             <div style={{ background: isDarkBlockBg ? '#161107' : '#fcfbfa', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                                                 <div>
-                                                    {d.slide_label && <div style={{ fontSize: '0.6rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.slide_label}</div>}
+                                                    {d.slide_label && <div style={{ fontSize: '0.6rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.slide_label}</div>}
                                                     {d.slide_title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2.8rem', fontWeight: 400, lineHeight: 1.1, color: primaryColor, margin: '0 0 0.25rem' }}>{d.slide_title}</h2>}
                                                     {d.slide_subtitle && <p style={{ fontSize: '0.8rem', color: secondaryColor, letterSpacing: '0.1em', marginBottom: '2rem' }}>{d.slide_subtitle}</p>}
-                                                    <div style={{ width: '40px', height: '1px', background: 'var(--accent-gold, #b16143)', marginBottom: '1.5rem' }} />
+                                                    <div style={{ width: '40px', height: '1px', background: 'var(--accent-gold)', marginBottom: '1.5rem' }} />
 
                                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1.5rem' }}>
                                                         <div>
-                                                            {d.mission_title && <h4 style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.mission_title}</h4>}
+                                                            {d.mission_title && <h4 style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.mission_title}</h4>}
                                                             {d.mission_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: secondaryColor }}>{d.mission_text}</p>}
                                                         </div>
                                                         <div>
-                                                            {d.what_we_do_title && <h4 style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.what_we_do_title}</h4>}
+                                                            {d.what_we_do_title && <h4 style={{ fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.what_we_do_title}</h4>}
                                                             <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                                                                 {(d.what_we_do_items || []).map((item, ii) => (
                                                                     <li key={ii} style={{ fontSize: '0.72rem', color: secondaryColor, padding: '0.15rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'var(--accent-gold, #b16143)', flexShrink: 0 }} />
+                                                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'var(--accent-gold)', flexShrink: 0 }} />
                                                                         {item}
                                                                     </li>
                                                                 ))}
@@ -3409,7 +3548,7 @@ export default function BlockRenderer({
                                                 }}>
                                                     {(d.stats || []).map((stat, si) => (
                                                         <div key={si} style={{ textAlign: d.stats_text_align || 'left', minWidth: '90px' }}>
-                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)', lineHeight: 1, marginBottom: '0.35rem', letterSpacing: '-0.01em' }}>{stat.number}</div>
+                                                            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '1.75rem', fontWeight: 700, color: 'var(--accent-gold)', lineHeight: 1, marginBottom: '0.35rem', letterSpacing: '-0.01em' }}>{stat.number}</div>
                                                             <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: '0.58rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: secondaryColor, whiteSpace: 'pre-line', lineHeight: 1.35, fontWeight: 600 }}>{stat.label}</div>
                                                         </div>
                                                     ))}
@@ -3445,21 +3584,21 @@ export default function BlockRenderer({
                                             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(22,17,7,0.55), rgba(22,17,7,0.9))' }} />
                                             <div style={{ position: 'relative', padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                                                 <div>
-                                                    {d.label && <div style={{ fontSize: '0.55rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '1rem' }}>{d.label}</div>}
+                                                    {d.label && <div style={{ fontSize: '0.55rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700, marginBottom: '1rem' }}>{d.label}</div>}
                                                     {d.title && <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '2rem', fontWeight: 400, color: '#fcfbfa', lineHeight: 1.15, margin: '0 0 0.5rem' }}>{d.title}</h2>}
                                                     {d.subtitle && <p style={{ fontSize: '0.72rem', color: 'rgba(252,251,250,0.65)', letterSpacing: '0.05em' }}>{d.subtitle}</p>}
                                                 </div>
-                                                <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1.5px solid #D6C29A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, color: '#D6C29A' }}>L</div>
+                                                <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '1.5px solid var(--accent-gold-bright)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond', fontSize: '1rem', fontWeight: 800, color: 'var(--accent-gold-bright)' }}>L</div>
                                             </div>
                                         </div>
 
                                         {/* Card 2: Table of Contents */}
-                                        <div style={{ background: isDarkBlockBg ? '#1c160d' : '#fcfbfa', borderRadius: '12px', padding: '2rem', border: `1px solid ${borderColor}`, boxShadow: '0 10px 40px rgba(0,0,0,0.2)' }}>
-                                            {d.toc_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #b16143)', fontWeight: 700, marginBottom: '1.25rem' }}>{d.toc_title}</h3>}
+                                        <div style={{ background: isDarkBlockBg ? '#0f172a' : 'var(--bg-card)', borderRadius: '12px', padding: '2rem', border: `1px solid ${borderColor}`, boxShadow: '0 10px 40px rgba(0,0,0,0.2)' }}>
+                                            {d.toc_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '1.25rem' }}>{d.toc_title}</h3>}
                                             <ol style={{ listStyle: 'none', padding: 0, margin: 0, counterReset: 'toc' }}>
                                                 {(d.toc_items || []).map((item, ii) => (
                                                     <li key={ii} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0', borderBottom: `1px solid ${borderColor}`, fontSize: '0.8rem', color: primaryColor }}>
-                                                        <span style={{ minWidth: '1.5rem', fontFamily: 'Cormorant Garamond', fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-gold, #b16143)' }}>{String(ii + 1).padStart(2, '0')}</span>
+                                                        <span style={{ minWidth: '1.5rem', fontFamily: 'Cormorant Garamond', fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-gold)' }}>{String(ii + 1).padStart(2, '0')}</span>
                                                         {item}
                                                     </li>
                                                 ))}
@@ -3467,14 +3606,14 @@ export default function BlockRenderer({
                                         </div>
 
                                         {/* Card 3: Our Approach */}
-                                        <div style={{ background: isDarkBlockBg ? '#1a1410' : '#161107', borderRadius: '12px', padding: '2rem', boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}>
-                                            {d.approach_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold, #D6C29A)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.approach_title}</h3>}
-                                            {d.approach_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: 'rgba(252,251,250,0.7)', marginBottom: '1.5rem' }}>{d.approach_text}</p>}
+                                        <div style={{ background: '#0f172a', borderRadius: '12px', padding: '2rem', boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}>
+                                            {d.approach_title && <h3 style={{ fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent-gold-bright)', fontWeight: 700, marginBottom: '0.5rem' }}>{d.approach_title}</h3>}
+                                            {d.approach_text && <p style={{ fontSize: '0.75rem', lineHeight: 1.65, color: 'rgba(252,251,250,0.75)', marginBottom: '1.5rem' }}>{d.approach_text}</p>}
                                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                                                 {(d.approach_steps || []).map((step, si) => (
-                                                    <div key={si} style={{ textAlign: 'center', padding: '0.75rem', border: '1px solid rgba(214,194,154,0.2)', borderRadius: '8px' }}>
-                                                        <div style={{ fontSize: '1.2rem', marginBottom: '0.4rem', color: 'var(--accent-gold, #D6C29A)' }}>{IconMap2[step.icon] || '✦'}</div>
-                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 700, color: '#D6C29A', marginBottom: '0.3rem' }}>{step.label}</div>
+                                                    <div key={si} style={{ textAlign: 'center', padding: '0.75rem', border: '1px solid var(--accent-soft-border)', borderRadius: '8px' }}>
+                                                        <div style={{ fontSize: '1.2rem', marginBottom: '0.4rem', color: 'var(--accent-gold-bright)' }}>{IconMap2[step.icon] || '✦'}</div>
+                                                        <div style={{ fontSize: '0.6rem', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--accent-gold-bright)', marginBottom: '0.3rem' }}>{step.label}</div>
                                                         <p style={{ fontSize: '0.68rem', color: 'rgba(252,251,250,0.6)', lineHeight: 1.5, margin: 0 }}>{step.desc}</p>
                                                     </div>
                                                 ))}
@@ -3879,13 +4018,357 @@ export default function BlockRenderer({
                         }
 
                         // ── NEW LMS & CODE2WORK ACADEMY WIDGETS ──
-                        case 'lms_courses_grid': {
+                        case 'lms_hero_portal': {
                             const d = block.data || {};
-                            const limit = parseInt(d.limit || 4, 10);
-                            const categoryFilter = (d.category_filter || '').trim().toLowerCase();
-                            const filtered = liveCourses
-                                .filter(c => !categoryFilter || (c.category || '').toLowerCase().includes(categoryFilter))
-                                .slice(0, limit);
+                            const spotlightCourse = liveCourses.find(c => d.preview_course_slug && c.slug === d.preview_course_slug) || liveCourses[0] || null;
+                            const bullets = Array.isArray(d.bullets) && d.bullets.length > 0
+                                ? d.bullets
+                                : [
+                                    'Interactive Lesson Player with real-time completion tracking',
+                                    'Downloadable coding labs, graded assignments & mentor code reviews',
+                                    'Verifiable completion certificates with customizable credentials',
+                                ];
+
+                            const metrics = Array.isArray(d.stats) && d.stats.length > 0
+                                ? d.stats
+                                : [
+                                    { value: `${liveLmsStats.courses_count || liveCourses.length || 4}+`, label: 'Live Programs' },
+                                    { value: `${liveLmsStats.lessons_count || 24}+`, label: 'Structured Lessons' },
+                                    { value: `${liveLmsStats.instructors_count || liveInstructors.length || 4}+`, label: 'Industry Mentors' },
+                                    { value: '100%', label: 'Verified Credentials' },
+                                ];
+
+                            const previewTitle = d.preview_title || spotlightCourse?.title || 'Full Stack Software Development';
+                            const previewCategory = spotlightCourse?.category || 'Full Stack Development';
+                            const previewInstructor = spotlightCourse?.instructor?.name || spotlightCourse?.instructor_name || 'Rohan Kulkarni';
+                            const previewDuration = spotlightCourse?.duration || '24 Weeks';
+                            const previewLessons = spotlightCourse?.total_lessons || 12;
+
+                            const hasHeroOverlay = Boolean(styles.bg_image || styles.bg_overlay_image || (styles.bg_overlay_color && styles.bg_overlay_color !== 'transparent'));
+                            return (
+                                <div style={{
+                                    position: 'relative',
+                                    background: hasHeroOverlay ? 'rgba(11, 17, 32, 0.34)' : (styles.bg_gradient || 'var(--hero-surface)'),
+                                    color: '#ffffff',
+                                    overflow: 'hidden',
+                                    borderBottom: '1px solid var(--accent-soft-border)',
+                                }}>
+                                    <div style={{
+                                        position: 'absolute', inset: 0, pointerEvents: 'none',
+                                        background: 'radial-gradient(circle at 82% 20%, var(--accent-gold-subtle) 0%, transparent 55%)',
+                                    }} />
+
+                                    <div className="container" style={{ position: 'relative', zIndex: 2, paddingTop: '4.75rem', paddingBottom: '4.5rem' }}>
+                                        <div className="hero-split-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.12fr) minmax(0, 0.88fr)', gap: '3rem', alignItems: 'center' }}>
+                                            {/* Left: Hero Messaging & Direct LMS CTAs */}
+                                            <div>
+                                                <div style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                                                    padding: '0.38rem 0.95rem', borderRadius: '999px',
+                                                    background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)',
+                                                    color: 'var(--accent-gold-bright)', fontSize: '0.72rem', fontWeight: 800,
+                                                    letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '1.15rem',
+                                                }}>
+                                                    <GraduationCap size={14} />
+                                                    <span>{d.badge || 'CODE2WORK LMS • COHORT 2026'}</span>
+                                                </div>
+
+                                                <h1 style={{
+                                                    fontFamily: 'var(--font-title)',
+                                                    fontSize: 'clamp(2.2rem, 4.3vw, 3.65rem)',
+                                                    fontWeight: 900,
+                                                    lineHeight: 1.08,
+                                                    color: '#ffffff',
+                                                    margin: '0 0 1rem',
+                                                    letterSpacing: '-0.02em',
+                                                }}>
+                                                    {renderHTML(d.title || 'Learn by Building Production Software in Live Mentored Cohorts')}
+                                                </h1>
+
+                                                <p style={{
+                                                    fontSize: '1.03rem', lineHeight: 1.72, color: 'rgba(226, 232, 240, 0.9)',
+                                                    margin: '0 0 1.45rem', maxWidth: '580px',
+                                                }}>
+                                                    {renderHTML(d.subtitle || 'Follow structured weekly modules inside our interactive LMS, master real codebases with senior mentors, and graduate with verified credentials.')}
+                                                </p>
+
+                                                <div style={{ display: 'grid', gap: '0.55rem', marginBottom: '1.85rem' }}>
+                                                    {bullets.map((item, bi) => (
+                                                        <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.9rem', fontWeight: 600, color: '#f1f5f9' }}>
+                                                            <CheckCircle2 size={16} style={{ color: 'var(--accent-gold-bright)', flexShrink: 0 }} />
+                                                            <span>{item}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+
+                                                <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', marginBottom: '2.25rem' }}>
+                                                    {d.primary_cta_action === 'enroll_modal' ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => isPublic && openEnrollModal(spotlightCourse)}
+                                                            style={{
+                                                                display: 'inline-flex', alignItems: 'center', gap: '0.55rem',
+                                                                padding: '0.92rem 1.75rem', borderRadius: '10px', border: 'none',
+                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                color: 'var(--btn-primary-text, #ffffff)',
+                                                                fontSize: '0.88rem', fontWeight: 800, cursor: 'pointer',
+                                                                boxShadow: '0 10px 26px rgba(0,0,0,0.32)',
+                                                            }}
+                                                        >
+                                                            <GraduationCap size={17} />
+                                                            <span>{d.primary_cta_text || 'Request Course Details'}</span>
+                                                            <ArrowRight size={15} />
+                                                        </button>
+                                                    ) : (
+                                                        <Link
+                                                            href={d.primary_cta_url || '/programs'}
+                                                            style={{
+                                                                display: 'inline-flex', alignItems: 'center', gap: '0.55rem',
+                                                                padding: '0.92rem 1.75rem', borderRadius: '10px',
+                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                color: 'var(--btn-primary-text, #ffffff)',
+                                                                textDecoration: 'none', fontSize: '0.88rem', fontWeight: 800,
+                                                                boxShadow: '0 10px 26px rgba(0,0,0,0.32)',
+                                                            }}
+                                                        >
+                                                            <GraduationCap size={17} />
+                                                            <span>{d.primary_cta_text || 'Explore LMS Programs'}</span>
+                                                            <ArrowRight size={15} />
+                                                        </Link>
+                                                    )}
+
+                                                    <Link
+                                                        href={auth?.user ? (auth.user.is_admin ? '/admin' : '/student') : (d.secondary_cta_url || '/login')}
+                                                        style={{
+                                                            display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+                                                            padding: '0.92rem 1.55rem', borderRadius: '10px',
+                                                            background: 'rgba(255,255,255,0.08)', color: '#ffffff',
+                                                            border: '1px solid rgba(255,255,255,0.22)',
+                                                            textDecoration: 'none', fontSize: '0.88rem', fontWeight: 700,
+                                                        }}
+                                                    >
+                                                        <PlayCircle size={16} />
+                                                        <span>{auth?.user ? 'Open My Portal' : (d.secondary_cta_text || 'Student Portal Login')}</span>
+                                                    </Link>
+                                                </div>
+
+                                                {/* Live LMS Stats Bar */}
+                                                <div style={{
+                                                    display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+                                                    gap: '1rem', paddingTop: '1.35rem', borderTop: '1px solid rgba(255,255,255,0.14)',
+                                                }}>
+                                                    {metrics.map((m, mi) => (
+                                                        <div key={mi}>
+                                                            <div style={{ fontSize: '1.45rem', fontWeight: 900, color: 'var(--accent-gold-bright)', lineHeight: 1.1 }}>{m.value}</div>
+                                                            <div style={{ fontSize: '0.74rem', color: '#cbd5e1', fontWeight: 600, marginTop: '0.2rem' }}>{m.label}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            {/* Right: Live LMS Workspace & Course Preview Card */}
+                                            <div style={{
+                                                background: 'rgba(15, 23, 42, 0.88)',
+                                                border: '1px solid var(--accent-soft-border)',
+                                                borderRadius: '20px',
+                                                padding: '1.5rem',
+                                                boxShadow: '0 26px 65px rgba(0, 0, 0, 0.5)',
+                                                backdropFilter: 'blur(12px)',
+                                            }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.1rem', paddingBottom: '0.85rem', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                        <Terminal size={16} style={{ color: 'var(--accent-gold-bright)' }} />
+                                                        <span style={{ fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#e2e8f0' }}>
+                                                            LMS Course Workspace
+                                                        </span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                        {Number(spotlightCourse?.effective_price ?? 0) > 0 && (
+                                                            <span style={{
+                                                                padding: '0.2rem 0.6rem', borderRadius: '999px',
+                                                                background: 'rgba(16, 185, 129, 0.16)', border: '1px solid rgba(16, 185, 129, 0.35)',
+                                                                color: '#6ee7b7', fontSize: '0.7rem', fontWeight: 800,
+                                                            }}>
+                                                                {(() => {
+                                                                    const cur = settings?.payment_currency || 'INR';
+                                                                    try {
+                                                                        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(spotlightCourse.effective_price));
+                                                                    } catch {
+                                                                        return `${cur} ${spotlightCourse.effective_price}`;
+                                                                    }
+                                                                })()}
+                                                            </span>
+                                                        )}
+                                                        <span style={{
+                                                            padding: '0.2rem 0.6rem', borderRadius: '999px',
+                                                            background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold-bright)',
+                                                            fontSize: '0.7rem', fontWeight: 800,
+                                                        }}>
+                                                            {previewDuration}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold-bright)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+                                                    {previewCategory}
+                                                </div>
+                                                <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: '#ffffff', margin: '0 0 0.4rem', lineHeight: 1.3 }}>
+                                                    {previewTitle}
+                                                </h3>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', fontSize: '0.78rem', color: '#cbd5e1', marginBottom: '1.15rem', flexWrap: 'wrap' }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                        <User size={13} style={{ color: 'var(--accent-gold-bright)' }} /> {previewInstructor}
+                                                    </span>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                        <BookOpen size={13} style={{ color: 'var(--accent-gold-bright)' }} /> {previewLessons} Guided Lessons
+                                                    </span>
+                                                </div>
+
+                                                {/* Sample Curriculum Progress Preview */}
+                                                <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '0.95rem', marginBottom: '1.1rem' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.45rem', color: '#e2e8f0' }}>
+                                                        <span>Cohort Milestone Progress</span>
+                                                        <span style={{ color: 'var(--accent-gold-bright)' }}>75% Live Pace</span>
+                                                    </div>
+                                                    <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginBottom: '0.9rem' }}>
+                                                        <div style={{ width: '75%', height: '100%', background: 'var(--btn-primary-bg, var(--accent-gold))', borderRadius: '999px' }} />
+                                                    </div>
+
+                                                    <div style={{ display: 'grid', gap: '0.5rem' }}>
+                                                        {[
+                                                            { label: '01. Core Architecture & Git Workflows', state: 'Completed' },
+                                                            { label: '02. Full Stack REST APIs & SQL Tuning', state: 'In Progress' },
+                                                            { label: '03. Production Capstone & Certificate', state: 'Unlocked Next' },
+                                                        ].map((mod, mIdx) => (
+                                                            <div key={mIdx} style={{
+                                                                display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem',
+                                                                padding: '0.5rem 0.65rem', borderRadius: '8px',
+                                                                background: mIdx === 1 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)',
+                                                                fontSize: '0.78rem', color: '#f8fafc',
+                                                            }}>
+                                                                <span style={{ fontWeight: 600 }}>{mod.label}</span>
+                                                                <span style={{
+                                                                    fontSize: '0.68rem', fontWeight: 800,
+                                                                    color: mIdx === 0 ? '#4ade80' : (mIdx === 1 ? 'var(--accent-gold-bright)' : '#94a3b8'),
+                                                                }}>
+                                                                    {mod.state}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                                                    {spotlightCourse?.slug && (settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(spotlightCourse?.effective_price ?? 0) > 0 ? (
+                                                        <Link
+                                                            href={`/checkout/course/${spotlightCourse.slug}`}
+                                                            style={{
+                                                                flex: 1, minWidth: '140px',
+                                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                                                padding: '0.72rem 1rem', borderRadius: '9px',
+                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                color: 'var(--btn-primary-text, #ffffff)',
+                                                                fontSize: '0.8rem', fontWeight: 800, textDecoration: 'none',
+                                                            }}
+                                                        >
+                                                            Enroll &amp; Pay
+                                                        </Link>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => isPublic && openEnrollModal(spotlightCourse)}
+                                                            style={{
+                                                                flex: 1, minWidth: '150px',
+                                                                padding: '0.72rem 1rem', borderRadius: '9px', border: 'none',
+                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                color: 'var(--btn-primary-text, #ffffff)',
+                                                                fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            {d.preview_cta_text || 'Enroll / Get Syllabus'}
+                                                        </button>
+                                                    )}
+                                                    {spotlightCourse?.slug && (settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(spotlightCourse?.effective_price ?? 0) > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => isPublic && openEnrollModal(spotlightCourse)}
+                                                            style={{
+                                                                padding: '0.72rem 0.9rem', borderRadius: '9px',
+                                                                background: 'rgba(255,255,255,0.06)',
+                                                                border: '1px solid rgba(255,255,255,0.2)',
+                                                                color: '#ffffff', cursor: 'pointer',
+                                                                fontSize: '0.78rem', fontWeight: 700,
+                                                            }}
+                                                        >
+                                                            Syllabus
+                                                        </button>
+                                                    )}
+                                                    <Link
+                                                        href={spotlightCourse?.slug ? `/programs/${spotlightCourse.slug}` : '/programs'}
+                                                        style={{
+                                                            padding: '0.72rem 1rem', borderRadius: '9px',
+                                                            border: '1px solid rgba(255,255,255,0.2)',
+                                                            color: '#ffffff', textDecoration: 'none',
+                                                            fontSize: '0.8rem', fontWeight: 700,
+                                                        }}
+                                                    >
+                                                        View Curriculum
+                                                    </Link>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'lms_student_journey': {
+                            const d = block.data || {};
+                            const defaultSteps = [
+                                {
+                                    step: '01',
+                                    title: 'Pick Your Track & Enroll',
+                                    badge: 'Onboarding',
+                                    summary: 'Choose Full Stack Development, Data Science, or Specialized Cloud Engineering and get onboarded into your dedicated cohort.',
+                                    highlights: 'Advisor track mapping, Pre-course setup checklist, Instant student portal access',
+                                    cta_text: 'Request Track Guidance',
+                                    cta_action: 'enroll_modal',
+                                },
+                                {
+                                    step: '02',
+                                    title: 'Interactive Lesson Player & Labs',
+                                    badge: 'Guided Learning',
+                                    summary: 'Work through structured lessons inside the CODE2WORK Student Player with progress bars, topic notes, and downloadable starter kits.',
+                                    highlights: 'Real lesson completion tracking, Downloadable project briefs, Reference code cheat sheets',
+                                    cta_text: 'Explore Free Labs',
+                                    cta_url: '/learning-resources',
+                                },
+                                {
+                                    step: '03',
+                                    title: 'Graded Assignments & Mentor Reviews',
+                                    badge: 'Code Quality',
+                                    summary: 'Submit GitHub pull requests and sprint deliverables directly in the portal and receive actionable feedback from senior engineers.',
+                                    highlights: 'Rubric-based scoring, Live office hours, Architecture & security review',
+                                    cta_text: 'Meet Senior Mentors',
+                                    cta_url: '/learning-experience/mentors',
+                                },
+                                {
+                                    step: '04',
+                                    title: 'Portfolio Capstone & Verified Certificate',
+                                    badge: 'Career Launch',
+                                    summary: 'Complete 100% of required lessons to unlock your printable, verification-coded certificate alongside mock interviews & recruiter intros.',
+                                    highlights: 'Unique credential verification code, ATS resume calibration, 180+ hiring partner network',
+                                    cta_text: 'Open Student Portal',
+                                    cta_url: '/login',
+                                },
+                            ];
+                            const steps = Array.isArray(d.steps) && d.steps.length > 0 ? d.steps : defaultSteps;
+                            const activeStepIdx = Math.min(activeJourneySteps[block.id] ?? 0, steps.length - 1);
+                            const currentStep = steps[activeStepIdx] || steps[0];
+                            const highlights = String(currentStep.highlights || '')
+                                .split(',')
+                                .map(s => s.trim())
+                                .filter(Boolean);
 
                             return (
                                 <div className="container">
@@ -3897,7 +4380,200 @@ export default function BlockRenderer({
                                                 </span>
                                             )}
                                             {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '680px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '1.75rem', alignItems: 'stretch' }}>
+                                        {/* Left: Step Selector Cards */}
+                                        <div style={{ display: 'grid', gap: '0.85rem' }}>
+                                            {steps.map((st, si) => {
+                                                const isActive = si === activeStepIdx;
+                                                return (
+                                                    <button
+                                                        key={si}
+                                                        type="button"
+                                                        onClick={() => setActiveJourneySteps(prev => ({ ...prev, [block.id]: si }))}
+                                                        style={{
+                                                            textAlign: 'left',
+                                                            padding: '1.1rem 1.25rem',
+                                                            borderRadius: '14px',
+                                                            cursor: 'pointer',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            gap: '1rem',
+                                                            background: isActive ? 'var(--bg-card)' : 'transparent',
+                                                            border: isActive ? '2px solid var(--accent-gold)' : `1px solid ${borderColor}`,
+                                                            boxShadow: isActive ? '0 10px 26px rgba(15,23,42,0.07)' : 'none',
+                                                            transition: 'all 0.2s',
+                                                        }}
+                                                    >
+                                                        <div style={{
+                                                            width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0,
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            fontWeight: 900, fontSize: '0.86rem',
+                                                            background: isActive ? 'var(--btn-primary-bg, var(--accent-gold))' : 'var(--accent-gold-subtle)',
+                                                            color: isActive ? 'var(--btn-primary-text, #ffffff)' : 'var(--accent-gold)',
+                                                        }}>
+                                                            {st.step || `0${si + 1}`}
+                                                        </div>
+                                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                                            <div style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-gold)' }}>
+                                                                {st.badge || `Phase ${si + 1}`}
+                                                            </div>
+                                                            <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.12rem' }}>
+                                                                {st.title}
+                                                            </div>
+                                                        </div>
+                                                        <ChevronRight size={17} style={{ color: isActive ? 'var(--accent-gold)' : 'var(--text-secondary)', flexShrink: 0 }} />
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {/* Right: Active LMS Step Details */}
+                                        <div style={{
+                                            background: 'var(--bg-card)',
+                                            border: `1px solid ${borderColor}`,
+                                            borderRadius: '18px',
+                                            padding: '2rem',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            justifyContent: 'space-between',
+                                            boxShadow: '0 14px 34px rgba(15,23,42,0.06)',
+                                        }}>
+                                            <div>
+                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.28rem 0.78rem', borderRadius: '999px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.9rem' }}>
+                                                    <span>Step {currentStep.step || `0${activeStepIdx + 1}`} · {currentStep.badge || 'LMS Workflow'}</span>
+                                                </div>
+                                                <h3 style={{ fontSize: '1.55rem', fontWeight: 900, color: 'var(--text-primary)', margin: '0 0 0.75rem', lineHeight: 1.25 }}>
+                                                    {currentStep.title}
+                                                </h3>
+                                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.97rem', lineHeight: 1.72, margin: '0 0 1.45rem' }}>
+                                                    {currentStep.summary}
+                                                </p>
+
+                                                {highlights.length > 0 && (
+                                                    <div style={{ display: 'grid', gap: '0.65rem', marginBottom: '1.75rem', padding: '1rem 1.15rem', borderRadius: '12px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
+                                                        {highlights.map((hl, hi) => (
+                                                            <div key={hi} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                                                <CheckCircle2 size={16} style={{ color: 'var(--accent-gold)', flexShrink: 0 }} />
+                                                                <span>{hl}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', paddingTop: '1rem', borderTop: `1px solid ${borderColor}` }}>
+                                                {currentStep.cta_action === 'enroll_modal' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => isPublic && openEnrollModal()}
+                                                        style={{
+                                                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                                                            padding: '0.78rem 1.4rem', borderRadius: '9px', border: 'none',
+                                                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                            color: 'var(--btn-primary-text, #ffffff)',
+                                                            fontSize: '0.86rem', fontWeight: 800, cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        <span>{currentStep.cta_text || 'Get Course Details'}</span>
+                                                        <ArrowRight size={15} />
+                                                    </button>
+                                                ) : (
+                                                    <Link
+                                                        href={currentStep.cta_url || '/programs'}
+                                                        style={{
+                                                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                                                            padding: '0.78rem 1.4rem', borderRadius: '9px',
+                                                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                            color: 'var(--btn-primary-text, #ffffff)',
+                                                            textDecoration: 'none', fontSize: '0.86rem', fontWeight: 800,
+                                                        }}
+                                                    >
+                                                        <span>{currentStep.cta_text || 'Explore Step'}</span>
+                                                        <ArrowRight size={15} />
+                                                    </Link>
+                                                )}
+                                                <Link
+                                                    href="/programs"
+                                                    style={{
+                                                        display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                                                        padding: '0.78rem 1.2rem', borderRadius: '9px',
+                                                        border: `1px solid ${borderColor}`,
+                                                        color: 'var(--text-primary)', textDecoration: 'none',
+                                                        fontSize: '0.85rem', fontWeight: 700,
+                                                    }}
+                                                >
+                                                    Browse Full Catalog
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'lms_courses_grid': {
+                            const d = block.data || {};
+                            const limit = parseInt(d.limit || 4, 10);
+                            const presetFilter = (d.category_filter || '').trim().toLowerCase();
+                            const showFilters = d.show_filters !== false && !presetFilter;
+                            const availableCategories = Array.from(new Set(liveCourses.map(c => c.category).filter(Boolean)));
+                            const activeTab = courseFilters[block.id] || '';
+
+                            const filtered = liveCourses
+                                .filter(c => {
+                                    if (presetFilter && !(c.category || '').toLowerCase().includes(presetFilter)) return false;
+                                    if (activeTab && (c.category || '').toLowerCase() !== activeTab.toLowerCase()) return false;
+                                    return true;
+                                })
+                                .slice(0, limit);
+
+                            return (
+                                <div className="container">
+                                    {(d.badge || d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: showFilters ? '1.75rem' : '2.5rem' }}>
+                                            {d.badge && (
+                                                <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>
+                                                    {d.badge}
+                                                </span>
+                                            )}
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
                                             {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+
+                                    {showFilters && availableCategories.length > 1 && (
+                                        <div style={{ display: 'flex', justifyContent: styles.align === 'left' ? 'flex-start' : 'center', gap: '0.55rem', flexWrap: 'wrap', marginBottom: '2.1rem' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => setCourseFilters(prev => ({ ...prev, [block.id]: '' }))}
+                                                style={{
+                                                    padding: '0.45rem 1rem', borderRadius: '999px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer',
+                                                    background: activeTab === '' ? 'var(--btn-primary-bg, var(--accent-gold))' : 'var(--bg-card)',
+                                                    color: activeTab === '' ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-primary)',
+                                                    border: `1px solid ${borderColor}`,
+                                                }}
+                                            >
+                                                All Programs ({liveCourses.length})
+                                            </button>
+                                            {availableCategories.map(cat => (
+                                                <button
+                                                    key={cat}
+                                                    type="button"
+                                                    onClick={() => setCourseFilters(prev => ({ ...prev, [block.id]: cat }))}
+                                                    style={{
+                                                        padding: '0.45rem 1rem', borderRadius: '999px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer',
+                                                        background: activeTab === cat ? 'var(--btn-primary-bg, var(--accent-gold))' : 'var(--bg-card)',
+                                                        color: activeTab === cat ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-primary)',
+                                                        border: `1px solid ${borderColor}`,
+                                                    }}
+                                                >
+                                                    {cat}
+                                                </button>
+                                            ))}
                                         </div>
                                     )}
 
@@ -3906,290 +4582,348 @@ export default function BlockRenderer({
                                             Published courses from Admin LMS appear here dynamically.
                                         </div>
                                     ) : (
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.6rem' }}>
                                             {filtered.map(course => (
-                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 8px 24px rgba(15,23,42,0.05)' }}>
-                                                    <div style={{ height: '180px', position: 'relative', background: '#0f172a' }}>
-                                                        {course.thumbnail && (
-                                                            <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.88 }} />
+                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 28px rgba(15,23,42,0.06)' }}>
+                                                    <div style={{ height: '190px', position: 'relative', background: '#0f172a' }}>
+                                                        {course.thumbnail ? (
+                                                            <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }} />
+                                                        ) : (
+                                                            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-gold-bright)' }}>
+                                                                <GraduationCap size={42} />
+                                                            </div>
                                                         )}
-                                                        <span style={{ position: 'absolute', top: '0.85rem', left: '0.85rem', padding: '0.25rem 0.7rem', borderRadius: '20px', background: 'rgba(15,23,42,0.9)', color: 'var(--accent-gold-bright)', border: '1px solid var(--accent-soft-border)', fontSize: '0.7rem', fontWeight: 700 }}>
+                                                        <span style={{ position: 'absolute', top: '0.85rem', left: '0.85rem', padding: '0.28rem 0.72rem', borderRadius: '999px', background: 'rgba(15,23,42,0.9)', color: 'var(--accent-gold-bright)', border: '1px solid var(--accent-soft-border)', fontSize: '0.72rem', fontWeight: 700 }}>
                                                             {course.duration} • {course.level}
                                                         </span>
                                                     </div>
-                                                    <div style={{ padding: '1.4rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                                        <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.category}</div>
-                                                        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem' }}>{course.title}</h3>
+                                                    <div style={{ padding: '1.45rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                                                                {course.category}
+                                                            </span>
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                                                <Award size={12} style={{ color: 'var(--accent-gold)' }} /> Certificate
+                                                            </span>
+                                                        </div>
+
+                                                        <h3 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.5rem', lineHeight: 1.3 }}>{course.title}</h3>
+
                                                         {(course.instructor?.name || course.instructor_name) && (
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.5rem' }}>
-                                                                <User size={12} style={{ color: 'var(--accent-gold)' }} />
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.6rem' }}>
+                                                                <User size={13} style={{ color: 'var(--accent-gold)' }} />
                                                                 <span>{course.instructor?.name || course.instructor_name}</span>
                                                                 {course.instructor?.title && <span>• {course.instructor.title}</span>}
                                                             </div>
                                                         )}
-                                                        <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1rem', flex: 1 }}>{course.description}</p>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.85rem', borderTop: `1px solid ${borderColor}` }}>
-                                                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{course.total_lessons} Lessons</span>
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={(e) => {
-                                                                        if (!isPublic) return;
-                                                                        e.stopPropagation();
-                                                                        openEnrollModal(course);
-                                                                    }}
-                                                                    style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--accent-soft-border)', borderRadius: '6px', padding: '0.3rem 0.65rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                                                                >
-                                                                    Enroll
-                                                                </button>
-                                                                <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                                                                    View Track <ArrowRight size={13} />
-                                                                </Link>
+
+                                                        <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.62, marginBottom: '1.15rem', flex: 1 }}>{course.description}</p>
+
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
+                                                                <div>
+                                                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                                        <BookOpen size={13} style={{ color: 'var(--accent-gold)' }} /> {course.total_lessons} Lessons
+                                                                    </span>
+                                                                    {Number(course.effective_price ?? 0) > 0 && (
+                                                                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--accent-gold)', marginTop: '0.15rem' }}>
+                                                                            {(() => {
+                                                                                const cur = settings?.payment_currency || 'INR';
+                                                                                try {
+                                                                                    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(course.effective_price));
+                                                                                } catch {
+                                                                                    return `${cur} ${course.effective_price}`;
+                                                                                }
+                                                                            })()}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                                    {(settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(course.effective_price ?? 0) > 0 ? (
+                                                                        <Link
+                                                                            href={`/checkout/course/${course.slug}`}
+                                                                            style={{
+                                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                                color: 'var(--btn-primary-text, #ffffff)',
+                                                                                border: 'none',
+                                                                                borderRadius: '8px',
+                                                                                padding: '0.44rem 0.85rem',
+                                                                                fontSize: '0.78rem',
+                                                                                fontWeight: 800,
+                                                                                textDecoration: 'none',
+                                                                            }}
+                                                                        >
+                                                                            Enroll &amp; Pay
+                                                                        </Link>
+                                                                    ) : (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={(e) => {
+                                                                                if (!isPublic) return;
+                                                                                e.stopPropagation();
+                                                                                openEnrollModal(course);
+                                                                            }}
+                                                                            style={{
+                                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                                color: 'var(--btn-primary-text, #ffffff)',
+                                                                                border: 'none',
+                                                                                borderRadius: '8px',
+                                                                                padding: '0.44rem 0.85rem',
+                                                                                fontSize: '0.78rem',
+                                                                                fontWeight: 800,
+                                                                                cursor: 'pointer',
+                                                                            }}
+                                                                        >
+                                                                            Enroll / Info
+                                                                        </button>
+                                                                    )}
+                                                                    <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 800, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
+                                                                        Syllabus <ArrowRight size={13} />
+                                                                    </Link>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </div>
+                                            ))}
                                                 </div>
+                                            )}
+                                        </div>
+                                    );
+                        }
+
+                                    case 'lms_learning_tracks': {
+                            const d = block.data || { };
+                                    const tracks = d.tracks || [
+                                    {name: 'Python', slug: 'python', tag: 'Automation, FastAPI & ML', lessons: '18 Labs' },
+                                    {name: 'JavaScript', slug: 'javascript', tag: 'ES2024, Async & Node.js', lessons: '22 Labs' },
+                                    {name: 'React', slug: 'react', tag: 'Components, Hooks & UI', lessons: '20 Labs' },
+                                    {name: 'Java', slug: 'java', tag: 'OOP & Spring Boot 3', lessons: '16 Labs' },
+                                    {name: 'SQL', slug: 'sql', tag: 'CTEs, Indexes & Tuning', lessons: '14 Labs' },
+                                    {name: 'Data Science', slug: 'data-science', tag: 'Pandas, ML & MLOps', lessons: '24 Labs' },
+                                    ];
+
+                                    return (
+                                    <div className="container">
+                                        {(d.title || d.subtitle) && (
+                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '1rem' }}>
+                                            {tracks.map((tr, ti) => (
+                                                <Link key={ti} href={tr.url || `/learning-resources/${tr.slug || 'python'}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                        <Code2 size={20} style={{ color: 'var(--accent-gold)' }} />
+                                                        {tr.lessons && <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>{tr.lessons}</span>}
+                                                    </div>
+                                                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', marginTop: '0.25rem' }}>{tr.name}</div>
+                                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tr.tag}</div>
+                                                </Link>
                                             ))}
                                         </div>
-                                    )}
-                                </div>
-                            );
-                        }
-
-                        case 'lms_learning_tracks': {
-                            const d = block.data || {};
-                            const tracks = d.tracks || [
-                                { name: 'Python', slug: 'python', tag: 'Automation, FastAPI & ML', lessons: '18 Labs' },
-                                { name: 'JavaScript', slug: 'javascript', tag: 'ES2024, Async & Node.js', lessons: '22 Labs' },
-                                { name: 'React', slug: 'react', tag: 'Components, Hooks & UI', lessons: '20 Labs' },
-                                { name: 'Java', slug: 'java', tag: 'OOP & Spring Boot 3', lessons: '16 Labs' },
-                                { name: 'SQL', slug: 'sql', tag: 'CTEs, Indexes & Tuning', lessons: '14 Labs' },
-                                { name: 'Data Science', slug: 'data-science', tag: 'Pandas, ML & MLOps', lessons: '24 Labs' },
-                            ];
-
-                            return (
-                                <div className="container">
-                                    {(d.title || d.subtitle) && (
-                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
-                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
-                                        </div>
-                                    )}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '1rem' }}>
-                                        {tracks.map((tr, ti) => (
-                                            <Link key={ti} href={tr.url || `/learning-resources/${tr.slug || 'python'}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                    <Code2 size={20} style={{ color: 'var(--accent-gold)' }} />
-                                                    {tr.lessons && <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>{tr.lessons}</span>}
-                                                </div>
-                                                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', marginTop: '0.25rem' }}>{tr.name}</div>
-                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tr.tag}</div>
-                                            </Link>
-                                        ))}
                                     </div>
-                                </div>
-                            );
+                                    );
                         }
 
-                        case 'mentor_team_grid': {
-                            const d = block.data || {};
+                                    case 'mentor_team_grid': {
+                            const d = block.data || { };
                             const mappedDbInstructors = liveInstructors.map(inst => ({
-                                name: inst.name,
-                                role: inst.title,
-                                company: inst.company,
-                                specialties: inst.specialties,
-                                bio: inst.bio,
-                                avatar: inst.avatar_url,
-                                linkedin_url: inst.linkedin_url,
-                                github_url: inst.github_url,
+                                        name: inst.name,
+                                    role: inst.title,
+                                    company: inst.company,
+                                    specialties: inst.specialties,
+                                    bio: inst.bio,
+                                    avatar: inst.avatar_url,
+                                    linkedin_url: inst.linkedin_url,
+                                    github_url: inst.github_url,
                             }));
                             const mentors = (Array.isArray(d.mentors) && d.mentors.length > 0)
-                                ? d.mentors
+                                    ? d.mentors
                                 : (mappedDbInstructors.length > 0 ? mappedDbInstructors : [
-                                    { name: 'Rohan Kulkarni', role: 'Principal Full Stack Architect', company: 'Ex-Stripe • 11 Yrs Exp', specialties: 'React, Node.js, System Design', bio: 'Leads live architecture clinics and production code reviews for Full Stack cohorts.' },
-                                    { name: 'Dr. Maya Lin', role: 'Lead Data Scientist & AI Mentor', company: 'Ex-Spotify ML • PhD CS', specialties: 'Python, Scikit-Learn, LLMs', bio: 'Mentors predictive modeling capstones, feature pipelines, and ML inference serving.' },
-                                    { name: 'Daniel Okafor', role: 'Staff Backend & SQL Engineer', company: 'Ex-Shopify • Distributed Data', specialties: 'Java, SQL, PostgreSQL, Docker', bio: 'Coaches database modeling, indexing strategy, and high-throughput API engineering.' },
-                                    { name: 'Sofia Alvarez', role: 'Director of Career Outcomes', company: '10+ Yrs Tech Recruiting', specialties: 'ATS Resumes, Mock Interviews', bio: 'Guides portfolio storytelling, recruiter referrals, and offer negotiations.' },
-                                ]);
+                                    {name: 'Rohan Kulkarni', role: 'Principal Full Stack Architect', company: 'Ex-Stripe • 11 Yrs Exp', specialties: 'React, Node.js, System Design', bio: 'Leads live architecture clinics and production code reviews for Full Stack cohorts.' },
+                                    {name: 'Dr. Maya Lin', role: 'Lead Data Scientist & AI Mentor', company: 'Ex-Spotify ML • PhD CS', specialties: 'Python, Scikit-Learn, LLMs', bio: 'Mentors predictive modeling capstones, feature pipelines, and ML inference serving.' },
+                                    {name: 'Daniel Okafor', role: 'Staff Backend & SQL Engineer', company: 'Ex-Shopify • Distributed Data', specialties: 'Java, SQL, PostgreSQL, Docker', bio: 'Coaches database modeling, indexing strategy, and high-throughput API engineering.' },
+                                    {name: 'Sofia Alvarez', role: 'Director of Career Outcomes', company: '10+ Yrs Tech Recruiting', specialties: 'ATS Resumes, Mock Interviews', bio: 'Guides portfolio storytelling, recruiter referrals, and offer negotiations.' },
+                                    ]);
                             const safeHttpUrl = (val) => (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) ? val.trim() : null;
-                            return (
-                                <div className="container">
-                                    {(d.title || d.subtitle) && (
-                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
-                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
-                                        </div>
-                                    )}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
-                                        {mentors.map((m, mi) => {
-                                            const initials = (m.name || 'M').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-                                            const lnUrl = safeHttpUrl(m.linkedin_url);
-                                            const ghUrl = safeHttpUrl(m.github_url);
-                                            return (
-                                                <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', padding: '1.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                                                        {m.avatar ? (
-                                                            <img src={m.avatar} alt={m.name} style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-                                                        ) : (
-                                                            <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--brand-gradient)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', flexShrink: 0 }}>{initials}</div>
-                                                        )}
-                                                        <div>
-                                                            <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{m.name}</div>
-                                                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)' }}>{m.role}</div>
+                                    return (
+                                    <div className="container">
+                                        {(d.title || d.subtitle) && (
+                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
+                                            {mentors.map((m, mi) => {
+                                                const initials = (m.name || 'M').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+                                                const lnUrl = safeHttpUrl(m.linkedin_url);
+                                                const ghUrl = safeHttpUrl(m.github_url);
+                                                return (
+                                                    <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', padding: '1.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                                                            {m.avatar ? (
+                                                                <img src={m.avatar} alt={m.name} style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                                                            ) : (
+                                                                <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--brand-gradient)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', flexShrink: 0 }}>{initials}</div>
+                                                            )}
+                                                            <div>
+                                                                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{m.name}</div>
+                                                                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)' }}>{m.role}</div>
+                                                            </div>
                                                         </div>
+                                                        {m.company && <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', padding: '0.25rem 0.65rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', alignSelf: 'flex-start' }}>{m.company}</div>}
+                                                        {m.bio && <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{m.bio}</p>}
+                                                        {m.specialties && <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', paddingTop: '0.75rem', borderTop: `1px solid ${borderColor}` }}>Focus: <span style={{ color: 'var(--accent-gold)' }}>{m.specialties}</span></div>}
+                                                        {(lnUrl || ghUrl) && (
+                                                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                                {lnUrl && <a href={lnUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>LinkedIn ↗</a>}
+                                                                {ghUrl && <a href={ghUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub ↗</a>}
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                    {m.company && <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', padding: '0.25rem 0.65rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', alignSelf: 'flex-start' }}>{m.company}</div>}
-                                                    {m.bio && <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{m.bio}</p>}
-                                                    {m.specialties && <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', paddingTop: '0.75rem', borderTop: `1px solid ${borderColor}` }}>Focus: <span style={{ color: 'var(--accent-gold)' }}>{m.specialties}</span></div>}
-                                                    {(lnUrl || ghUrl) && (
-                                                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                                            {lnUrl && <a href={lnUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>LinkedIn ↗</a>}
-                                                            {ghUrl && <a href={ghUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub ↗</a>}
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                    );
+                        }
+
+                                    case 'curriculum_modules': {
+                            const d = block.data || { };
+                                    const modules = d.modules || [
+                                    {week: 'Weeks 1–4', title: 'Foundations & Clean Problem Solving', topics: 'Git workflows, CLI tooling, clean JavaScript/Python syntax, data structures', deliverable: 'CLI Automation Utility & Unit Test Suite' },
+                                    {week: 'Weeks 5–10', title: 'Frontend Architecture with React & TypeScript', topics: 'Component patterns, hooks, form validation, accessibility, state machines', deliverable: 'Interactive Sprint & Analytics Dashboard' },
+                                    {week: 'Weeks 11–18', title: 'Backend APIs, SQL & Security Engineering', topics: 'REST API design, PostgreSQL/SQL indexing, auth guards, OWASP defense', deliverable: 'Multi-Tenant SaaS Backend API' },
+                                    {week: 'Weeks 19–24', title: 'Production Capstone, Cloud & Hiring Prep', topics: 'Docker deployment, CI/CD, mock system design interviews, Demo Day', deliverable: 'Deployed Team Capstone & Technical Defense' },
+                                    ];
+                                    return (
+                                    <div className="container" style={{ maxWidth: '1020px' }}>
+                                        {(d.title || d.subtitle) && (
+                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                            {modules.map((mod, mi) => (
+                                                <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem 1.65rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'center' }}>
+                                                    <div>
+                                                        <span style={{ display: 'inline-block', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800, marginBottom: '0.45rem' }}>{mod.week}</span>
+                                                        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.35rem' }}>{mod.title}</h3>
+                                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>{mod.topics}</p>
+                                                    </div>
+                                                    {mod.deliverable && (
+                                                        <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
+                                                            <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-gold)', marginBottom: '0.25rem' }}>Capstone Deliverable</div>
+                                                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{mod.deliverable}</div>
                                                         </div>
                                                     )}
                                                 </div>
-                                            );
-                                        })}
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
-                            );
+                                    );
                         }
 
-                        case 'curriculum_modules': {
-                            const d = block.data || {};
-                            const modules = d.modules || [
-                                { week: 'Weeks 1–4', title: 'Foundations & Clean Problem Solving', topics: 'Git workflows, CLI tooling, clean JavaScript/Python syntax, data structures', deliverable: 'CLI Automation Utility & Unit Test Suite' },
-                                { week: 'Weeks 5–10', title: 'Frontend Architecture with React & TypeScript', topics: 'Component patterns, hooks, form validation, accessibility, state machines', deliverable: 'Interactive Sprint & Analytics Dashboard' },
-                                { week: 'Weeks 11–18', title: 'Backend APIs, SQL & Security Engineering', topics: 'REST API design, PostgreSQL/SQL indexing, auth guards, OWASP defense', deliverable: 'Multi-Tenant SaaS Backend API' },
-                                { week: 'Weeks 19–24', title: 'Production Capstone, Cloud & Hiring Prep', topics: 'Docker deployment, CI/CD, mock system design interviews, Demo Day', deliverable: 'Deployed Team Capstone & Technical Defense' },
-                            ];
-                            return (
-                                <div className="container" style={{ maxWidth: '1020px' }}>
-                                    {(d.title || d.subtitle) && (
-                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
-                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
-                                        </div>
-                                    )}
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                        {modules.map((mod, mi) => (
-                                            <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem 1.65rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'center' }}>
-                                                <div>
-                                                    <span style={{ display: 'inline-block', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800, marginBottom: '0.45rem' }}>{mod.week}</span>
-                                                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.35rem' }}>{mod.title}</h3>
-                                                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>{mod.topics}</p>
-                                                </div>
-                                                {mod.deliverable && (
-                                                    <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
-                                                        <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-gold)', marginBottom: '0.25rem' }}>Capstone Deliverable</div>
-                                                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{mod.deliverable}</div>
-                                                    </div>
-                                                )}
+                                    case 'scholarship_plans': {
+                            const d = block.data || { };
+                                    const tiers = d.tiers || [
+                                    {name: 'Standard Tuition Plan', badge: 'Flexible Installments', price: '$3,900', period: 'or $650/mo for 6 months', highlighted: false, features: 'Full live curriculum + LMS portal, Weekly mentor code reviews, Portfolio & GitHub polish, Certificate of completion', cta_text: 'Apply Now', cta_url: '/contact' },
+                                    {name: 'Merit & Career-Switcher Scholarship', badge: 'Up to 40% Tuition Support', price: '$2,340', period: 'after 40% scholarship grant', highlighted: true, features: 'Everything in Standard Plan, Priority 1-on-1 career coaching, Dedicated hiring partner referrals, Mock system design & DSA rounds', cta_text: 'Check Eligibility', cta_url: '/contact' },
+                                    {name: 'Employer-Sponsored Seat', badge: 'Team Upskilling', price: 'Custom', period: 'company L&D invoice billing', highlighted: false, features: 'Progress reporting for managers, Custom team capstone tracks, Verified skill assessments, Multi-seat cohort discounts', cta_text: 'Request Team Quote', cta_url: '/contact' },
+                                    ];
+                                    return (
+                                    <div className="container">
+                                        {(d.title || d.subtitle) && (
+                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
                                             </div>
-                                        ))}
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                            {tiers.map((tier, ti) => (
+                                                <div key={ti} style={{
+                                                    background: tier.highlighted ? 'var(--hero-surface)' : 'var(--bg-card)',
+                                                    color: tier.highlighted ? '#ffffff' : 'var(--text-primary)',
+                                                    border: tier.highlighted ? '2px solid var(--accent-gold)' : `1px solid ${borderColor}`,
+                                                    borderRadius: '18px', padding: '2rem', display: 'flex', flexDirection: 'column',
+                                                }}>
+                                                    {tier.badge && (
+                                                        <span style={{ alignSelf: 'flex-start', padding: '0.25rem 0.7rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, background: 'var(--accent-gold-subtle)', color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', marginBottom: '0.85rem' }}>
+                                                            {tier.badge}
+                                                        </span>
+                                                    )}
+                                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: tier.highlighted ? '#ffffff' : 'var(--text-primary)', margin: '0 0 0.5rem' }}>{tier.name}</h3>
+                                                    <div style={{ fontSize: '2.25rem', fontWeight: 900, color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', lineHeight: 1.1 }}>{tier.price}</div>
+                                                    <div style={{ fontSize: '0.8rem', color: tier.highlighted ? '#cbd5e1' : 'var(--text-secondary)', marginBottom: '1.35rem' }}>{tier.period}</div>
+                                                    <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', flex: 1 }}>
+                                                        {String(tier.features || '').split(',').map(f => f.trim()).filter(Boolean).map((feat, fi) => (
+                                                            <li key={fi} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: tier.highlighted ? '#e2e8f0' : 'var(--text-secondary)' }}>
+                                                                <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0 }} /> {feat}
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                    <Link href={tier.cta_url || '/contact'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.8rem 1.2rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.86rem' }}>
+                                                        {tier.cta_text || 'Apply Now'} <ArrowRight size={14} />
+                                                    </Link>
+                                                </div>
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
-                            );
+                                    );
                         }
 
-                        case 'scholarship_plans': {
-                            const d = block.data || {};
-                            const tiers = d.tiers || [
-                                { name: 'Standard Tuition Plan', badge: 'Flexible Installments', price: '$3,900', period: 'or $650/mo for 6 months', highlighted: false, features: 'Full live curriculum + LMS portal, Weekly mentor code reviews, Portfolio & GitHub polish, Certificate of completion', cta_text: 'Apply Now', cta_url: '/contact' },
-                                { name: 'Merit & Career-Switcher Scholarship', badge: 'Up to 40% Tuition Support', price: '$2,340', period: 'after 40% scholarship grant', highlighted: true, features: 'Everything in Standard Plan, Priority 1-on-1 career coaching, Dedicated hiring partner referrals, Mock system design & DSA rounds', cta_text: 'Check Eligibility', cta_url: '/contact' },
-                                { name: 'Employer-Sponsored Seat', badge: 'Team Upskilling', price: 'Custom', period: 'company L&D invoice billing', highlighted: false, features: 'Progress reporting for managers, Custom team capstone tracks, Verified skill assessments, Multi-seat cohort discounts', cta_text: 'Request Team Quote', cta_url: '/contact' },
-                            ];
-                            return (
-                                <div className="container">
-                                    {(d.title || d.subtitle) && (
-                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
-                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
-                                        </div>
-                                    )}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                                        {tiers.map((tier, ti) => (
-                                            <div key={ti} style={{
-                                                background: tier.highlighted ? 'var(--hero-surface)' : 'var(--bg-card)',
-                                                color: tier.highlighted ? '#ffffff' : 'var(--text-primary)',
-                                                border: tier.highlighted ? '2px solid var(--accent-gold)' : `1px solid ${borderColor}`,
-                                                borderRadius: '18px', padding: '2rem', display: 'flex', flexDirection: 'column',
-                                            }}>
-                                                {tier.badge && (
-                                                    <span style={{ alignSelf: 'flex-start', padding: '0.25rem 0.7rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, background: 'var(--accent-gold-subtle)', color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', marginBottom: '0.85rem' }}>
-                                                        {tier.badge}
-                                                    </span>
-                                                )}
-                                                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: tier.highlighted ? '#ffffff' : 'var(--text-primary)', margin: '0 0 0.5rem' }}>{tier.name}</h3>
-                                                <div style={{ fontSize: '2.25rem', fontWeight: 900, color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', lineHeight: 1.1 }}>{tier.price}</div>
-                                                <div style={{ fontSize: '0.8rem', color: tier.highlighted ? '#cbd5e1' : 'var(--text-secondary)', marginBottom: '1.35rem' }}>{tier.period}</div>
-                                                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', flex: 1 }}>
-                                                    {String(tier.features || '').split(',').map(f => f.trim()).filter(Boolean).map((feat, fi) => (
-                                                        <li key={fi} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: tier.highlighted ? '#e2e8f0' : 'var(--text-secondary)' }}>
-                                                            <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0 }} /> {feat}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                                <Link href={tier.cta_url || '/contact'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.8rem 1.2rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.86rem' }}>
-                                                    {tier.cta_text || 'Apply Now'} <ArrowRight size={14} />
+                                    case 'blog_posts_feed': {
+                            const d = block.data || { };
+                                    const limit = parseInt(d.limit || 3, 10);
+                                    const catFilter = (d.category_filter || '').trim().toLowerCase();
+                                    const postsToShow = livePosts
+                                .filter(p => !catFilter || (p.category || '').toLowerCase().includes(catFilter))
+                                    .slice(0, limit);
+                                    return (
+                                    <div className="container">
+                                        {(d.title || d.subtitle) && (
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+                                                <div>
+                                                    {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.3rem' }}>{renderHTML(d.title)}</h2>}
+                                                    {d.subtitle && <p style={{ color: secondaryColor, margin: 0 }}>{renderHTML(d.subtitle)}</p>}
+                                                </div>
+                                                <Link href="/blog" style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                    All Articles <ArrowRight size={14} />
                                                 </Link>
                                             </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            );
-                        }
-
-                        case 'blog_posts_feed': {
-                            const d = block.data || {};
-                            const limit = parseInt(d.limit || 3, 10);
-                            const catFilter = (d.category_filter || '').trim().toLowerCase();
-                            const postsToShow = livePosts
-                                .filter(p => !catFilter || (p.category || '').toLowerCase().includes(catFilter))
-                                .slice(0, limit);
-                            return (
-                                <div className="container">
-                                    {(d.title || d.subtitle) && (
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
-                                            <div>
-                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.3rem' }}>{renderHTML(d.title)}</h2>}
-                                                {d.subtitle && <p style={{ color: secondaryColor, margin: 0 }}>{renderHTML(d.subtitle)}</p>}
-                                            </div>
-                                            <Link href="/blog" style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                                                All Articles <ArrowRight size={14} />
-                                            </Link>
-                                        </div>
-                                    )}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                                        {postsToShow.map(post => (
-                                            <Link key={post.id} href={`/blog/${post.slug}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column' }}>
-                                                {post.cover_image && <img src={post.cover_image} alt={post.title} style={{ width: '100%', height: '165px', objectFit: 'cover' }} />}
-                                                <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.45rem' }}>
-                                                        <span>{post.category}</span>
-                                                        <span style={{ color: 'var(--text-secondary)' }}>{post.read_time} min read</span>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                            {postsToShow.map(post => (
+                                                <Link key={post.id} href={`/blog/${post.slug}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column' }}>
+                                                    {post.cover_image && <img src={post.cover_image} alt={post.title} style={{ width: '100%', height: '165px', objectFit: 'cover' }} />}
+                                                    <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.45rem' }}>
+                                                            <span>{post.category}</span>
+                                                            <span style={{ color: 'var(--text-secondary)' }}>{post.read_time} min read</span>
+                                                        </div>
+                                                        <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem', lineHeight: 1.35 }}>{post.title}</h3>
+                                                        <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>{post.excerpt}</p>
                                                     </div>
-                                                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem', lineHeight: 1.35 }}>{post.title}</h3>
-                                                    <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>{post.excerpt}</p>
-                                                </div>
-                                            </Link>
-                                        ))}
+                                                </Link>
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
-                            );
+                                    );
                         }
 
-                        case 'program_spotlight': {
-                            const d = block.data || {};
-                            const slugOverride = (d.course_slug || '').trim();
-                            const resolvedCourse = slugOverride
+                                    case 'program_spotlight': {
+                            const d = block.data || { };
+                                    const slugOverride = (d.course_slug || '').trim();
+                                    const resolvedCourse = slugOverride
                                 ? liveCourses.find(c => c.slug === slugOverride)
-                                : liveSelectedCourse;
+                                    : liveSelectedCourse;
 
-                            if (resolvedCourse) {
+                                    if (resolvedCourse) {
                                 return (
                                     <div className="container">
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem', alignItems: 'start' }}>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '2rem', alignItems: 'start' }}>
                                             <div style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', padding: '2rem' }}>
                                                 <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--accent-gold)' }}>
                                                     {d.badge || 'CURRICULUM SYLLABUS'}
@@ -4232,8 +4966,31 @@ export default function BlockRenderer({
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#cbd5e1' }}>
                                                         <CheckCircle2 size={16} color="#10b981" /> <span>Includes Career Coaching &amp; Certificate</span>
                                                     </div>
+                                                    {Number(resolvedCourse.effective_price ?? 0) > 0 && (
+                                                        <div style={{ paddingTop: '0.45rem', borderTop: '1px solid rgba(255,255,255,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                                                            <span style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>Cohort Fee</span>
+                                                            <strong style={{ color: 'var(--accent-gold-bright)', fontSize: '1.2rem' }}>
+                                                                {(() => {
+                                                                    const cur = settings?.payment_currency || 'INR';
+                                                                    try {
+                                                                        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(resolvedCourse.effective_price));
+                                                                    } catch {
+                                                                        return `${cur} ${resolvedCourse.effective_price}`;
+                                                                    }
+                                                                })()}
+                                                            </strong>
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                                                    {(settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(resolvedCourse.effective_price ?? 0) > 0 && (
+                                                        <Link
+                                                            href={`/checkout/course/${resolvedCourse.slug}`}
+                                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.85rem', borderRadius: '10px', textDecoration: 'none', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', fontWeight: 800, fontSize: '0.92rem' }}
+                                                        >
+                                                            <GraduationCap size={16} /> Enroll &amp; Pay Now
+                                                        </Link>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={(e) => {
@@ -4241,9 +4998,9 @@ export default function BlockRenderer({
                                                             e.stopPropagation();
                                                             openEnrollModal(resolvedCourse);
                                                         }}
-                                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.85rem', borderRadius: '10px', border: 'none', cursor: 'pointer', background: 'var(--btn-primary-bg, var(--brand-gradient))', color: 'var(--btn-primary-text, #ffffff)', fontWeight: 700, fontSize: '0.9rem' }}
+                                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.82rem', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.22)', cursor: 'pointer', background: ((settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(resolvedCourse.effective_price ?? 0) > 0) ? 'rgba(255,255,255,0.08)' : 'var(--btn-primary-bg, var(--brand-gradient))', color: ((settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(resolvedCourse.effective_price ?? 0) > 0) ? '#ffffff' : 'var(--btn-primary-text, #ffffff)', fontWeight: 700, fontSize: '0.88rem' }}
                                                     >
-                                                        <GraduationCap size={16} /> Enroll / Request Course Details
+                                                        <GraduationCap size={16} /> Request Syllabus / Advisor Call
                                                     </button>
                                                     <Link href={auth?.user ? '/student/courses' : (d.secondary_cta_url || '/pricing-scholarships')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.78rem', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.18)', color: '#e2e8f0', fontWeight: 600, textDecoration: 'none', fontSize: '0.86rem' }}>
                                                         {auth?.user ? 'Open in Student Portal' : (d.secondary_cta_text || 'View Tuition & 40% Scholarships')}
@@ -4252,188 +5009,225 @@ export default function BlockRenderer({
                                             </div>
                                         </div>
                                     </div>
-                                );
+                                    );
                             }
 
-                            return (
-                                <div className="container">
-                                    {(d.title || d.subtitle) && (
-                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
-                                            {d.badge && <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>{d.badge}</span>}
-                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                    return (
+                                    <div className="container">
+                                        {(d.title || d.subtitle) && (
+                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                                {d.badge && <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>{d.badge}</span>}
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '1.75rem' }}>
+                                            {liveCourses.map(course => (
+                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 30px rgba(15,23,42,0.05)' }}>
+                                                    {course.thumbnail && <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '200px', objectFit: 'cover' }} />}
+                                                    <div style={{ padding: '1.65rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                        <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.duration} • {course.level}</div>
+                                                        <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.6rem' }}>{course.title}</h3>
+                                                        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '1.15rem' }}>{course.description}</p>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '1.35rem', flex: 1 }}>
+                                                            {(course.modules || []).slice(0, 4).map((m, mi) => (
+                                                                <div key={mi} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
+                                                                    <CheckCircle2 size={14} color="#10b981" /> {m}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                        <div style={{ display: 'flex', gap: '0.7rem', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
+                                                            <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
+                                                                View Program <ArrowRight size={14} />
+                                                            </Link>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    if (!isPublic) return;
+                                                                    e.stopPropagation();
+                                                                    openEnrollModal(course);
+                                                                }}
+                                                                style={{ padding: '0.72rem 1rem', borderRadius: '9px', border: `1px solid ${borderColor}`, background: 'transparent', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
+                                                            >
+                                                                Enroll / Inquire
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
-                                    )}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.75rem' }}>
-                                        {liveCourses.map(course => (
-                                            <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 30px rgba(15,23,42,0.05)' }}>
-                                                {course.thumbnail && <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '200px', objectFit: 'cover' }} />}
-                                                <div style={{ padding: '1.65rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.duration} • {course.level}</div>
-                                                    <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.6rem' }}>{course.title}</h3>
-                                                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '1.15rem' }}>{course.description}</p>
-                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '1.35rem', flex: 1 }}>
-                                                        {(course.modules || []).slice(0, 4).map((m, mi) => (
-                                                            <div key={mi} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
-                                                                <CheckCircle2 size={14} color="#10b981" /> {m}
+                                    </div>
+                                    );
+                        }
+
+                                    case 'learning_resource_lab': {
+                            const d = block.data || { };
+                                    const topicDefaults = {
+                                        python: {name: 'Python', summary: 'Clean Python syntax, comprehensions, FastAPI services, and Pandas pipelines.', code: `def cohort_pass_rate(scores: list[int]) -> float:\n    passed = [s for s in scores if s >= 75]\n    return round(len(passed) / len(scores) * 100, 1)\n\nprint(cohort_pass_rate([88, 94, 79, 97]))` },
+                                    javascript: {name: 'JavaScript', summary: 'Modern ES2024 async/await, closures, array pipelines, and Node.js APIs.', code: `async function fetchCohortProjects(studentId) {\n  const res = await fetch(\`/api/students/\${studentId}/projects\`);\n  if (!res.ok) throw new Error('Failed to load projects');\n  return res.json();\n}` },
+                                    react: {name: 'React', summary: 'Hooks, state composition, accessible components, and Inertia forms.', code: `export function ProgressBadge({percent}) {\n  const color = percent >= 80 ? '#10b981' : 'var(--accent-gold)';\n  return (\n    <span style={{ color, fontWeight: 700 }}>\n      {percent}% Completed\n    </span>\n  );\n}` },
+                                    java: {name: 'Java', summary: 'Strong OOP, Streams API, concurrency, and Spring Boot controllers.', code: `@RestController\n@RequestMapping("/api/courses")\npublic class CourseController {\n    @GetMapping\n    public List<CourseDto> listPublished() {\n        return courseService.findAllPublished();\n    }\n}` },
+                                        sql: {name: 'SQL', summary: 'CTEs, window functions, composite indexing, and analytical data marts.', code: `WITH ranked_submissions AS (\n  SELECT user_id, assignment_id, score,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY score DESC) AS rn\n  FROM assignment_submissions\n)\nSELECT user_id, score FROM ranked_submissions WHERE rn = 1;` },
+                                        'data-science': {name: 'Data Science', summary: 'Feature engineering, cross-validation, XGBoost, and MLOps serving.', code: `from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=200, random_state=42)\nscores = cross_val_score(model, X_train, y_train, cv=5, scoring="roc_auc")\nprint(f"Mean ROC-AUC: {scores.mean():.3f}")` },
+                            };
+                                        const slugKey = (d.topic_slug || liveSectionSlug || 'python').trim().toLowerCase();
+                                        const meta = topicDefaults[slugKey] || topicDefaults.python;
+                                        const topicFilter = (d.topic_filter || liveActiveTopic || (d.topic_slug ? meta.name : '')).trim();
+                                        const visibleMaterials = topicFilter
+                                ? liveMaterials.filter(m => String(m.topic || '').toLowerCase() === topicFilter.toLowerCase())
+                                        : liveMaterials;
+
+                                        return (
+                                        <div className="container">
+                                            <div className="cta-banner-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '2rem', background: styles.bg_image ? 'rgba(11, 17, 32, 0.58)' : 'var(--hero-surface)', color: '#f8fafc', borderRadius: '18px', padding: '2rem', border: '1px solid var(--accent-soft-border)', marginBottom: '2.75rem' }}>
+                                                <div>
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--accent-gold-bright)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.7rem' }}>
+                                                        <FileCode2 size={15} /> {d.badge || `${meta.name} Track Spotlight`}
+                                                    </div>
+                                                    <h2 style={{ fontSize: '1.7rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.8rem' }}>
+                                                        {d.title || `Practical ${meta.name} Patterns`}
+                                                    </h2>
+                                                    <p style={{ color: '#cbd5e1', lineHeight: 1.75, marginBottom: '1.35rem' }}>
+                                                        {d.summary || meta.summary}
+                                                    </p>
+                                                    <Link href={d.cta_url || '/login'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.72rem 1.3rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.85rem' }}>
+                                                        {d.cta_text || 'Open Interactive Labs in Student Portal'} <ArrowRight size={14} />
+                                                    </Link>
+                                                </div>
+                                                <pre style={{ margin: 0, padding: '1.25rem', borderRadius: '12px', background: '#090e1a', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.82rem', lineHeight: 1.65, overflowX: 'auto' }}>
+                                                    <code>{d.code_snippet || meta.code}</code>
+                                                </pre>
+                                            </div>
+
+                                            {visibleMaterials.length > 0 && (
+                                                <>
+                                                    <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: primaryColor, marginBottom: '1.15rem' }}>
+                                                        {d.materials_heading || (topicFilter ? `${topicFilter} Study Guides & Labs` : 'Curated Guides, Cheat Sheets & Labs')}
+                                                    </h3>
+                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.35rem' }}>
+                                                        {visibleMaterials.map(mat => (
+                                                            <div key={mat.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                                    <span style={{ padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 700 }}>
+                                                                        {mat.topic} • {String(mat.type || 'guide').toUpperCase()}
+                                                                    </span>
+                                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                                                        <Clock size={13} /> {mat.duration_minutes} min
+                                                                    </span>
+                                                                </div>
+                                                                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{mat.title}</h4>
+                                                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{mat.description}</p>
+                                                                <Link href="/student/materials" style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginTop: '0.25rem' }}>
+                                                                    <BookOpen size={14} /> Track Progress in Portal →
+                                                                </Link>
                                                             </div>
                                                         ))}
                                                     </div>
-                                                    <div style={{ display: 'flex', gap: '0.7rem', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
-                                                        <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
-                                                            View Program <ArrowRight size={14} />
-                                                        </Link>
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                if (!isPublic) return;
-                                                                e.stopPropagation();
-                                                                openEnrollModal(course);
-                                                            }}
-                                                            style={{ padding: '0.72rem 1rem', borderRadius: '9px', border: `1px solid ${borderColor}`, background: 'transparent', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
-                                                        >
-                                                            Enroll / Inquire
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            );
-                        }
-
-                        case 'learning_resource_lab': {
-                            const d = block.data || {};
-                            const topicDefaults = {
-                                python: { name: 'Python', summary: 'Clean Python syntax, comprehensions, FastAPI services, and Pandas pipelines.', code: `def cohort_pass_rate(scores: list[int]) -> float:\n    passed = [s for s in scores if s >= 75]\n    return round(len(passed) / len(scores) * 100, 1)\n\nprint(cohort_pass_rate([88, 94, 79, 97]))` },
-                                javascript: { name: 'JavaScript', summary: 'Modern ES2024 async/await, closures, array pipelines, and Node.js APIs.', code: `async function fetchCohortProjects(studentId) {\n  const res = await fetch(\`/api/students/\${studentId}/projects\`);\n  if (!res.ok) throw new Error('Failed to load projects');\n  return res.json();\n}` },
-                                react: { name: 'React', summary: 'Hooks, state composition, accessible components, and Inertia forms.', code: `export function ProgressBadge({ percent }) {\n  const color = percent >= 80 ? '#10b981' : 'var(--accent-gold)';\n  return (\n    <span style={{ color, fontWeight: 700 }}>\n      {percent}% Completed\n    </span>\n  );\n}` },
-                                java: { name: 'Java', summary: 'Strong OOP, Streams API, concurrency, and Spring Boot controllers.', code: `@RestController\n@RequestMapping("/api/courses")\npublic class CourseController {\n    @GetMapping\n    public List<CourseDto> listPublished() {\n        return courseService.findAllPublished();\n    }\n}` },
-                                sql: { name: 'SQL', summary: 'CTEs, window functions, composite indexing, and analytical data marts.', code: `WITH ranked_submissions AS (\n  SELECT user_id, assignment_id, score,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY score DESC) AS rn\n  FROM assignment_submissions\n)\nSELECT user_id, score FROM ranked_submissions WHERE rn = 1;` },
-                                'data-science': { name: 'Data Science', summary: 'Feature engineering, cross-validation, XGBoost, and MLOps serving.', code: `from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=200, random_state=42)\nscores = cross_val_score(model, X_train, y_train, cv=5, scoring="roc_auc")\nprint(f"Mean ROC-AUC: {scores.mean():.3f}")` },
-                            };
-                            const slugKey = (d.topic_slug || liveSectionSlug || 'python').trim().toLowerCase();
-                            const meta = topicDefaults[slugKey] || topicDefaults.python;
-                            const topicFilter = (d.topic_filter || liveActiveTopic || (d.topic_slug ? meta.name : '')).trim();
-                            const visibleMaterials = topicFilter
-                                ? liveMaterials.filter(m => String(m.topic || '').toLowerCase() === topicFilter.toLowerCase())
-                                : liveMaterials;
-
-                            return (
-                                <div className="container">
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem', background: 'var(--hero-surface)', color: '#f8fafc', borderRadius: '18px', padding: '2rem', border: '1px solid var(--accent-soft-border)', marginBottom: '2.75rem' }}>
-                                        <div>
-                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--accent-gold-bright)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.7rem' }}>
-                                                <FileCode2 size={15} /> {d.badge || `${meta.name} Track Spotlight`}
-                                            </div>
-                                            <h2 style={{ fontSize: '1.7rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.8rem' }}>
-                                                {d.title || `Practical ${meta.name} Patterns`}
-                                            </h2>
-                                            <p style={{ color: '#cbd5e1', lineHeight: 1.75, marginBottom: '1.35rem' }}>
-                                                {d.summary || meta.summary}
-                                            </p>
-                                            <Link href={d.cta_url || '/login'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.72rem 1.3rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.85rem' }}>
-                                                {d.cta_text || 'Open Interactive Labs in Student Portal'} <ArrowRight size={14} />
-                                            </Link>
+                                                </>
+                                            )}
                                         </div>
-                                        <pre style={{ margin: 0, padding: '1.25rem', borderRadius: '12px', background: '#090e1a', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.82rem', lineHeight: 1.65, overflowX: 'auto' }}>
-                                            <code>{d.code_snippet || meta.code}</code>
-                                        </pre>
-                                    </div>
-
-                                    {visibleMaterials.length > 0 && (
-                                        <>
-                                            <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: primaryColor, marginBottom: '1.15rem' }}>
-                                                {d.materials_heading || (topicFilter ? `${topicFilter} Study Guides & Labs` : 'Curated Guides, Cheat Sheets & Labs')}
-                                            </h3>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.35rem' }}>
-                                                {visibleMaterials.map(mat => (
-                                                    <div key={mat.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                            <span style={{ padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 700 }}>
-                                                                {mat.topic} • {String(mat.type || 'guide').toUpperCase()}
-                                                            </span>
-                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                                                <Clock size={13} /> {mat.duration_minutes} min
-                                                            </span>
-                                                        </div>
-                                                        <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{mat.title}</h4>
-                                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{mat.description}</p>
-                                                        <Link href="/student/materials" style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginTop: '0.25rem' }}>
-                                                            <BookOpen size={14} /> Track Progress in Portal →
-                                                        </Link>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            );
+                                        );
                         }
 
-                        default:
-                            return null;
+                                        default:
+                                        return null;
 
                     }
                 };
 
-                const bgVideo = styles.bg_video;
-                const isDirectVideo = bgVideo && (bgVideo.endsWith('.mp4') || bgVideo.endsWith('.webm') || bgVideo.includes('/uploads/'));
+                                        const bgVideo = styles.bg_video;
+                                        const isDirectVideo = bgVideo && (bgVideo.endsWith('.mp4') || bgVideo.endsWith('.webm') || bgVideo.includes('/uploads/'));
 
-                return (
-                    <div
-                        key={block.id}
-                        id={advanced.css_id || undefined}
-                        className={combinedClass || undefined}
-                        style={{ ...wrapperStyle, overflow: 'hidden' }}
-                        onClick={!isPublic && onSelectWidget ? (e) => {
-                            e.stopPropagation();
-                            onSelectWidget(block);
-                        } : undefined}
-                    >
-                        {/* Video Background Layer */}
-                        {bgVideo && (
-                            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}>
-                                {isDirectVideo ? (
-                                    <video
-                                        autoPlay
-                                        loop
-                                        muted
-                                        playsInline
-                                        src={bgVideo}
-                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                    />
-                                ) : (
-                                    <iframe
-                                        src={`${getEmbedUrl(bgVideo)}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0`}
-                                        title="Background Video"
-                                        style={{ width: '100vw', height: '100vh', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) scale(1.4)', border: 'none', pointerEvents: 'none' }}
-                                    />
-                                )}
-                                <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
-                            </div>
-                        )}
-                        <div style={{ position: 'relative', zIndex: 1 }}>
-                            {renderInner()}
-                        </div>
-                    </div>
-                );
+                                        return (
+                                        <div
+                                            key={block.id}
+                                            id={advanced.css_id || undefined}
+                                            className={combinedClass || undefined}
+                                            style={wrapperStyle}
+                                            onClick={!isPublic && onSelectWidget ? (e) => {
+                                                e.stopPropagation();
+                                                onSelectWidget(block);
+                                            } : undefined}
+                                        >
+                                            {/* Dedicated Section Background Image Layer (isolated image opacity) */}
+                                            {styles.bg_image && !bgVideo && (
+                                                <div
+                                                    aria-hidden="true"
+                                                    style={{
+                                                        position: 'absolute',
+                                                        inset: 0,
+                                                        backgroundImage: `url(${styles.bg_image})`,
+                                                        backgroundSize: styles.bg_size || 'cover',
+                                                        backgroundPosition: resolvedBgPosition,
+                                                        backgroundRepeat: styles.bg_repeat || 'no-repeat',
+                                                        backgroundAttachment: styles.bg_attachment || 'scroll',
+                                                        opacity: resolvedBgImgOpacity,
+                                                        zIndex: 0,
+                                                        pointerEvents: 'none',
+                                                    }}
+                                                />
+                                            )}
+                                            {/* Dedicated Section Background Overlay Layer (color / gradient / overlay image / blend mode / opacity) */}
+                                            {hasBgOverlayLayer && !bgVideo && (
+                                                <div
+                                                    aria-hidden="true"
+                                                    style={{
+                                                        position: 'absolute',
+                                                        inset: 0,
+                                                        backgroundColor: resolvedOverlayColor,
+                                                        backgroundImage: resolvedOverlayBgImage,
+                                                        backgroundSize: styles.bg_overlay_size || 'cover',
+                                                        backgroundPosition: 'center',
+                                                        backgroundRepeat: styles.bg_overlay_repeat || 'no-repeat',
+                                                        mixBlendMode: styles.bg_overlay_blend || 'normal',
+                                                        opacity: resolvedOverlayOpacity,
+                                                        zIndex: 0,
+                                                        pointerEvents: 'none',
+                                                    }}
+                                                />
+                                            )}
+                                            {/* Video Background Layer */}
+                                            {bgVideo && (
+                                                <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}>
+                                                    {isDirectVideo ? (
+                                                        <video
+                                                            autoPlay
+                                                            loop
+                                                            muted
+                                                            playsInline
+                                                            src={bgVideo}
+                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                        />
+                                                    ) : (
+                                                        <iframe
+                                                            src={`${getEmbedUrl(bgVideo)}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0`}
+                                                            title="Background Video"
+                                                            style={{ width: '100vw', height: '100vh', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) scale(1.4)', border: 'none', pointerEvents: 'none' }}
+                                                        />
+                                                    )}
+                                                    <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
+                                                </div>
+                                            )}
+                                            <div style={{ position: 'relative', zIndex: 1 }}>
+                                                {renderInner()}
+                                            </div>
+                                        </div>
+                                        );
 
             })}
 
-            {isPublic && (
-                <CourseEnrollModal
-                    open={enrollModal.open}
-                    onClose={() => setEnrollModal(prev => ({ ...prev, open: false }))}
-                    courses={liveCourses}
-                    initialCourse={enrollModal.course}
-                    modalTitle={enrollModal.modalTitle}
-                    modalSubtitle={enrollModal.modalSubtitle}
-                    contactPhone={enrollModal.phone || settings?.contact_phone || '+1 (800) 555-0248'}
-                    contactEmail={settings?.contact_email || 'admissions@code2work.io'}
-                />
-            )}
-        </>
-    );
+                                        {isPublic && (
+                                            <CourseEnrollModal
+                                                open={enrollModal.open}
+                                                onClose={() => setEnrollModal(prev => ({ ...prev, open: false }))}
+                                                courses={liveCourses}
+                                                initialCourse={enrollModal.course}
+                                                modalTitle={enrollModal.modalTitle}
+                                                modalSubtitle={enrollModal.modalSubtitle}
+                                                contactPhone={enrollModal.phone || settings?.contact_phone || '+1 (800) 555-0248'}
+                                                contactEmail={settings?.contact_email || 'admissions@code2work.io'}
+                                            />
+                                        )}
+                                    </>
+                                    );
 }

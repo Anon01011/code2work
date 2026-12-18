@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Models\Certificate;
 use App\Models\ContactInquiry;
 use App\Models\Course;
+use App\Models\CourseLesson;
 use App\Models\Event;
 use App\Models\Instructor;
 use App\Models\LearningMaterial;
@@ -47,6 +49,14 @@ class PublicController extends Controller
             ->orderBy('id')
             ->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']);
 
+        $lmsStats = [
+            'courses_count' => $courses->count(),
+            'lessons_count' => CourseLesson::where('is_published', true)->count(),
+            'instructors_count' => $instructors->count(),
+            'materials_count' => LearningMaterial::count(),
+            'certificates_count' => Certificate::count(),
+        ];
+
         return Inertia::render('Public/Home', [
             'page' => $page,
             'featuredEvents' => $featuredEvents,
@@ -54,6 +64,7 @@ class PublicController extends Controller
             'courses' => $courses,
             'instructors' => $instructors,
             'materials' => LearningMaterial::with('course')->orderBy('id')->get(),
+            'lmsStats' => $lmsStats,
         ]);
     }
 

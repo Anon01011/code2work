@@ -16,6 +16,8 @@ class Code2WorkPagesSeeder extends Seeder
             'padding_top' => 104,
             'padding_bottom' => 104,
             'align' => 'center',
+            'content_width' => 'boxed',
+            'overflow' => 'hidden',
         ];
 
         $lightSectionStyle = [
@@ -23,6 +25,8 @@ class Code2WorkPagesSeeder extends Seeder
             'text_color' => 'inherit',
             'padding_top' => 80,
             'padding_bottom' => 80,
+            'content_width' => 'boxed',
+            'overflow' => 'hidden',
         ];
 
         $compactSectionStyle = [
@@ -30,6 +34,8 @@ class Code2WorkPagesSeeder extends Seeder
             'text_color' => 'inherit',
             'padding_top' => 56,
             'padding_bottom' => 64,
+            'content_width' => 'boxed',
+            'overflow' => 'hidden',
         ];
 
         $ctaDarkStyle = [
@@ -39,165 +45,141 @@ class Code2WorkPagesSeeder extends Seeder
             'padding_top' => 80,
             'padding_bottom' => 80,
             'align' => 'center',
+            'content_width' => 'boxed',
+            'overflow' => 'hidden',
+        ];
+
+        $hiringPartners = [
+            ['name' => 'FinPulse Systems', 'logo' => 'FINPULSE', 'category' => 'Fintech Hiring Partner'],
+            ['name' => 'DataForge AI', 'logo' => 'DATAFORGE', 'category' => 'Applied ML Partner'],
+            ['name' => 'NovaCommerce', 'logo' => 'NOVACOMMERCE', 'category' => 'Full Stack Hiring Partner'],
+            ['name' => 'CloudScale Dev', 'logo' => 'CLOUDSCALE', 'category' => 'Cloud Infrastructure Partner'],
         ];
 
         $pages = [
-            // ── 1. HOME PAGE ──────────────────────────────────────────────────
+            // ── 1. HOME PAGE (LMS-First Showcase via Page Builder Widgets) ────
             [
                 'slug' => 'home',
                 'title' => 'Home',
                 'meta_title' => 'CODE2WORK | Code With Purpose. Launch Your Tech Career.',
-                'meta_description' => 'CODE2WORK is a career-focused coding academy offering Full Stack Development, Data Science, live production projects, hybrid mentorship, and dedicated job placement support.',
-                'meta_keywords' => 'CODE2WORK, coding bootcamp, full stack development, data science, hybrid learning, tech career, software engineering',
+                'meta_description' => 'CODE2WORK is an interactive LMS and career-focused coding academy offering Full Stack Development, Data Science, structured lesson tracking, mentor code reviews, and verified certificates.',
+                'meta_keywords' => 'CODE2WORK, LMS coding academy, full stack development, data science, interactive lesson player, verified tech certificates',
                 'blocks' => [
                     [
-                        'id' => 'home-hero-slider',
-                        'type' => 'slider',
+                        'id' => 'home-lms-hero',
+                        'type' => 'lms_hero_portal',
                         'data' => [
-                            'layout' => 'split_showcase',
-                            'autoplay' => 6,
-                            'show_arrows' => true,
-                            'show_dots' => true,
-                            'show_brand_mark' => false,
-                            'styles' => ['bg_color' => '#0f172a', 'padding_top' => 0, 'padding_bottom' => 0],
-                            'slides' => [
-                                [
-                                    'label' => 'HYBRID TECH ACADEMY • COHORT 2026',
-                                    'title' => 'From First Line of Code to Hired Engineer',
-                                    'subtitle' => 'Master Full Stack Development & Data Science through live production projects, 1-on-1 senior engineering mentorship, and structured career preparation.',
-                                    'bg_image' => 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1400&q=80',
-                                    'text_color' => '#ffffff',
-                                    'cta_text' => 'Explore Programs',
-                                    'cta_url' => '/programs',
-                                    'cta2_text' => 'Student Login',
-                                    'cta2_url' => '/login',
-                                ],
-                                [
-                                    'label' => 'PROJECT-FIRST CURRICULUM',
-                                    'title' => 'Build Real Systems. Not Toy Tutorials.',
-                                    'subtitle' => 'Ship production APIs, React applications, SQL data pipelines, and ML models reviewed by engineers from top product teams.',
-                                    'bg_image' => 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1400&q=80',
-                                    'text_color' => '#ffffff',
-                                    'cta_text' => 'See Live Projects',
-                                    'cta_url' => '/learning-experience/live-projects',
-                                    'cta2_text' => 'Book Counseling',
-                                    'cta2_url' => '/contact',
-                                ],
+                            'badge' => 'CODE2WORK LMS • COHORT 2026',
+                            'title' => 'From First Lesson to Hired Engineer Inside One LMS',
+                            'subtitle' => 'Master Full Stack Development and Data Science with structured cohort lessons, downloadable labs, senior mentor code reviews, and verifiable completion certificates.',
+                            'bullets' => [
+                                'Interactive Lesson Player with real-time progress synchronization',
+                                'Downloadable coding labs, graded assignments & 1-on-1 mentor feedback',
+                                'Printable, verification-coded certificates earned at 100% completion',
                             ],
-                        ],
-                    ],
-                    [
-                        'id' => 'home-stats',
-                        'type' => 'section_container',
-                        'data' => [
-                            'columns' => 4,
-                            'gap' => '1.5rem',
+                            'primary_cta_text' => 'Explore LMS Programs',
+                            'primary_cta_action' => 'link',
+                            'primary_cta_url' => '/programs',
+                            'secondary_cta_text' => 'Student Portal Login',
+                            'secondary_cta_url' => '/login',
+                            'preview_course_slug' => 'full-stack-development',
+                            'preview_cta_text' => 'Enroll / Get Syllabus',
                             'styles' => [
                                 'bg_color' => '#0f172a',
                                 'bg_gradient' => 'var(--hero-surface)',
                                 'text_color' => '#ffffff',
-                                'padding_top' => 64,
-                                'padding_bottom' => 64,
+                                'padding_top' => 0,
+                                'padding_bottom' => 0,
                             ],
-                            'col1_blocks' => [[
-                                'id' => 'c2w-stat-1',
-                                'type' => 'counter',
-                                'data' => ['title' => 'Graduates Placed', 'end_number' => '2400', 'suffix' => '+', 'description' => 'across product startups & enterprises', 'styles' => ['bg_color' => 'transparent', 'padding_top' => 10, 'padding_bottom' => 10, 'align' => 'center']],
-                            ]],
-                            'col2_blocks' => [[
-                                'id' => 'c2w-stat-2',
-                                'type' => 'counter',
-                                'data' => ['title' => 'Placement Rate', 'end_number' => '94', 'suffix' => '%', 'description' => 'within 180 days of graduation', 'styles' => ['bg_color' => 'transparent', 'padding_top' => 10, 'padding_bottom' => 10, 'align' => 'center']],
-                            ]],
-                            'col3_blocks' => [[
-                                'id' => 'c2w-stat-3',
-                                'type' => 'counter',
-                                'data' => ['title' => 'Live Industry Projects', 'end_number' => '35', 'suffix' => '+', 'description' => 'production codebases & datasets', 'styles' => ['bg_color' => 'transparent', 'padding_top' => 10, 'padding_bottom' => 10, 'align' => 'center']],
-                            ]],
-                            'col4_blocks' => [[
-                                'id' => 'c2w-stat-4',
-                                'type' => 'counter',
-                                'data' => ['title' => 'Hiring Partners', 'end_number' => '180', 'suffix' => '+', 'description' => 'active engineering teams recruiting', 'styles' => ['bg_color' => 'transparent', 'padding_top' => 10, 'padding_bottom' => 10, 'align' => 'center']],
-                            ]],
                         ],
                     ],
                     [
                         'id' => 'home-lms-courses',
                         'type' => 'lms_courses_grid',
                         'data' => [
-                            'badge' => 'CAREER TRACKS',
-                            'title' => 'Explore Live Cohort Programs',
-                            'subtitle' => 'Published LMS courses with structured modules, guided sprints, and portfolio capstones.',
-                            'limit' => 3,
+                            'badge' => 'LIVE LMS CATALOG',
+                            'title' => 'Career-Ready Cohort Programs',
+                            'subtitle' => 'Filter published LMS tracks, inspect guided lesson counts, and request detailed cohort schedules.',
+                            'limit' => 6,
                             'category_filter' => '',
+                            'show_filters' => true,
                             'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'home-lms-journey',
+                        'type' => 'lms_student_journey',
+                        'data' => [
+                            'badge' => 'INSIDE THE CODE2WORK LMS',
+                            'title' => 'How Our Structured Learning System Works',
+                            'subtitle' => 'Every milestone inside your portal connects theory directly to shipped production code.',
+                            'steps' => [
+                                [
+                                    'step' => '01',
+                                    'badge' => 'Onboarding',
+                                    'title' => 'Pick Your Track & Enroll',
+                                    'summary' => 'Select Full Stack Development, Data Science, or Specialized Cloud Engineering and get onboarded with personalized study milestones.',
+                                    'highlights' => 'Advisor track mapping, Structured cohort calendar, Instant Student Portal dashboard',
+                                    'cta_text' => 'Request Track Guidance',
+                                    'cta_action' => 'enroll_modal',
+                                ],
+                                [
+                                    'step' => '02',
+                                    'badge' => 'Guided Learning',
+                                    'title' => 'Interactive Lesson Player & Labs',
+                                    'summary' => 'Complete modular lessons inside the CODE2WORK Player, download companion project kits, and track real-time completion percentages.',
+                                    'highlights' => 'Sequential lesson navigation, Downloadable starter kits & guides, Topic reference sheets',
+                                    'cta_text' => 'Browse Learning Tracks',
+                                    'cta_url' => '/learning-resources',
+                                ],
+                                [
+                                    'step' => '03',
+                                    'badge' => 'Code Reviews',
+                                    'title' => 'Graded Assignments & Senior Mentors',
+                                    'summary' => 'Submit production pull requests and data notebooks in your assignments hub for detailed architectural & security feedback.',
+                                    'highlights' => 'Rubric-based grading, Live mentor office hours, Security & clean-code audits',
+                                    'cta_text' => 'Meet Faculty Mentors',
+                                    'cta_url' => '/learning-experience/mentors',
+                                ],
+                                [
+                                    'step' => '04',
+                                    'badge' => 'Credentials & Offers',
+                                    'title' => 'Capstone Defense & Verified Certificate',
+                                    'summary' => 'Reach 100% completion to unlock a verification-coded certificate alongside ATS resume coaching and hiring partner intros.',
+                                    'highlights' => 'Unique verification code & print layout, Mock system-design interviews, 180+ hiring partner referrals',
+                                    'cta_text' => 'Open Student Portal',
+                                    'cta_url' => '/login',
+                                ],
+                            ],
+                            'styles' => [...$lightSectionStyle, 'align' => 'center'],
                         ],
                     ],
                     [
                         'id' => 'home-learning-tracks',
                         'type' => 'lms_learning_tracks',
                         'data' => [
-                            'title' => 'Master Core Languages & Frameworks',
-                            'subtitle' => 'Explore curated roadmaps, syntax cheat sheets, and production labs across six core tracks.',
+                            'title' => 'Core Technical Study Hubs & Reference Labs',
+                            'subtitle' => 'Jump straight into curated cheat sheets, syntax guides, and hands-on coding exercises across six stacks.',
                             'styles' => $ctaDarkStyle,
                         ],
                     ],
                     [
-                        'id' => 'home-programs-grid',
-                        'type' => 'features',
+                        'id' => 'home-mentors',
+                        'type' => 'mentor_team_grid',
                         'data' => [
-                            'title' => 'Career-Track Programs Built With Hiring Managers',
-                            'subtitle' => 'Engineered to take you from fundamentals to production-ready engineering roles.',
-                            'features' => [
-                                ['title' => 'Full Stack Development (24 Weeks)', 'desc' => 'JavaScript, TypeScript, React, Node.js, Java/Spring or Laravel, SQL & Cloud Deployment with 6 live capstone products.'],
-                                ['title' => 'Data Science & AI Engineering (20 Weeks)', 'desc' => 'Python, Pandas, SQL, Statistical Modeling, Machine Learning, LLM Pipelines & Production MLOps Dashboards.'],
-                                ['title' => 'Hybrid Learning Model', 'desc' => 'Interactive live mentor labs paired with self-paced studio sprints, weekly code reviews, and peer pair-programming.'],
-                                ['title' => 'Live Production Projects', 'desc' => 'Work inside agile Git workflows, PR reviews, CI/CD pipelines, and real client problem statements.'],
-                                ['title' => '1-on-1 Career & Resume Support', 'desc' => 'ATS-calibrated technical resumes, GitHub portfolio audits, mock system-design interviews, and recruiter intros.'],
-                                ['title' => 'Scholarships & Flexible Plans', 'desc' => 'Merit scholarships up to 40%, zero-interest installments, and employer-sponsored cohort options.'],
-                            ],
+                            'title' => 'Learn Directly With Senior Industry Faculty',
+                            'subtitle' => 'Active LMS instructors and engineering leads guiding your weekly sprints, code reviews, and technical interviews.',
+                            'mentors' => [],
                             'styles' => [...$lightSectionStyle, 'align' => 'center'],
                         ],
                     ],
                     [
-                        'id' => 'home-how-it-works',
-                        'type' => 'project_proposal',
+                        'id' => 'home-scholarships',
+                        'type' => 'scholarship_plans',
                         'data' => [
-                            'label' => 'THE CODE2WORK METHOD',
-                            'title' => 'How You Go From Learner to Hired',
-                            'subtitle' => '4 STRUCTURED PHASES • ZERO FLUFF',
-                            'hero_image' => 'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&q=80',
-                            'toc_title' => 'CORE LEARNING PILLARS',
-                            'toc_items' => [
-                                'Foundations in Python, JavaScript, SQL & Java',
-                                'Weekly Mentor Code Reviews & Debugging Clinics',
-                                'Agile Team Sprints on Live Production Apps',
-                                'Mock Interviews, Portfolio & Hiring Partner Referrals',
-                            ],
-                            'approach_title' => 'OUR FOUR-STAGE JOURNEY',
-                            'approach_text' => 'Every week combines guided architecture sessions, hands-on labs, and verified milestone reviews in your Student Portal.',
-                            'approach_steps' => [
-                                ['icon' => 'Sparkles', 'label' => '01. FOUNDATIONS', 'desc' => 'Core CS, syntax fluency & problem solving'],
-                                ['icon' => 'Zap', 'label' => '02. BUILD', 'desc' => 'Real APIs, React UIs & data pipelines'],
-                                ['icon' => 'Award', 'label' => '03. SHIP', 'desc' => 'Deploy live projects with mentor review'],
-                                ['icon' => 'CheckCircle2', 'label' => '04. WORK', 'desc' => 'Resume, mock interviews & job offers'],
-                            ],
-                            'styles' => $lightSectionStyle,
-                        ],
-                    ],
-                    [
-                        'id' => 'home-partners',
-                        'type' => 'brand_partners',
-                        'data' => [
-                            'title' => 'Where CODE2WORK Alumni Build',
-                            'subtitle' => 'Our graduates ship software and data systems at high-growth startups and global tech organizations.',
-                            'partners' => [
-                                ['name' => 'CloudScale Systems', 'logo' => 'CLOUDSCALE', 'category' => 'Backend & DevOps Partner'],
-                                ['name' => 'FinPulse Labs', 'logo' => 'FINPULSE', 'category' => 'Full Stack Hiring Partner'],
-                                ['name' => 'DataForge AI', 'logo' => 'DATAFORGE', 'category' => 'Data Science & ML Partner'],
-                                ['name' => 'NovaCommerce', 'logo' => 'NOVACOMMERCE', 'category' => 'Frontend Engineering Partner'],
-                            ],
-                            'styles' => $lightSectionStyle,
+                            'title' => 'Transparent Tuition & Scholarship Options',
+                            'subtitle' => 'Flexible monthly installment plans and up to 40% merit-based scholarship coverage.',
+                            'styles' => [...$compactSectionStyle, 'align' => 'center'],
                         ],
                     ],
                     [
@@ -205,19 +187,9 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'blog_posts_feed',
                         'data' => [
                             'title' => 'Engineering & Career Insights',
-                            'subtitle' => 'Deep dives on Full Stack architecture, SQL performance, Data Science workflows, and job hunting.',
+                            'subtitle' => 'Articles from CODE2WORK mentors on Full Stack architecture, SQL tuning, Data Science, and landing interviews.',
                             'limit' => 3,
                             'category_filter' => '',
-                            'styles' => $compactSectionStyle,
-                        ],
-                    ],
-                    [
-                        'id' => 'home-recent-events',
-                        'type' => 'recent_events',
-                        'data' => [
-                            'title' => 'Upcoming Workshops & Demo Days',
-                            'subtitle' => 'Join live interactive mentor sessions and graduate project showcases.',
-                            'limit' => 3,
                             'styles' => $compactSectionStyle,
                         ],
                     ],
@@ -225,11 +197,11 @@ class Code2WorkPagesSeeder extends Seeder
                         'id' => 'home-testimonials',
                         'type' => 'testimonials',
                         'data' => [
-                            'title' => 'Student Success Stories',
+                            'title' => 'Graduate Outcomes & Stories',
                             'testimonials' => [
-                                ['quote' => 'Switching from retail operations to a Full Stack Engineer seemed impossible until CODE2WORK. My mentor code reviews and capstone repo got me three interviews in two weeks.', 'author' => 'Aarav Mehta', 'position' => 'Software Engineer @ FinPulse Labs'],
+                                ['quote' => 'Switching from operations to a Full Stack Engineer seemed impossible until CODE2WORK. My mentor code reviews and capstone repo got me three interviews in two weeks.', 'author' => 'Aarav Mehta', 'position' => 'Software Engineer @ FinPulse Labs'],
                                 ['quote' => 'The Data Science track forced us to clean messy real-world datasets and deploy FastAPI models—not just run toy notebooks. I landed a Data Analyst role before graduation.', 'author' => 'Elena Rostova', 'position' => 'Data Scientist @ DataForge AI'],
-                                ['quote' => 'Mock technical interviews and ATS resume workshops transformed how I presented my projects. CODE2WORK stays with you until you sign the offer.', 'author' => 'Marcus Chen', 'position' => 'Frontend Developer @ NovaCommerce'],
+                                ['quote' => 'The structured lesson player, graded assignments, and mock interviews kept me accountable every week until I signed my offer.', 'author' => 'Marcus Chen', 'position' => 'Frontend Developer @ NovaCommerce'],
                             ],
                             'styles' => $lightSectionStyle,
                         ],
@@ -239,12 +211,12 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'faqs',
                         'data' => [
                             'title' => 'Frequently Asked Questions',
-                            'subtitle' => 'Everything you need to know before joining the next CODE2WORK cohort.',
+                            'subtitle' => 'Everything you need to know about enrolling in the CODE2WORK LMS and joining the next cohort.',
                             'items' => [
                                 ['question' => 'Do I need prior coding experience to enroll?', 'answer' => 'No prior degree or professional coding experience is required. Our pre-course prep module gets beginners comfortable with logic, terminal basics, and core syntax before Week 1.'],
-                                ['question' => 'How does Hybrid Learning work?', 'answer' => 'You attend live interactive mentor sessions 3 evenings per week (or weekends), collaborate in cohort project rooms, and complete self-paced coding labs in the CODE2WORK Student Portal.'],
-                                ['question' => 'Are scholarships available?', 'answer' => 'Yes! We offer Merit, Women-in-Tech, and Career-Switcher scholarships covering 20% to 40% of tuition. Check our Pricing & Scholarships page or speak with an advisor.'],
-                                ['question' => 'What kind of career support is included?', 'answer' => 'Every student receives 1-on-1 resume engineering, LinkedIn & GitHub audits, weekly DSA & system-design mock interviews, and direct referrals to our 180+ hiring partners.'],
+                                ['question' => 'How does the CODE2WORK Student LMS work?', 'answer' => 'You access structured course lessons, downloadable labs, graded assignments, and live progress tracking in one portal, while attending live mentor clinics 3 times a week.'],
+                                ['question' => 'Are scholarships and installment plans available?', 'answer' => 'Yes! We offer Merit, Women-in-Tech, and Career-Switcher scholarships covering 20% to 40% of tuition, plus zero-interest monthly payment plans.'],
+                                ['question' => 'Do graduates receive verified certificates?', 'answer' => 'Yes. Completing 100% of required course lessons unlocks an official printable Certificate of Completion with a unique verification code.'],
                             ],
                             'styles' => $lightSectionStyle,
                         ],
@@ -254,12 +226,12 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'cta_banner',
                         'data' => [
                             'badge_text' => 'NEXT COHORT ENROLLING NOW',
-                            'title' => 'Ready to Turn Code Into Your Career?',
-                            'text' => 'Explore our Full Stack & Data Science syllabi, apply for up to 40% scholarship support, or log in to your Student Portal.',
+                            'title' => 'Ready to Build Real Software & Launch Your Career?',
+                            'text' => 'Explore Full Stack & Data Science syllabi, speak with an admissions advisor, or sign in to your Student LMS Portal.',
                             'cta_text' => 'Apply / Contact Advisor',
                             'cta_url' => '/contact',
-                            'secondary_cta_text' => 'View Pricing & Scholarships',
-                            'secondary_cta_url' => '/pricing-scholarships',
+                            'secondary_cta_text' => 'Student Portal Login',
+                            'secondary_cta_url' => '/login',
                             'styles' => $ctaDarkStyle,
                         ],
                     ],
@@ -597,6 +569,17 @@ class Code2WorkPagesSeeder extends Seeder
                         ],
                     ],
                     [
+                        'id' => 'le-journey',
+                        'type' => 'lms_student_journey',
+                        'data' => [
+                            'badge' => 'PORTAL WORKFLOW',
+                            'title' => 'Step-by-Step Cohort Learning Journey',
+                            'subtitle' => 'How every student moves from orientation through graded code labs to verified completion certificates.',
+                            'styles' => $lightSectionStyle,
+                            'advanced' => ['animation' => 'fade-in'],
+                        ],
+                    ],
+                    [
                         'id' => 'le-mentors',
                         'type' => 'mentor_team_grid',
                         'data' => [
@@ -930,7 +913,9 @@ class Code2WorkPagesSeeder extends Seeder
                         'data' => [
                             'title' => 'Active CODE2WORK Hiring Partners',
                             'subtitle' => 'Engineering organizations recruiting directly from our graduating cohorts.',
-                            'styles' => $compactSectionStyle,
+                            'layout' => 'grid',
+                            'partners' => $hiringPartners,
+                            'styles' => array_merge($compactSectionStyle, ['hover_effect' => 'lift']),
                         ],
                     ],
                     [
@@ -1141,6 +1126,9 @@ class Code2WorkPagesSeeder extends Seeder
                         'type' => 'brand_partners',
                         'data' => [
                             'title' => 'Companies Hiring CODE2WORK Graduates',
+                            'subtitle' => 'Engineering product teams participating in Demo Days and cohort referrals.',
+                            'layout' => 'ribbon',
+                            'partners' => $hiringPartners,
                             'styles' => $lightSectionStyle,
                         ],
                     ],
@@ -1666,6 +1654,22 @@ class Code2WorkPagesSeeder extends Seeder
                             'title' => 'Cohort Tuition & Scholarship Tiers',
                             'subtitle' => 'Zero hidden fees. Every plan includes live coaching, code reviews, and full career support.',
                             'styles' => $lightSectionStyle,
+                            'advanced' => ['animation' => 'fade-in'],
+                        ],
+                    ],
+                    [
+                        'id' => 'ps-enroll-cta-btn',
+                        'type' => 'button',
+                        'data' => [
+                            'label' => 'Apply for Scholarship & Cohort Guidance',
+                            'action_type' => 'enroll_modal',
+                            'icon' => 'GraduationCap',
+                            'size' => 'large',
+                            'variant' => 'primary',
+                            'align' => 'center',
+                            'modal_title' => 'Scholarship & Tuition Advisor Call',
+                            'modal_subtitle' => 'Submit your details to check 40% Merit Scholarship eligibility and flexible 0% monthly payment plans.',
+                            'styles' => ['bg_color' => 'transparent', 'padding_top' => 10, 'padding_bottom' => 42],
                         ],
                     ],
                     [
@@ -1808,6 +1812,16 @@ class Code2WorkPagesSeeder extends Seeder
                         ],
                     ],
                     [
+                        'id' => 'blog-feed',
+                        'type' => 'blog_posts_feed',
+                        'data' => [
+                            'title' => 'Featured Mentor Articles',
+                            'subtitle' => 'Recent deep dives written by practicing engineers and data science instructors.',
+                            'limit' => 3,
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
                         'id' => 'blog-workshops',
                         'type' => 'recent_events',
                         'data' => [
@@ -1882,6 +1896,16 @@ class Code2WorkPagesSeeder extends Seeder
                             'title' => 'Programs Featured in Our Workshops',
                             'limit' => 3,
                             'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'events-schedule',
+                        'type' => 'event_schedule_timeline',
+                        'data' => [
+                            'title' => 'Monthly Live Session & Demo Day Format',
+                            'subtitle' => 'How every live coding clinic and capstone showcase runs from kickoff to Q&A.',
+                            'layout' => 'timeline',
+                            'styles' => $lightSectionStyle,
                         ],
                     ],
                     [

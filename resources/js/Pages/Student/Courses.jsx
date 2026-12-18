@@ -1,9 +1,30 @@
 import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
-import { Award, CheckCircle2, Lock, PlusCircle, Play, User, Clock, BookOpen } from 'lucide-react';
+import { Award, CheckCircle2, Clock, CreditCard, Lock, PlusCircle, Play, User, BookOpen } from 'lucide-react';
 
-export default function Courses({ enrollments = [], availableCourses = [], canSelfEnroll = false }) {
+function formatCoursePrice(amount, currency = 'INR') {
+    const val = Number(amount || 0);
+    if (val <= 0) return 'Free';
+    try {
+        return new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: currency || 'INR',
+            maximumFractionDigits: val % 1 === 0 ? 0 : 2,
+        }).format(val);
+    } catch {
+        return `${currency || 'INR'} ${val.toFixed(2)}`;
+    }
+}
+
+export default function Courses({
+    enrollments = [],
+    availableCourses = [],
+    canSelfEnroll = false,
+    gatewayCheckoutEnabled = false,
+    pendingPaymentsByCourse = {},
+    paymentCurrency = 'INR',
+}) {
     const handleEnroll = (courseId) => {
         router.post(`/student/courses/${courseId}/enroll`, {}, { preserveScroll: true });
     };
@@ -12,18 +33,23 @@ export default function Courses({ enrollments = [], availableCourses = [], canSe
         <StudentLayout title="My Courses">
             <Head title="My Courses | CODE2WORK Student Portal" />
 
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1rem' }}>
-                Enrolled Programs ({enrollments.length})
-            </h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    Enrolled Programs ({enrollments.length})
+                </h2>
+                <Link href="/student/payments" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <CreditCard size={14} /> Payment History &amp; Receipts
+                </Link>
+            </div>
 
             {enrollments.length === 0 ? (
                 <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '2.25rem', marginBottom: '2rem', color: 'var(--text-secondary)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                        <Lock size={16} style={{ color: 'var(--accent-gold)' }} /> No Courses Assigned Yet
+                        <Lock size={16} style={{ color: 'var(--accent-gold)' }} /> No Active Courses Yet
                     </div>
                     <p style={{ margin: 0, fontSize: '0.9rem' }}>
-                        {canSelfEnroll
-                            ? 'You have not enrolled in a course yet. Choose a program below to unlock lessons, materials, and assignments.'
+                        {(canSelfEnroll || gatewayCheckoutEnabled)
+                            ? 'Choose any available program below to enroll or complete payment checkout and unlock lessons, materials, and assignments.'
                             : 'Course enrollment is assigned by your CODE2WORK advisor. Once assigned, your courses, study materials, and assignments will appear here automatically.'}
                     </p>
                 </div>
@@ -121,35 +147,71 @@ export default function Courses({ enrollments = [], availableCourses = [], canSe
                 </div>
             )}
 
-            {canSelfEnroll && availableCourses.length > 0 && (
+            {(canSelfEnroll || gatewayCheckoutEnabled) && availableCourses.length > 0 && (
                 <>
                     <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '1rem' }}>
                         Available CODE2WORK Programs
                     </h2>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem' }}>
-                        {availableCourses.map(c => (
-                            <div key={c.id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>{c.duration} • {c.level}</div>
-                                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{c.title}</h3>
-                                {(c.instructor?.name || c.instructor_name) && (
-                                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                                        Lead Faculty: <strong style={{ color: 'var(--text-primary)' }}>{c.instructor?.name || c.instructor_name}</strong>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.25rem' }}>
+                        {availableCourses.map(c => {
+                            const effectivePrice = Number(c.effective_price ?? 0);
+                            const pendingPay = pendingPaymentsByCourse[c.id];
+                            return (
+                                <div key={c.id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>{c.duration} • {c.level}</span>
+                                        <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                            {formatCoursePrice(effectivePrice, paymentCurrency)}
+                                        </span>
                                     </div>
-                                )}
-                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, flex: 1 }}>{c.description}</p>
-                                <button
-                                    type="button"
-                                    onClick={() => handleEnroll(c.id)}
-                                    style={{
-                                        marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px', border: 'none',
-                                        background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
-                                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
-                                    }}
-                                >
-                                    <PlusCircle size={15} /> Enroll in Course
-                                </button>
-                            </div>
-                        ))}
+                                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{c.title}</h3>
+                                    {(c.instructor?.name || c.instructor_name) && (
+                                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                            Lead Faculty: <strong style={{ color: 'var(--text-primary)' }}>{c.instructor?.name || c.instructor_name}</strong>
+                                        </div>
+                                    )}
+                                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, flex: 1 }}>{c.description}</p>
+
+                                    {pendingPay ? (
+                                        <Link
+                                            href="/student/payments"
+                                            style={{
+                                                marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px',
+                                                border: '1px solid rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.12)',
+                                                color: '#d97706', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none',
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                            }}
+                                        >
+                                            <Clock size={15} /> Pending Payment Verification ({pendingPay.receipt_number})
+                                        </Link>
+                                    ) : effectivePrice > 0 && gatewayCheckoutEnabled ? (
+                                        <Link
+                                            href={`/student/courses/${c.id}/checkout`}
+                                            style={{
+                                                marginTop: '0.5rem', padding: '0.68rem 1rem', borderRadius: '8px', border: 'none',
+                                                background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)',
+                                                fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none',
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                            }}
+                                        >
+                                            <CreditCard size={15} /> Enroll &amp; Pay ({formatCoursePrice(effectivePrice, paymentCurrency)})
+                                        </Link>
+                                    ) : canSelfEnroll ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleEnroll(c.id)}
+                                            style={{
+                                                marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px', border: 'none',
+                                                background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                            }}
+                                        >
+                                            <PlusCircle size={15} /> Enroll Free in Course
+                                        </button>
+                                    ) : null}
+                                </div>
+                            );
+                        })}
                     </div>
                 </>
             )}

@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Course;
+use App\Models\Payment;
+use App\Models\User;
+use App\Services\LmsFileService;
+use App\Services\RazorpayService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+class AdminPaymentController extends Controller
+{
+    public function index(Request $request, RazorpayService $razorpayService)
+    {
+        $search = trim((string) $request->input('search', ''));
+        $status = trim((string) $request->input('status', 'all'));
+        $gateway = trim((string) $request->input('gateway', 'all'));
+
+        $payments = Payment::with([
+            'user:id,name,email,phone,cohort',
+            'course:id,slug,title,category,price,discount_price,is_free',
+            'verifier:id,name',
+        ])
+            ->when($status !== 'all', fn ($q) => $q->where('status', $status))
+            ->when($gateway !== 'all', fn ($q) => $q->where('gateway', $gateway))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('receipt_number', 'like', "%{$search}%")
+                        ->orWhere('gateway_order_id', 'like', "%{$search}%")
+                        ->orWhere('gateway_payment_id', 'like', "%{$search}%")
+                        ->orWhere('offline_reference', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                        ->orWhereHas('course', fn ($c) => $c->where('title', 'like', "%{$search}%"));
+                });
+            })
+            ->orderByRaw("CASE WHEN status = 'pending_verification' THEN 0 ELSE 1 END")
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $allPayments = Payment::all(['id', 'status', 'gateway', 'amount']);
+
+        $config = $razorpayService->gatewayConfig();
+
+        $students = User::where('is_admin', false)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
+        $courses = Course::orderBy('title')
+            ->get(['id', 'title', 'price', 'discount_price', 'is_free', 'status']);
+
+        return Inertia::render('Admin/Lms/Payments', [
+            'payments' => $payments,
+            'students' => $students,
+            'courses' => $courses,
+            'currency' => $config['currency'],
+            'gatewayStatus' => [
+                'razorpay_enabled' => $config['razorpay_enabled'],
+                'razorpay_mode' => $config['razorpay_mode'],
+                'offline_payment_enabled' => $config['offline_payment_enabled'],
+            ],
+            'stats' => [
+                'totalRevenue' => round((float) $allPayments->where('status', 'paid')->sum('amount'), 2),
+                'paidCount' => $allPayments->where('status', 'paid')->count(),
+                'pendingVerificationCount' => $allPayments->where('status', 'pending_verification')->count(),
+                'razorpayCount' => $allPayments->where('gateway', 'razorpay')->where('status', 'paid')->count(),
+                'offlineCount' => $allPayments->where('gateway', 'offline')->count(),
+                'failedOrRejectedCount' => $allPayments->whereIn('status', ['failed', 'rejected'])->count(),
+            ],
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+                'gateway' => $gateway,
+            ],
+        ]);
+    }
+
+    /**
+     * Admin verifies an offline/pending payment and activates course enrollment atomically.
+     */
+    public function approve(Request $request, int $id, RazorpayService $razorpayService)
+    {
+        $payment = Payment::findOrFail($id);
+        $validated = $request->validate([
+            'admin_notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if ($payment->status === 'paid' && $payment->enrollment_id) {
+            return back()->with('success', "Payment {$payment->receipt_number} is already verified.");
+        }
+
+        $note = trim((string) ($validated['admin_notes'] ?? '')) ?: 'Verified and approved by administrator.';
+        $razorpayService->activateEnrollmentForPayment($payment, $request->user()->id, $note);
+
+        return back()->with('success', "Payment {$payment->receipt_number} verified and student enrollment activated.");
+    }
+
+    /**
+     * Admin rejects an offline payment submission without granting course access.
+     */
+    public function reject(Request $request, int $id)
+    {
+        $payment = Payment::findOrFail($id);
+        if ($payment->status === 'paid') {
+            return back()->with('error', 'Paid and verified payments cannot be rejected directly.');
+        }
+
+        $validated = $request->validate([
+            'admin_notes' => ['required', 'string', 'min:3', 'max:1000'],
+        ]);
+
+        $payment->update([
+            'status' => 'rejected',
+            'admin_notes' => trim($validated['admin_notes']),
+            'verified_by' => $request->user()->id,
+            'verified_at' => now(),
+        ]);
+
+        return back()->with('success', "Payment {$payment->receipt_number} marked as rejected.");
+    }
+
+    /**
+     * Admin records a manual offline/cash/wire payment directly and enrolls the student.
+     */
+    public function storeManual(Request $request, RazorpayService $razorpayService)
+    {
+        $validated = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'payment_method_label' => ['nullable', 'string', 'max:80'],
+            'offline_reference' => ['required', 'string', 'max:120'],
+            'admin_notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $student = User::where('is_admin', false)->findOrFail((int) $validated['user_id']);
+        $course = Course::findOrFail((int) $validated['course_id']);
+        $config = $razorpayService->gatewayConfig();
+
+        $amount = $validated['amount'] !== null && $validated['amount'] !== ''
+            ? round((float) $validated['amount'], 2)
+            : $course->effective_price;
+
+        $payment = Payment::create([
+            'receipt_number' => Payment::generateReceiptNumber(),
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'gateway' => 'admin_manual',
+            'payment_method_label' => trim((string) ($validated['payment_method_label'] ?? '')) ?: 'Manual / Cash Verification',
+            'amount' => $amount,
+            'currency' => $config['currency'],
+            'status' => 'paid',
+            'offline_reference' => trim($validated['offline_reference']),
+            'admin_notes' => trim((string) ($validated['admin_notes'] ?? '')) ?: 'Recorded and verified by admin.',
+            'verified_by' => $request->user()->id,
+            'verified_at' => now(),
+            'paid_at' => now(),
+        ]);
+
+        $razorpayService->activateEnrollmentForPayment($payment, $request->user()->id, $payment->admin_notes);
+
+        return back()->with('success', "Recorded payment {$payment->receipt_number} and enrolled {$student->name} into {$course->title}.");
+    }
+
+    /**
+     * Admin downloads a student's uploaded offline payment proof from private storage.
+     */
+    public function downloadProof(int $id, LmsFileService $fileService)
+    {
+        $payment = Payment::findOrFail($id);
+
+        return $fileService->downloadPrivateFile($payment->proof_path, $payment->proof_name);
+    }
+}

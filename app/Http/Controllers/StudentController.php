@@ -113,20 +113,33 @@ class StudentController extends Controller
         $enrolledIds = $enrollments->pluck('course_id')->all();
 
         $canSelfEnroll = Setting::getValue('allow_student_self_enroll', '0') === '1';
+        $razorpayReady = Setting::getValue('razorpay_enabled', '0') === '1'
+            && trim((string) Setting::getValue('razorpay_key_id', '')) !== ''
+            && trim((string) Setting::getValue('razorpay_key_secret', '')) !== '';
+        $offlineEnabled = Setting::getValue('offline_payment_enabled', '1') === '1';
+        $gatewayCheckoutEnabled = $razorpayReady || $offlineEnabled;
 
-        $availableCourses = $canSelfEnroll
+        $availableCourses = ($canSelfEnroll || $gatewayCheckoutEnabled)
             ? Course::with('instructor:id,name,title,company,avatar_url')
                 ->withCount(['lessons as published_lessons_count' => fn ($lq) => $lq->where('is_published', true)])
                 ->where('status', 'published')
                 ->whereNotIn('id', $enrolledIds)
                 ->orderBy('id')
                 ->get()
-            : [];
+            : collect();
+
+        $pendingPaymentsByCourse = \App\Models\Payment::where('user_id', $user->id)
+            ->where('status', 'pending_verification')
+            ->get(['id', 'course_id', 'receipt_number', 'amount', 'currency', 'offline_reference', 'created_at'])
+            ->keyBy('course_id');
 
         return Inertia::render('Student/Courses', [
             'enrollments' => $enrollments,
             'availableCourses' => $availableCourses,
             'canSelfEnroll' => $canSelfEnroll,
+            'gatewayCheckoutEnabled' => $gatewayCheckoutEnabled,
+            'pendingPaymentsByCourse' => $pendingPaymentsByCourse,
+            'paymentCurrency' => strtoupper(trim((string) Setting::getValue('payment_currency', 'INR')) ?: 'INR'),
         ]);
     }
 
@@ -282,7 +295,8 @@ class StudentController extends Controller
     }
 
     /**
-     * Enroll authenticated student in a published course (only when self-enrollment is enabled).
+     * Enroll authenticated student in a free published course (when self-enrollment is enabled).
+     * Paid courses must go through Razorpay or verified Offline checkout.
      */
     public function enroll(Request $request, int $courseId)
     {
@@ -291,6 +305,10 @@ class StudentController extends Controller
         }
 
         $course = Course::where('status', 'published')->findOrFail($courseId);
+        if ($course->effective_price > 0) {
+            return redirect()->route('student.courses.checkout', $course->id);
+        }
+
         $firstLessonId = CourseLesson::where('course_id', $course->id)
             ->where('is_published', true)
             ->orderBy('sort_order')

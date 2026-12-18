@@ -293,6 +293,7 @@ function AdminAccountsTab({ adminUsers, currentUser }) {
 
             {/* Users Table */}
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                <div style={{ overflowX: 'auto', width: '100%' }}>
                 <table className="admin-table">
                     <thead>
                         <tr>
@@ -351,6 +352,7 @@ function AdminAccountsTab({ adminUsers, currentUser }) {
                         })}
                     </tbody>
                 </table>
+                </div>
             </div>
 
             {/* Modal: Create Admin Account */}

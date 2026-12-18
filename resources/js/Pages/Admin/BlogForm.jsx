@@ -254,7 +254,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="blog-editor-grid">
+            <form onSubmit={handleSubmit} className="blog-editor-grid c2w-editor-split">
                 {/* Main Editorial Column */}
                 <div style={{ display: 'grid', gap: '1.25rem' }}>
                     <div className="card">

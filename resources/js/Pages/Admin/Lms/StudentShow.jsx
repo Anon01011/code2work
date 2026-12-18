@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import {
-    ArrowLeft, Award, BookOpen, CheckCircle2, Clock, Download, Edit3,
+    ArrowLeft, Award, BookOpen, CheckCircle2, Clock, CreditCard, Download, Edit3,
     ExternalLink, Eye, FileText, FolderGit2, Mail, Phone, Plus, Save,
     Trash2, UserCheck, X
 } from 'lucide-react';
@@ -19,6 +19,7 @@ export default function StudentShow({
     materials = [],
     courses = [],
     certificateTemplates = [],
+    payments = [],
     stats = {},
     linkedInquiries = [],
     pendingInquiry = null,
@@ -502,6 +503,48 @@ export default function StudentShow({
                                 </div>
                             );
                         })}
+                    </div>
+                )}
+            </div>
+
+            {/* Student Payment History */}
+            <div className="card" style={{ padding: '1.35rem', marginTop: '1.35rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.85rem' }}>
+                    <h2 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <CreditCard size={17} style={{ color: 'var(--accent-gold)' }} /> Student Payment History ({payments.length})
+                    </h2>
+                    <Link href="/admin/lms/payments" className="btn btn-secondary btn-small">Open Full Payments Ledger</Link>
+                </div>
+                {payments.length === 0 ? (
+                    <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>No payment records for this student yet.</div>
+                ) : (
+                    <div style={{ overflowX: 'auto', width: '100%' }}>
+                        <table className="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Receipt</th>
+                                    <th>Course</th>
+                                    <th>Gateway / Ref</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {payments.map(pay => (
+                                    <tr key={pay.id}>
+                                        <td style={{ fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 700 }}>{pay.receipt_number}</td>
+                                        <td style={{ fontWeight: 600 }}>{pay.course?.title}</td>
+                                        <td style={{ fontSize: '0.8rem' }}>{pay.payment_method_label || pay.gateway} ({pay.gateway_payment_id || pay.offline_reference || '—'})</td>
+                                        <td style={{ fontWeight: 700 }}>{pay.currency} {Number(pay.amount).toLocaleString()}</td>
+                                        <td>
+                                            <span className={`badge ${pay.status === 'paid' ? 'badge-success' : 'badge-warning'}`}>
+                                                {pay.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
                 )}
             </div>

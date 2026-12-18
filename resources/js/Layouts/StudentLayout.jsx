@@ -4,7 +4,7 @@ import ThemeProvider from '@/Components/ThemeProvider';
 import {
     LayoutDashboard, BookOpen, ClipboardCheck, FolderGit2,
     Library, TrendingUp, Award, User, ExternalLink, LogOut,
-    Terminal, Menu, X, CheckCircle2
+    Terminal, Menu, X, CheckCircle2, CreditCard
 } from 'lucide-react';
 
 export default function StudentLayout({ children, title }) {
@@ -33,6 +33,7 @@ export default function StudentLayout({ children, title }) {
         { label: 'Learning Materials',url: '/student/materials',    icon: Library },
         { label: 'Progress',          url: '/student/progress',     icon: TrendingUp },
         { label: 'Certificates',      url: '/student/certificates', icon: Award },
+        { label: 'Payments',          url: '/student/payments',     icon: CreditCard },
         { label: 'Profile',           url: '/student/profile',      icon: User },
     ];
 

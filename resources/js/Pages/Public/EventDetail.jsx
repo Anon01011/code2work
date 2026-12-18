@@ -117,19 +117,19 @@ export default function EventDetail({ event }) {
                     <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
                         {formattedDate && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 500, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                                <Calendar size={16} color="var(--accent-gold, #d6c29a)" />
+                                <Calendar size={16} color="var(--accent-gold-bright)" />
                                 {formattedDate}
                             </div>
                         )}
                         {event.location && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 500, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                                <MapPin size={16} color="var(--accent-gold, #d6c29a)" />
+                                <MapPin size={16} color="var(--accent-gold-bright)" />
                                 {event.location}
                             </div>
                         )}
                         {formattedTime && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 500, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                                <Clock size={16} color="var(--accent-gold, #d6c29a)" />
+                                <Clock size={16} color="var(--accent-gold-bright)" />
                                 {formattedTime}
                             </div>
                         )}
@@ -170,7 +170,7 @@ export default function EventDetail({ event }) {
 
             {/* ── Content + Sidebar ── */}
             <section style={{ backgroundColor: 'var(--bg-primary, #fcfbfa)', padding: '4rem 0 6rem', position: 'relative' }}>
-                <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 2rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3rem', alignItems: 'start' }}>
+                <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 clamp(1rem, 3vw, 2rem)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 'clamp(1.5rem, 3vw, 3rem)', alignItems: 'start' }}>
 
                     {/* ── Main Content ── */}
                     <div>
@@ -191,26 +191,26 @@ export default function EventDetail({ event }) {
 
                         {/* Highlights */}
                         <div style={{ marginBottom: '3rem' }}>
-                            <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary, #1a1a18)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <Star size={18} color="var(--accent-gold, #b8860b)" /> Event Highlights
+                            <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <Star size={18} color="var(--accent-gold)" /> Event Highlights
                             </h2>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
                                 {[
-                                    { icon: <Sparkles size={20} color="var(--accent-gold, #b8860b)" />, label: 'Premium Experience', desc: 'World-class production quality' },
-                                    { icon: <Users size={20} color="var(--accent-gold, #b8860b)" />, label: 'Exclusive Access', desc: 'Limited passes available' },
-                                    { icon: <Globe size={20} color="var(--accent-gold, #b8860b)" />, label: 'Immersive Setting', desc: 'Multi-sensory environment' },
-                                    { icon: <Heart size={20} color="var(--accent-gold, #b8860b)" />, label: 'Unforgettable Moments', desc: 'Memories that last forever' },
+                                    { icon: <Sparkles size={20} color="var(--accent-gold)" />, label: 'Premium Experience', desc: 'World-class production quality' },
+                                    { icon: <Users size={20} color="var(--accent-gold)" />, label: 'Exclusive Access', desc: 'Limited passes available' },
+                                    { icon: <Globe size={20} color="var(--accent-gold)" />, label: 'Immersive Setting', desc: 'Multi-sensory environment' },
+                                    { icon: <Heart size={20} color="var(--accent-gold)" />, label: 'Unforgettable Moments', desc: 'Memories that last forever' },
                                 ].map(({ icon, label, desc }) => (
                                     <div key={label} style={{
                                         padding: '1.25rem',
-                                        background: 'var(--bg-card, #ffffff)',
-                                        border: '1px solid var(--border-color, #e6e4df)',
+                                        background: 'var(--bg-card)',
+                                        border: '1px solid var(--border-color)',
                                         borderRadius: '12px',
                                         boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
                                         transition: 'all 0.25s',
                                     }}
-                                        onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-gold, rgba(184,134,11,0.3))'; }}
-                                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color, #e6e4df)'; }}
+                                        onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-gold)'; }}
+                                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color)'; }}
                                     >
                                         <div style={{ marginBottom: '0.65rem' }}>{icon}</div>
                                         <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary, #1a1a18)', marginBottom: '0.25rem' }}>{label}</div>
@@ -223,8 +223,8 @@ export default function EventDetail({ event }) {
                         {/* Event Photo & Media Gallery Showcase */}
                         {(event.gallery && event.gallery.length > 0) ? (
                             <div style={{ marginBottom: '3rem' }}>
-                                <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary, #1a1a18)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <Sparkles size={18} color="var(--accent-gold, #b8860b)" /> Production Photo Gallery ({event.gallery.length})
+                                <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <Sparkles size={18} color="var(--accent-gold)" /> Production Photo Gallery ({event.gallery.length})
                                 </h2>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }}>
                                     {event.gallery.map((mediaUrl, gIdx) => {
@@ -260,16 +260,16 @@ export default function EventDetail({ event }) {
                         {/* Related events link */}
                         <Link href="/events" style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-                            color: 'var(--accent-gold, #b8860b)', textDecoration: 'none',
+                            color: 'var(--accent-gold)', textDecoration: 'none',
                             fontSize: '0.88rem', fontWeight: 700,
                             padding: '0.65rem 1.25rem',
-                            border: '1px solid var(--border-color, rgba(184,134,11,0.3))',
+                            border: '1px solid var(--accent-soft-border)',
                             borderRadius: '8px', transition: 'all 0.2s',
-                            background: 'var(--bg-card, #ffffff)',
+                            background: 'var(--bg-card)',
                             boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
                         }}
-                            onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-gold-subtle, rgba(184,134,11,0.08))'; e.currentTarget.style.borderColor = 'var(--accent-gold, #b8860b)'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = 'var(--bg-card, #ffffff)'; e.currentTarget.style.borderColor = 'var(--border-color, rgba(184,134,11,0.3))'; }}
+                            onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-gold-subtle)'; e.currentTarget.style.borderColor = 'var(--accent-gold)'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = 'var(--bg-card)'; e.currentTarget.style.borderColor = 'var(--accent-soft-border)'; }}
                         >
                             <ArrowLeft size={14} /> Browse All Productions
                         </Link>
@@ -278,23 +278,23 @@ export default function EventDetail({ event }) {
                     {/* ── Booking Sidebar ── */}
                     <aside id="booking" style={{ position: 'sticky', top: '6rem' }}>
                         <div style={{
-                            background: 'var(--bg-card, #ffffff)',
-                            border: '1px solid var(--border-color, #e6e4df)',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-color)',
                             borderRadius: '16px',
                             padding: '2rem',
-                            boxShadow: '0 15px 40px -5px rgba(0,0,0,0.06), 0 0 0 1px var(--focus-ring, rgba(184,134,11,0.15))',
+                            boxShadow: '0 15px 40px -5px rgba(0,0,0,0.06), 0 0 0 1px var(--accent-soft-border)',
                         }}>
                             {/* Sidebar Header */}
-                            <div style={{ marginBottom: '1.5rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-color, #e6e4df)' }}>
+                            <div style={{ marginBottom: '1.5rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-color)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-                                    <Ticket size={20} color="var(--accent-gold, #b8860b)" />
-                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary, #1a1a18)', fontFamily: 'var(--font-title)', margin: 0 }}>
+                                    <Ticket size={20} color="var(--accent-gold)" />
+                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', margin: 0 }}>
                                         Reserve Access Pass
                                     </h3>
                                 </div>
                                 {event.price != null && (
                                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                                        <span style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-gold, #b8860b)', fontFamily: 'var(--font-title)' }}>
+                                        <span style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-gold)', fontFamily: 'var(--font-title)' }}>
                                             {event.price === '0' || event.price === 0 ? 'Free' : `$${event.price}`}
                                         </span>
                                         {event.price !== '0' && event.price !== 0 && (
@@ -322,8 +322,8 @@ export default function EventDetail({ event }) {
                                     </p>
                                     <button onClick={() => setBookingSuccess(false)} style={{
                                         marginTop: '1.25rem', padding: '0.6rem 1.5rem',
-                                        background: 'var(--accent-gold-subtle, rgba(184,134,11,0.1))', border: '1px solid var(--border-color, rgba(184,134,11,0.3))',
-                                        color: 'var(--accent-gold, #b8860b)', borderRadius: '8px', cursor: 'pointer',
+                                        background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)',
+                                        color: 'var(--accent-gold)', borderRadius: '8px', cursor: 'pointer',
                                         fontSize: '0.82rem', fontWeight: 600, transition: 'all 0.2s',
                                     }}>
                                         Make Another Booking
@@ -353,8 +353,8 @@ export default function EventDetail({ event }) {
                                                     color: '#1a1a18', borderRadius: '8px', fontSize: '0.88rem', outline: 'none',
                                                     transition: 'border-color 0.2s, box-shadow 0.2s',
                                                 }}
-                                                onFocus={e => { e.currentTarget.style.borderColor = '#b8860b'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(184,134,11,0.15)'; }}
-                                                onBlur={e => { e.currentTarget.style.borderColor = '#e6e4df'; e.currentTarget.style.boxShadow = 'none'; }}
+                                                onFocus={e => { e.currentTarget.style.borderColor = 'var(--accent-gold)'; e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-gold-subtle)'; }}
+                                                onBlur={e => { e.currentTarget.style.borderColor = 'var(--border-color)'; e.currentTarget.style.boxShadow = 'none'; }}
                                             />
                                         </div>
                                     ))}

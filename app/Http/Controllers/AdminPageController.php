@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\BlogPost;
+use App\Models\Certificate;
 use App\Models\Course;
+use App\Models\CourseLesson;
 use App\Models\Event;
 use App\Models\Instructor;
 use App\Models\LearningMaterial;
@@ -103,16 +105,26 @@ class AdminPageController extends Controller
                 ->first()
             : null;
 
+        $publishedCourses = Course::with('instructor:id,name,title,company,avatar_url')->where('status', 'published')->orderBy('id')->get();
+        $activeInstructors = Instructor::where('is_active', true)->orderBy('id')->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']);
+
         return Inertia::render('Admin/PageEdit', [
             'page' => $page,
             'headerPageId' => $headerPage ? $headerPage->id : null,
             'footerPageId' => $footerPage ? $footerPage->id : null,
-            'courses' => Course::with('instructor:id,name,title,company,avatar_url')->where('status', 'published')->orderBy('id')->get(),
-            'instructors' => Instructor::where('is_active', true)->orderBy('id')->get(['id', 'name', 'title', 'company', 'specialties', 'bio', 'avatar_url', 'linkedin_url', 'github_url']),
+            'courses' => $publishedCourses,
+            'instructors' => $activeInstructors,
             'latestPosts' => BlogPost::where('status', 'published')->orderByDesc('published_at')->take(6)->get(),
             'featuredEvents' => Event::where('status', 'published')->orderBy('event_date')->take(6)->get(),
             'materials' => LearningMaterial::with('course')->orderBy('id')->get(),
             'selectedCourse' => $selectedCourse,
+            'lmsStats' => [
+                'courses_count' => $publishedCourses->count(),
+                'lessons_count' => CourseLesson::where('is_published', true)->count(),
+                'instructors_count' => $activeInstructors->count(),
+                'materials_count' => LearningMaterial::count(),
+                'certificates_count' => Certificate::count(),
+            ],
         ]);
     }
 
@@ -139,7 +151,7 @@ class AdminPageController extends Controller
         ];
 
         // Do not allow slug modification for core pages
-        $coreSlugs = ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'header', 'footer'];
+        $coreSlugs = ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources', 'header', 'footer'];
         if (!in_array($page->slug, $coreSlugs)) {
             $rules['slug'] = ['required', 'string', 'max:255', 'regex:/^[a-z0-9\-\/]+$/i', 'unique:pages,slug,' . $id];
         }

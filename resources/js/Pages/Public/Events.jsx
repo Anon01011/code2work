@@ -121,8 +121,8 @@ export default function Events({ page, events, filters }) {
                             className="btn btn-primary"
                             style={{
                                 padding: '0.65rem 1.45rem',
-                                backgroundColor: 'var(--accent-gold, #b16143)',
-                                color: 'var(--text-dark, #ffffff)',
+                                backgroundColor: 'var(--btn-primary-bg, var(--accent-gold))',
+                                color: 'var(--btn-primary-text, #ffffff)',
                                 borderRadius: '8px',
                                 border: 'none',
                                 fontWeight: 700,
@@ -130,11 +130,11 @@ export default function Events({ page, events, filters }) {
                                 cursor: 'pointer',
                                 letterSpacing: '0.04em',
                                 whiteSpace: 'nowrap',
-                                boxShadow: '0 4px 15px var(--focus-ring, rgba(177, 97, 67, 0.3))',
+                                boxShadow: '0 4px 15px var(--focus-ring, var(--accent-soft-border))',
                                 transition: 'all 0.2s ease',
                             }}
-                            onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--accent-gold-hover, #8f4c33)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
-                            onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--accent-gold, #b16143)'; e.currentTarget.style.transform = 'translateY(0)'; }}
+                            onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--accent-gold-hover)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                            onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--btn-primary-bg, var(--accent-gold))'; e.currentTarget.style.transform = 'translateY(0)'; }}
                         >
                             Search
                         </button>
@@ -151,7 +151,7 @@ export default function Events({ page, events, filters }) {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                         <p style={{ color: 'var(--text-secondary, #666)', fontSize: '0.88rem' }}>
                             {search
-                                ? <span>Showing results for <strong style={{ color: 'var(--accent-gold, #b16143)' }}>"{search}"</strong> — <strong>{totalEvents}</strong> event{totalEvents !== 1 ? 's' : ''} found</span>
+                                ? <span>Showing results for <strong style={{ color: 'var(--accent-gold)' }}>"{search}"</strong> — <strong>{totalEvents}</strong> event{totalEvents !== 1 ? 's' : ''} found</span>
                                 : <span>Showing <strong>{eventsList.length}</strong> of <strong>{totalEvents}</strong> event{totalEvents !== 1 ? 's' : ''}</span>
                             }
                         </p>
@@ -172,7 +172,7 @@ export default function Events({ page, events, filters }) {
                         </div>
                     ) : (
                         <>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1.75rem' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '1.75rem' }}>
                                 {eventsList.map((event) => (
                                     <EventCard key={event.id} event={event} />
                                 ))}
@@ -211,10 +211,10 @@ export default function Events({ page, events, filters }) {
                                                     borderRadius: '8px',
                                                     textDecoration: 'none',
                                                     transition: 'all 0.2s ease',
-                                                    backgroundColor: link.active ? 'var(--accent-gold, #b16143)' : 'var(--bg-card, #ffffff)',
-                                                    color: link.active ? 'var(--text-dark, #ffffff)' : 'var(--text-primary, #1a1a18)',
-                                                    border: link.active ? '1px solid var(--accent-gold, #b16143)' : '1px solid var(--border-color, #e6e4df)',
-                                                    boxShadow: link.active ? '0 4px 12px var(--focus-ring, rgba(177,97,67,0.25))' : '0 2px 5px rgba(0,0,0,0.02)'
+                                                    backgroundColor: link.active ? 'var(--btn-primary-bg, var(--accent-gold))' : 'var(--bg-card, #ffffff)',
+                                                    color: link.active ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-primary)',
+                                                    border: link.active ? '1px solid var(--accent-gold)' : '1px solid var(--border-color)',
+                                                    boxShadow: link.active ? '0 4px 12px var(--accent-soft-border)' : '0 2px 5px rgba(0,0,0,0.02)'
                                                 }}
                                             />
                                         );
@@ -246,11 +246,11 @@ function EventCard({ event }) {
             style={{
                 display: 'flex', flexDirection: 'column',
                 background: 'var(--bg-card, #ffffff)', borderRadius: '14px',
-                border: `1px solid ${hovered ? 'var(--accent-gold, #b8860b)' : 'var(--border-color, #e6e4df)'}`,
+                border: `1px solid ${hovered ? 'var(--accent-gold)' : 'var(--border-color)'}`,
                 overflow: 'hidden', textDecoration: 'none', color: 'inherit',
                 transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                 transform: hovered ? 'translateY(-5px)' : 'translateY(0)',
-                boxShadow: hovered ? '0 20px 45px -5px rgba(0,0,0,0.08), 0 0 0 1px var(--focus-ring, rgba(184,134,11,0.2))' : '0 10px 30px -5px rgba(0,0,0,0.04)',
+                boxShadow: hovered ? '0 20px 45px -5px rgba(0,0,0,0.08), 0 0 0 1px var(--accent-soft-border)' : '0 10px 30px -5px rgba(0,0,0,0.04)',
             }}
         >
             {/* Image */}
@@ -270,7 +270,7 @@ function EventCard({ event }) {
                         position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: 'linear-gradient(135deg, var(--bg-secondary, #f4f3ef), var(--border-color, #e6e4df))',
                     }}>
-                        <Sparkles size={32} color="var(--accent-gold, #b8860b)" />
+                        <Sparkles size={32} color="var(--accent-gold)" />
                     </div>
                 )}
                 {/* Date badge */}
@@ -278,11 +278,11 @@ function EventCard({ event }) {
                     <div style={{
                         position: 'absolute', top: '0.85rem', left: '0.85rem',
                         background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)',
-                        border: '1px solid var(--border-color, rgba(184,134,11,0.3))', borderRadius: '8px',
+                        border: '1px solid var(--accent-soft-border)', borderRadius: '8px',
                         padding: '0.4rem 0.65rem', textAlign: 'center', minWidth: '48px',
                         boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
                     }}>
-                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent-gold, #b8860b)', lineHeight: 1 }}>{dateObj.getDate()}</div>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent-gold)', lineHeight: 1 }}>{dateObj.getDate()}</div>
                         <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary, #666)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                             {dateObj.toLocaleString('default', { month: 'short' })}
                         </div>
@@ -299,13 +299,13 @@ function EventCard({ event }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.9rem' }}>
                     {event.location && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary, #555550)', fontSize: '0.82rem' }}>
-                            <MapPin size={13} color="var(--accent-gold, #b8860b)" style={{ flexShrink: 0 }} />
+                            <MapPin size={13} color="var(--accent-gold)" style={{ flexShrink: 0 }} />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{event.location}</span>
                         </div>
                     )}
                     {dateObj && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary, #555550)', fontSize: '0.82rem' }}>
-                            <Calendar size={13} color="var(--accent-gold, #b8860b)" style={{ flexShrink: 0 }} />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                            <Calendar size={13} color="var(--accent-gold)" style={{ flexShrink: 0 }} />
                             <span>{dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</span>
                         </div>
                     )}
@@ -317,16 +317,16 @@ function EventCard({ event }) {
                     </p>
                 )}
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border-color, #e6e4df)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
                     <span style={{
                         fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase',
-                        color: 'var(--accent-gold, #b8860b)', display: 'flex', alignItems: 'center', gap: '0.3rem',
+                        color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '0.3rem',
                     }}>
                         View Details
                         <ArrowRight size={13} style={{ transform: hovered ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.2s' }} />
                     </span>
                     {event.price && (
-                        <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary, #1a1a18)', background: 'var(--accent-gold-subtle, rgba(184,134,11,0.08))', border: '1px solid var(--border-color, rgba(184,134,11,0.25))', padding: '0.2rem 0.65rem', borderRadius: '6px' }}>
+                        <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', padding: '0.2rem 0.65rem', borderRadius: '6px' }}>
                             {event.price === '0' || event.price === 0 ? 'Free' : `$${event.price}`}
                         </span>
                     )}

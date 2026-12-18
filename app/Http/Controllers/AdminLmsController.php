@@ -289,17 +289,25 @@ class AdminLmsController extends Controller
                 ->latest()
                 ->first();
 
-        $courses = Course::orderBy('title')->get(['id', 'title', 'category', 'duration', 'status', 'total_lessons', 'certificate_template_id']);
+        $courses = Course::orderBy('title')->get(['id', 'title', 'category', 'duration', 'price', 'discount_price', 'is_free', 'status', 'total_lessons', 'certificate_template_id']);
         $certificateTemplates = CertificateTemplate::where('is_active', true)
             ->orderByDesc('is_default')
             ->orderBy('name')
             ->get(['id', 'name', 'course_type', 'layout_style', 'settings', 'is_default']);
+
+        $payments = \App\Models\Payment::with('verifier:id,name')
+            ->where('user_id', $student->id)
+            ->whereHas('course')
+            ->with('course:id,title')
+            ->orderByDesc('created_at')
+            ->get();
 
         return Inertia::render('Admin/Lms/StudentShow', [
             'student' => $student,
             'materials' => $materials->values(),
             'courses' => $courses,
             'certificateTemplates' => $certificateTemplates,
+            'payments' => $payments,
             'stats' => $stats,
             'linkedInquiries' => $linkedInquiries,
             'pendingInquiry' => $pendingInquiry,
@@ -861,6 +869,9 @@ class AdminLmsController extends Controller
             'instructor_id' => ['nullable', 'integer', 'exists:instructors,id'],
             'instructor_name' => ['required_without:instructor_id', 'nullable', 'string', 'max:150'],
             'total_lessons' => ['required', 'integer', 'min:1', 'max:500'],
+            'price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'discount_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'is_free' => ['nullable', 'boolean'],
             'thumbnail' => ['nullable', 'string', 'max:500', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
             'modules' => $modulesRule,
             'modules.*' => ['string', 'max:200'],
@@ -899,6 +910,14 @@ class AdminLmsController extends Controller
                 ->all();
 
         $validated['modules'] = $modulesList;
+        $validated['is_free'] = $request->boolean('is_free');
+        $validated['price'] = $validated['is_free']
+            ? 0.0
+            : round((float) ($validated['price'] ?? 0), 2);
+        $rawDiscount = $validated['discount_price'] ?? null;
+        $validated['discount_price'] = (! $validated['is_free'] && $rawDiscount !== null && $rawDiscount !== '' && (float) $rawDiscount > 0 && (float) $rawDiscount < $validated['price'])
+            ? round((float) $rawDiscount, 2)
+            : null;
 
         return $validated;
     }

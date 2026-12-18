@@ -79,6 +79,8 @@ const WIDGET_ICONS = {
     portfolio_selected_work: Folder,
     hero_split: LayoutDashboard,
     // LMS & CODE2WORK Academy widgets
+    lms_hero_portal: Sparkles,
+    lms_student_journey: Layers,
     lms_courses_grid: GraduationCap,
     lms_learning_tracks: Code2,
     mentor_team_grid: User,
@@ -93,6 +95,8 @@ const WIDGET_ICONS = {
 // Widget catalog
 const WIDGET_CATALOG = [
     // LMS & Academy
+    { type: 'lms_hero_portal', label: 'LMS Hero & Portal Preview', category: 'LMS' },
+    { type: 'lms_student_journey', label: 'LMS Student Journey (Interactive)', category: 'LMS' },
     { type: 'course_enroll_button', label: 'Course Enroll / Call Button', category: 'LMS' },
     { type: 'lms_courses_grid', label: 'LMS Courses Grid (Live)', category: 'LMS' },
     { type: 'program_spotlight', label: 'Program Syllabus Spotlight', category: 'LMS' },
@@ -422,8 +426,8 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
 
     const mockFeaturedEvents = [
-        { id: 1, title: 'Aura: Digital Art Gala', slug: 'aura', description: 'An evening exploring light, sound, and technology.', event_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), location: 'Metropolitan Center', image_path: null },
-        { id: 2, title: 'Summit 2026: Tech Forum', slug: 'summit', description: 'The premier conference for AI and visual media.', event_date: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString(), location: 'Silicon Valley Arena', image_path: null },
+        { id: 1, title: 'Live Full Stack Architecture Workshop', slug: 'full-stack-workshop', description: 'Build a typed REST API and React dashboard live with senior engineers.', event_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), location: 'CODE2WORK Live Room', image_path: null },
+        { id: 2, title: 'Applied AI & Data Engineering Demo Day', slug: 'data-demo-day', description: 'Graduating cohorts showcase production ML models and analytics pipelines.', event_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), location: 'Hybrid Campus & Stream', image_path: null },
     ];
 
     const { data, setData, put, processing, errors } = useForm({
@@ -641,24 +645,29 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
         const found = findBlockPathById(id);
         if (!found) return;
         const nb = [...data.blocks];
+        const isHideKey = ['hide_desktop', 'hide_tablet', 'hide_mobile'].includes(field);
+        const buildNextData = (currData) => {
+            const nextStyles = { ...(currData?.styles || {}) };
+            if (isHideKey && field in nextStyles) {
+                delete nextStyles[field];
+            }
+            return {
+                ...currData,
+                styles: nextStyles,
+                advanced: { ...(currData?.advanced || {}), [field]: value }
+            };
+        };
         if (found.type === 'top') {
             nb[found.idx] = {
                 ...nb[found.idx],
-                data: {
-                    ...nb[found.idx].data,
-                    advanced: { ...(nb[found.idx].data.advanced || {}), [field]: value }
-                }
+                data: buildNextData(nb[found.idx].data)
             };
         } else {
             const parent = nb[found.parentIdx];
             const children = [...(parent.data[found.colKey] || [])];
-            const childData = children[found.childIdx].data || {};
             children[found.childIdx] = {
                 ...children[found.childIdx],
-                data: {
-                    ...childData,
-                    advanced: { ...(childData.advanced || {}), [field]: value }
-                }
+                data: buildNextData(children[found.childIdx].data || {})
             };
             parent.data = { ...parent.data, [found.colKey]: children };
         }
@@ -897,6 +906,39 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
             hero: { ...base, styles: { ...base.styles, bg_color: '#0f172a', text_color: '#ffffff', padding_top: 100, padding_bottom: 100, align: 'center' }, title: 'Launch Your Engineering Career', subtitle: 'Master Full Stack Development & Data Science through live mentored projects.', cta_text: 'Explore Programs', cta_url: '/programs' },
 
+            lms_hero_portal: {
+                ...base,
+                styles: { ...base.styles, bg_color: '#0f172a', text_color: '#ffffff', padding_top: 0, padding_bottom: 0 },
+                badge: 'CODE2WORK LMS • COHORT 2026',
+                title: 'Learn by Building Production Software in Live Mentored Cohorts',
+                subtitle: 'Follow structured weekly modules inside our interactive LMS, master real codebases with senior mentors, and graduate with verified credentials.',
+                bullets: [
+                    'Interactive Lesson Player with real-time completion tracking',
+                    'Downloadable coding labs, graded assignments & mentor code reviews',
+                    'Verifiable completion certificates with customizable credentials',
+                ],
+                primary_cta_text: 'Explore LMS Programs',
+                primary_cta_action: 'link',
+                primary_cta_url: '/programs',
+                secondary_cta_text: 'Student Portal Login',
+                secondary_cta_url: '/login',
+                preview_course_slug: '',
+                preview_title: '',
+                preview_cta_text: 'Enroll / Get Syllabus',
+            },
+            lms_student_journey: {
+                ...base,
+                badge: 'HOW THE LMS WORKS',
+                title: 'From First Lesson to Hired Engineer Inside One LMS',
+                subtitle: 'Every cohort combines interactive structured lessons, downloadable exercises, mentor-graded assignments, and verified completion certificates.',
+                styles: { ...base.styles, align: 'center' },
+                steps: [
+                    { step: '01', badge: 'Onboarding', title: 'Pick Your Track & Enroll', summary: 'Choose Full Stack Development, Data Science, or Specialized Cloud Engineering and get onboarded into your dedicated cohort.', highlights: 'Advisor track mapping, Pre-course setup checklist, Instant student portal access', cta_text: 'Request Track Guidance', cta_action: 'enroll_modal' },
+                    { step: '02', badge: 'Guided Learning', title: 'Interactive Lesson Player & Labs', summary: 'Work through structured lessons inside the CODE2WORK Student Player with progress bars, topic notes, and downloadable starter kits.', highlights: 'Real lesson completion tracking, Downloadable project briefs, Reference code cheat sheets', cta_text: 'Explore Free Labs', cta_url: '/learning-resources' },
+                    { step: '03', badge: 'Code Quality', title: 'Graded Assignments & Mentor Reviews', summary: 'Submit GitHub pull requests and sprint deliverables directly in the portal and receive actionable feedback from senior engineers.', highlights: 'Rubric-based scoring, Live office hours, Architecture & security review', cta_text: 'Meet Senior Mentors', cta_url: '/learning-experience/mentors' },
+                    { step: '04', badge: 'Career Launch', title: 'Portfolio Capstone & Verified Certificate', summary: 'Complete 100% of required lessons to unlock your printable, verification-coded certificate alongside mock interviews & recruiter intros.', highlights: 'Unique credential verification code, ATS resume calibration, 180+ hiring partner network', cta_text: 'Open Student Portal', cta_url: '/login' },
+                ],
+            },
             lms_courses_grid: {
                 ...base,
                 badge: 'LIVE COHORT TRACKS',
@@ -904,6 +946,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 subtitle: 'Published courses from the LMS catalog rendered dynamically with live lesson counts and syllabi.',
                 limit: 4,
                 category_filter: '',
+                show_filters: true,
             },
             lms_learning_tracks: {
                 ...base,
@@ -982,16 +1025,16 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             },
 
             rich_text: { ...base, title: 'Engineering Excellence', text: 'Edit this section from the CODE2WORK Page Builder. Colors inherit your Admin Theme automatically.' },
-            features: { ...base, title: 'Why Choose Us', subtitle: 'Key factors that set our event management apart.', features: [{ title: 'Creative Innovation', desc: 'Crafting unique themes.' }] },
-            recent_events: { ...base, title: 'Featured Productions', limit: 2 },
-            contact_info: { ...base, title: 'Speak With Admissions', subtitle: 'Schedule a 1:1 curriculum walkthrough or cohort info session.', phone: '+1 (415) 555-0192', email: 'admissions@code2work.io', address: '548 Market St, San Francisco, CA', working_hours: 'Mon-Fri: 9am - 6pm PT' },
-            events_list: { ...base },
-            gallery: { ...base, title: 'Production Gallery', layout: 'grid', images: [{ url: '', caption: 'Stage projection mapping' }] },
-            cta_banner: { ...base, title: 'Design Your Custom Stage', text: 'Collaborate with our visual media artists.', cta_text: 'Inquire Now', cta_url: '/contact' },
-            pricing: { ...base, title: 'Visual Packages', plans: [{ tier: 'Silver Plan', price: '$2,500', highlighted: false, features: ['4 projection spots', 'Sound setup'] }] },
-            testimonials: { ...base, title: 'Client Endorsements', testimonials: [{ quote: 'The visual mappings completely transformed the venue.', author: 'Jane Harrison', position: 'Gala Host' }] },
-            faqs: { ...base, title: 'Frequently Asked Questions', items: [{ question: 'Which projection resolutions are supported?', answer: 'We output in 4K resolution across all layers.' }] },
-            video_embed: { ...base, title: 'Watch Our Showreel', desc: 'A sample of dynamic event productions.', embed_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+            features: { ...base, title: 'Why Choose CODE2WORK', subtitle: 'Structured cohort training engineered around real software delivery.', features: [{ title: 'Live Mentor Code Reviews', desc: 'Actionable pull-request feedback from staff engineers.' }, { title: 'Production Capstones', desc: 'Ship deployed applications rather than isolated exercises.' }, { title: 'Dedicated Career Prep', desc: 'ATS resumes, mock interviews, and direct hiring partner intros.' }] },
+            recent_events: { ...base, title: 'Upcoming Workshops & Demo Days', limit: 3 },
+            contact_info: { ...base, title: 'Speak With Admissions', subtitle: 'Schedule a 1:1 curriculum walkthrough or cohort info session.', phone: '+1 (415) 555-0192', email: 'admissions@code2work.io', address: '450 Mission Street, Suite 400, San Francisco, CA', working_hours: 'Mon-Fri: 9am - 6pm PT' },
+            events_list: { ...base, title: 'All Workshops & Live Sessions', subtitle: 'Filter upcoming free coding clinics, walkthroughs, and cohort Demo Days.' },
+            gallery: { ...base, title: 'Cohort Demo Day Showcase', layout: 'grid', images: [{ url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80', caption: 'Full Stack Sprint Review' }] },
+            cta_banner: { ...base, title: 'Launch Your Engineering Career With CODE2WORK', text: 'Apply for the next hybrid cohort or request a personalized syllabus walkthrough.', cta_text: 'Apply & Request Syllabus', cta_url: '/contact' },
+            pricing: { ...base, title: 'Cohort Tuition Plans', plans: [{ tier: 'Standard Tuition', price: '$3,900', highlighted: false, features: ['Full live curriculum & LMS access', 'Weekly mentor code reviews', 'Verified completion certificate'] }] },
+            testimonials: { ...base, title: 'Graduate Outcomes & Reviews', testimonials: [{ quote: 'The weekly mentor PR reviews and production capstone gave me real talking points that cleared every technical interview.', author: 'Aarav Mehta', position: 'Software Engineer @ FinPulse' }] },
+            faqs: { ...base, title: 'Frequently Asked Questions', items: [{ question: 'What prerequisites are needed before joining?', answer: 'Foundational programming comfort helps, and accepted learners receive an interactive onboarding prep module before Week 1.' }] },
+            video_embed: { ...base, title: 'Inside the CODE2WORK Student Portal', desc: 'See how interactive lessons, assignments, and mentor feedback work inside your learning dashboard.', embed_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
             // New widgets
             button: { ...base, styles: { ...base.styles, padding_top: 32, padding_bottom: 32 }, label: 'Enroll / Request Course Details', action_type: 'enroll_modal', url: '/contact', course_id: '', course_slug: '', phone: '', modal_title: '', modal_subtitle: '', icon: 'GraduationCap', size: 'medium', variant: 'primary', align: 'center' },
             course_enroll_button: { ...base, styles: { ...base.styles, padding_top: 28, padding_bottom: 28 }, label: 'Enroll / Request Call & Course Details', action_type: 'enroll_modal', url: '/contact', course_id: '', course_slug: '', phone: '', modal_title: 'Enroll & Request Course Details', modal_subtitle: 'Submit your contact details to receive course syllabus info and schedule advisor enrollment.', icon: 'GraduationCap', size: 'large', variant: 'primary', align: 'center' },
@@ -1010,44 +1053,44 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             },
             event_schedule_timeline: {
                 ...base, styles: { ...base.styles, bg_color: '#fcfbfa', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
-                title: 'Event Schedule & Agenda', subtitle: 'Plan your experience across our key keynote stages and workshops.',
+                title: 'Weekly Cohort Learning Cadence', subtitle: 'How students progress through live classes, portal labs, and code reviews each week.',
                 items: [
-                    { time: '09:00 AM', title: 'Cohort Onboarding & Kickoff', speaker: 'CODE2WORK Mentor Team', location: 'Main Virtual Campus', tag: 'Kickoff' },
-                    { time: '11:00 AM', title: 'Immersive Projection Mapping Keynote', speaker: 'Marcus Delacroix', location: 'Stage Alpha', tag: 'Keynote' },
-                    { time: '02:30 PM', title: 'Spatial Audio & Live Sound Showcase', speaker: 'Dr. Priya Nair', location: 'Dome Theater', tag: 'Workshop' },
-                    { time: '07:00 PM', title: 'VIP Black-Tie Dinner & Award Ceremony', speaker: 'Isabella Fontaine', location: 'Skyline Ballroom', tag: 'Evening Gala' },
+                    { time: 'Monday', title: 'Live Architecture & Concept Workshop', speaker: 'Rohan Kulkarni', location: 'Interactive Cohort Room', tag: 'Live Class' },
+                    { time: 'Wednesday', title: 'Guided LMS Portal Lab & Pair Programming', speaker: 'Teaching Mentors', location: 'Student Portal Workspace', tag: 'Hands-On' },
+                    { time: 'Friday', title: 'Graded Assignment & PR Code Review', speaker: 'Industry Mentors', location: 'GitHub + LMS Portal', tag: 'Review' },
+                    { time: 'Saturday', title: 'Capstone Demo & Career Coaching Clinic', speaker: 'Sofia Alvarez', location: 'Demo Stage', tag: 'Career Prep' },
                 ]
             },
             event_categories: {
                 ...base, styles: { ...base.styles, bg_color: '#ffffff', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
-                title: 'Explore Event Categories', subtitle: 'From stadium concerts to bespoke corporate galas.',
+                title: 'Explore Workshop Tracks', subtitle: 'Hands-on live clinics across Full Stack engineering, Data Science, and System Design.',
                 card_title_color: '#ffffff',
-                card_badge_color: '#b8860b',
+                card_badge_color: '#ff0000',
                 card_badge_text_color: '#ffffff',
                 categories: [
-                    { name: 'Corporate Galas', count: '14 Events', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80' },
-                    { name: 'Music & Live Shows', count: '28 Events', image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80' },
-                    { name: 'Luxury Weddings', count: '19 Events', image: 'https://images.unsplash.com/photo-1519671282429-b44660ead0a7?w=600&q=80' },
-                    { name: 'Tech Summits', count: '12 Events', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=600&q=80' },
+                    { name: 'Full Stack Clinics', count: '14 Workshops', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80', link: '/events' },
+                    { name: 'Data Science & ML Labs', count: '18 Workshops', image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&q=80', link: '/events' },
+                    { name: 'System Design Rounds', count: '12 Sessions', image: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=600&q=80', link: '/events' },
+                    { name: 'Capstone Demo Days', count: '8 Showcases', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=600&q=80', link: '/events' },
                 ]
             },
             brand_partners: {
                 ...base, styles: { ...base.styles, bg_color: '#fcfbfa', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
                 title: 'Trusted by Hiring Partners', subtitle: 'Engineering teams where CODE2WORK graduates ship production code.',
                 partners: [
-                    { name: 'BMW Group', logo: 'BMW', category: 'Official Automotive Partner' },
-                    { name: 'Rolex Luxury', logo: 'ROLEX', category: 'Official Timekeeper' },
-                    { name: 'Sony Music Global', logo: 'SONY MUSIC', category: 'Audio & Live Broadcast' },
-                    { name: 'Red Bull Media', logo: 'RED BULL', category: 'Experience Sponsor' },
+                    { name: 'FinPulse Systems', logo: 'FINPULSE', category: 'Fintech Hiring Partner' },
+                    { name: 'DataForge AI', logo: 'DATAFORGE', category: 'Applied ML Partner' },
+                    { name: 'NovaCommerce', logo: 'NOVACOMMERCE', category: 'Full Stack Hiring Partner' },
+                    { name: 'CloudScale Dev', logo: 'CLOUDSCALE', category: 'Cloud Infrastructure Partner' },
                 ]
             },
             venue_stage_showcase: {
                 ...base, styles: { ...base.styles, bg_color: '#ffffff', text_color: '#1a1a18', padding_top: 80, padding_bottom: 80 },
-                title: 'World-Class Venues & Staging', subtitle: 'Custom-engineered spaces designed for projection mapping, acoustics, and luxury galas.',
+                title: 'Hybrid Campus & Engineering Labs', subtitle: 'Dedicated collaborative workspaces and distributed cloud labs built for hands-on cohort sprints.',
                 venues: [
-                    { name: 'Skyline Grand Ballroom', location: 'Metropolitan Center', capacity: 'Up to 2,500 Guests', spec: '360 Projection & 4K LED', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80' },
-                    { name: 'Dome Sound Theater', location: 'Innovation District', capacity: 'Up to 1,200 Guests', spec: 'Dolby Spatial Audio', image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80' },
-                    { name: 'Outdoor Amphitheater', location: 'Waterfront Park', capacity: 'Up to 8,000 Guests', spec: 'Custom Concert Staging', image: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=800&q=80' },
+                    { name: 'San Francisco Hybrid Campus', location: '450 Mission St, SF', capacity: '24 Cohort Seats', spec: 'Live Pairing & Demo Stage', image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&q=80' },
+                    { name: 'Distributed Code Lab', location: 'Global Virtual Room', capacity: '100+ Concurrent Labs', spec: 'Low-Latency Mentorship', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80' },
+                    { name: 'Executive Hiring Lounge', location: 'Demo Day Partner Hub', capacity: '180+ Hiring Teams', spec: 'Live Capstone Pitches', image: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=800&q=80' },
                 ]
             },
             brand_guidelines: {
@@ -1091,18 +1134,18 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     'https://images.unsplash.com/photo-1511578314322-379afb476865?w=600&q=80',
                     'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=600&q=80'
                 ],
-                bottom_quote: '"WE DON\'T JUST CREATE CONTENT, WE CRAFT EXPERIENCES THAT ELEVATE BRANDS."',
-                services_title: 'STYLE IN ACTION',
+                bottom_quote: '"WE DON\'T JUST TEACH SYNTAX — WE TRAIN ENGINEERS WHO SHIP PRODUCTION SOFTWARE."',
+                services_title: 'CURRICULUM IN ACTION',
                 services_image: '',
                 services_list: [
-                    'Cinematic Storytelling',
-                    'Luxury Branding',
-                    'Commercial Production',
-                    'Social Media Content',
-                    'Editorial Campaigns',
-                    'Event Coverage',
-                    'Documentary Films',
-                    'Creative Direction'
+                    'Full Stack Web Architecture',
+                    'Data Science & ML Systems',
+                    '1-on-1 Mentor Code Reviews',
+                    'Graded Portal Assignments',
+                    'ATS Resume Engineering',
+                    'Mock Technical Interviews',
+                    'Capstone Demo Days',
+                    'Verified Certificates'
                 ]
             },
             brand_voice_showcase: {
@@ -1185,26 +1228,26 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 q1_text: 'CODE2WORK is a career-focused engineering academy built for modern software and data teams. Our mentors, curriculum engineers, and career coaches partner with students from first commit to signed offer.\n\nWe combine live code reviews with production architecture to build lasting technical capability.',
                 q2_title: 'WHAT WE DO',
                 q2_items: [
-                    'Cinematic Video Production',
-                    'Brand Storytelling',
-                    'Social Media Content',
-                    'Photography',
-                    'Creative Direction',
-                    'Post Production & Editing'
+                    'Full Stack Software Engineering',
+                    'Data Science & Applied AI',
+                    '1-on-1 Senior Code Reviews',
+                    'Hybrid Cohort Sprints',
+                    'Graded Production Capstones',
+                    'Career & Placement Coaching'
                 ],
                 q3_title: 'OUR MISSION',
-                q3_text: 'To craft cinematic visuals and strategic stories that help brands connect deeply, communicate clearly and grow intentionally.',
+                q3_text: 'To equip aspiring developers and analysts with real production engineering habits, mentor feedback, and employer-ready portfolios.',
                 q3_sub_title: 'OUR VISION',
-                q3_sub_text: 'To be a leading creative media studio known for elevating brands through timeless storytelling and setting new standards in visual excellence.',
+                q3_sub_text: 'To be the benchmark career-focused technical academy bridging structured learning with real engineering hiring teams.',
                 q4_title: 'WHAT MAKES US DIFFERENT',
                 q4_items: [
-                    { label: 'CINEMATIC APPROACH', desc: 'We treat every project like a film — with story, emotion and intention.' },
-                    { label: 'STRATEGIC STORYTELLING', desc: 'We go beyond visuals. We understand your brand, your audience and your goals.' },
-                    { label: 'PREMIUM QUALITY', desc: 'From concept to final cut, we deliver excellence in every detail.' },
-                    { label: 'PERSONALIZED PARTNERSHIP', desc: 'We believe in real relationships, clear communication and a collaborative process.' }
+                    { label: 'PRODUCTION FIRST', desc: 'We treat every assignment like a real PR — tested, reviewed, and deployed cleanly.' },
+                    { label: 'SENIOR MENTORSHIP', desc: 'Learn directly alongside practicing staff engineers and data scientists.' },
+                    { label: 'LMS ACCOUNTABILITY', desc: 'Structured lessons, downloadable guides, and milestone completion certificates.' },
+                    { label: 'CAREER ACCELERATOR', desc: 'ATS resumes, whiteboard mockups, and direct hiring partner introductions.' }
                 ],
-                footer_left: 'VISUALS THAT ELEVATE. STORIES THAT LAST.',
-                footer_right: 'BRANDS THAT SHINE.'
+                footer_left: 'LEARN BY BUILDING. SHIP WITH CONFIDENCE.',
+                footer_right: 'GET HIRED.'
             },
 
             instagram_grid: {
@@ -1307,39 +1350,39 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 about_text: 'CODE2WORK trains software engineers and data scientists through live projects, hybrid mentorship, and structured career preparation.',
                 featured_title: 'FEATURED WORK',
                 projects: [
-                    { title: 'Aura Luxury Gala', category: 'Event Production', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=600&q=80' },
-                    { title: 'Cedar Brand Identity', category: 'Branding', image: 'https://images.unsplash.com/photo-1542204172-e7052809a86e?w=600&q=80' },
-                    { title: 'Soleil Film Campaign', category: 'Cinematic', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80' },
+                    { title: 'FinPulse Multi-Tenant Ledger API', category: 'Full Stack Capstone', image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80' },
+                    { title: 'ChurnGuard Predictive ML Service', category: 'Data Science Capstone', image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&q=80' },
+                    { title: 'CloudScale Deployment Pipeline', category: 'DevOps & Backend', image: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=600&q=80' },
                 ],
-                highlight_title: 'PROJECT HIGHLIGHT',
-                highlight_challenge: 'Build a cinematic brand identity that resonates with a global luxury audience.',
-                highlight_approach: 'Combining editorial photography, motion design and strategic storytelling.',
-                highlight_result: 'Increased brand awareness by 340% and drove 120% more qualified leads.',
+                highlight_title: 'CAPSTONE HIGHLIGHT',
+                highlight_challenge: 'Architect a secure full-stack SaaS billing & analytics system under real CI checks.',
+                highlight_approach: 'Combining React/TypeScript frontend modules, Spring Boot REST endpoints, and SQL query tuning.',
+                highlight_result: 'Shipped with 94% automated test coverage and led to 3 engineering final-round offers.',
                 highlight_stats: [
-                    { number: '196%', label: 'VIEWS' },
-                    { number: '320%', label: 'ENGAGEMENT' },
-                    { number: '47%', label: 'CONVERSIONS' },
+                    { number: '94%', label: 'PLACEMENT RATE' },
+                    { number: '2,400+', label: 'ALUMNI HIRED' },
+                    { number: '180+', label: 'HIRING PARTNERS' },
                 ],
-                thankyou_title: 'Let\'s create something extraordinary together.',
+                thankyou_title: 'Ready to ship your own production capstone?',
                 highlight_image: 'https://images.unsplash.com/photo-1519671282429-b44660ead0a7?w=800&q=80',
                 cover_image: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800&q=80',
             },
 
             hero_split: {
                 ...base,
-                styles: { ...base.styles, bg_color: '#161107', text_color: '#fcfbfa', padding_top: 0, padding_bottom: 0 },
+                styles: { ...base.styles, bg_color: '#0f172a', text_color: '#f8fafc', padding_top: 0, padding_bottom: 0 },
                 layout: 'image_right',
-                label: 'SIGNATURE MOMENTS',
-                title: 'Cinematic Events, Crafted for Excellence',
-                text: 'We design and produce extraordinary experiences — from intimate luxury gatherings to grand-scale events that leave a lasting impression.',
-                cta_text: 'Explore Our Work',
-                cta_url: '/events',
-                cta2_text: 'Get in Touch',
+                label: 'COHORT TRAINING THAT SHIPS',
+                title: 'Master Full Stack & Data Engineering',
+                text: 'Work closely with senior engineers through structured portal lessons, weekly PR reviews, and deployed portfolio capstones.',
+                cta_text: 'Explore Programs',
+                cta_url: '/programs',
+                cta2_text: 'Talk to Admissions',
                 cta2_url: '/contact',
-                features: ['Luxury Event Production', 'Cinematic Photography', 'Brand Storytelling', 'Creative Direction'],
-                image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&q=85&auto=format&fit=crop',
-                image_badge: { number: '120+', label: 'EVENTS PRODUCED' },
-                content_bg: '#161107',
+                features: ['Interactive LMS Lesson Player', '1-on-1 Senior Code Reviews', 'Graded Assignments & Labs', 'Verified Completion Certificates'],
+                image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&q=85&auto=format&fit=crop',
+                image_badge: { number: '94%', label: 'ALUMNI PLACED' },
+                content_bg: '#0f172a',
             },
 
             // Header & Footer widgets — compact padding
@@ -1352,10 +1395,10 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 styles: { ...base.styles, bg_color: '#121210', text_color: '#ffffff', padding_top: 14, padding_bottom: 14 },
                 advanced: { ...base.advanced },
                 items: [
-                    { label: 'Home', url: '/' }, { label: 'About', url: '/about' },
-                    { label: 'Events', url: '/events' }, { label: 'Contact', url: '/contact' }
+                    { label: 'Home', url: '/' }, { label: 'Programs', url: '/programs' },
+                    { label: 'Learning Resources', url: '/learning-resources' }, { label: 'Contact', url: '/contact' }
                 ],
-                cta_text: 'Book Now', cta_url: '/contact',
+                cta_text: 'Apply Now', cta_url: '/contact',
             },
             footer_copyright: {
                 styles: { ...base.styles, bg_color: '#0e0c08', text_color: '#888', padding_top: 20, padding_bottom: 20 },
@@ -2040,11 +2083,22 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             }
 
             case 'hero': return (<>
-
+                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="CODE2WORK • TECH ACADEMY" /></FL>
                 <FL label="Heading"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
                 <FL label="Subheading"><textarea {...inp} style={{ ...inp.style, minHeight: '60px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
-                <FL label="Button Label"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} /></FL>
-                <FL label="Button URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} /></FL>
+                <FL label="Primary Button Action">
+                    <select {...inp} value={block.data.cta_action || 'link'} onChange={e => handleBlockChange(idx, 'cta_action', e.target.value)}>
+                        <option value="link">Navigate to URL (Link)</option>
+                        <option value="enroll_modal">Open Course Enroll Modal</option>
+                        <option value="call">Direct Phone Call (tel:)</option>
+                    </select>
+                </FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <FL label="Primary Button Label"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} /></FL>
+                    <FL label="Primary Button URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} disabled={block.data.cta_action && block.data.cta_action !== 'link'} /></FL>
+                    <FL label="Secondary Button Label"><input {...inp} type="text" value={block.data.secondary_cta_text || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_text', e.target.value)} placeholder="Optional" /></FL>
+                    <FL label="Secondary Button URL"><input {...inp} type="text" value={block.data.secondary_cta_url || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_url', e.target.value)} placeholder="/contact" /></FL>
+                </div>
             </>);
             case 'rich_text': return (<>
                 <FL label="Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
@@ -2053,7 +2107,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             case 'features': return (<>
                 <FL label="Widget Layout Design">
                     <select {...inp} value={block.data.layout || 'grid'} onChange={e => handleBlockChange(idx, 'layout', e.target.value)}>
-                        <option value="grid">Grid Layout (3-Column Luxury Cards)</option>
+                        <option value="grid">Grid Layout (3-Column Feature Cards)</option>
                         <option value="list">Horizontal List (Numbered Badge Rows)</option>
                     </select>
                 </FL>
@@ -2073,21 +2127,8 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             </>);
             case 'recent_events': return (<>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
-                <FL label="Section Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="Explore some of our major upcoming experiences..." /></FL>
-                <FL label="Number of Events to Show"><input {...inp} type="number" min="1" max="12" value={block.data.limit || 2} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value))} /></FL>
-            </>);
-            case 'site_logo': return (<>
-                <ImagePickerInput label="Custom Logo Image" value={block.data.logo_url || ''} onChange={val => handleBlockChange(idx, 'logo_url', val)} />
-                <FL label="Logo Text"><input {...inp} type="text" value={block.data.logo_text || ''} onChange={e => handleBlockChange(idx, 'logo_text', e.target.value)} placeholder="CODE2WORK" /></FL>
-                <FL label="Tagline"><input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="Code. Build. Get Hired." /></FL>
-                <FL label="Logo Link URL"><input {...inp} type="text" value={block.data.href || ''} onChange={e => handleBlockChange(idx, 'href', e.target.value)} placeholder="/" /></FL>
-            </>);
-            case 'navigation_menu': return (<>
-                <FL label="CTA Button Label"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} placeholder="Book Now" /></FL>
-                <FL label="CTA Button URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} placeholder="/contact" /></FL>
-            </>);
-            case 'footer_copyright': return (<>
-                <FL label="Copyright Text"><input {...inp} type="text" value={block.data.copyright || ''} onChange={e => handleBlockChange(idx, 'copyright', e.target.value)} placeholder="© 2026 CODE2WORK. All rights reserved." /></FL>
+                <FL label="Section Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="Explore upcoming live workshops, clinics, and capstone demo days..." /></FL>
+                <FL label="Number of Workshops to Show"><input {...inp} type="number" min="1" max="12" value={block.data.limit || 3} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value, 10) || 3)} /></FL>
             </>);
             case 'contact_info': return (<>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Get In Touch" /></FL>
@@ -2126,13 +2167,22 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                         <option value="split_hero">Split Hero Showcase (Headline + Media Image)</option>
                     </select>
                 </FL>
-                <FL label="Badge Pill Text"><input {...inp} type="text" value={block.data.badge_text || ''} onChange={e => handleBlockChange(idx, 'badge_text', e.target.value)} placeholder="e.g. VIP ACCESS • SEASON 2026" /></FL>
+                <FL label="Badge Pill Text"><input {...inp} type="text" value={block.data.badge_text || ''} onChange={e => handleBlockChange(idx, 'badge_text', e.target.value)} placeholder="e.g. COHORT 2026 • ADMISSIONS OPEN" /></FL>
                 <FL label="Headline"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
                 <FL label="Description"><textarea {...inp} style={{ ...inp.style, minHeight: '60px' }} value={block.data.text || ''} onChange={e => handleBlockChange(idx, 'text', e.target.value)} /></FL>
-                <FL label="Primary Button Text"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} placeholder="Reserve Passes" /></FL>
-                <FL label="Primary Button URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} placeholder="/events" /></FL>
-                <FL label="Secondary Button Text"><input {...inp} type="text" value={block.data.secondary_cta_text || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_text', e.target.value)} placeholder="Schedule Consultation" /></FL>
-                <FL label="Secondary Button URL"><input {...inp} type="text" value={block.data.secondary_cta_url || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_url', e.target.value)} placeholder="/contact" /></FL>
+                <FL label="Primary Button Click Action">
+                    <select {...inp} value={block.data.cta_action || 'link'} onChange={e => handleBlockChange(idx, 'cta_action', e.target.value)}>
+                        <option value="link">Navigate to URL (Link)</option>
+                        <option value="enroll_modal">Open Course Enroll Modal</option>
+                        <option value="call">Direct Phone Call (tel:)</option>
+                    </select>
+                </FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <FL label="Primary Button Text"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} placeholder="Apply Now" /></FL>
+                    <FL label="Primary Button URL"><input {...inp} type="text" value={block.data.cta_url || ''} onChange={e => handleBlockChange(idx, 'cta_url', e.target.value)} placeholder="/programs" disabled={block.data.cta_action && block.data.cta_action !== 'link'} /></FL>
+                    <FL label="Secondary Button Text"><input {...inp} type="text" value={block.data.secondary_cta_text || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_text', e.target.value)} placeholder="Schedule Consultation" /></FL>
+                    <FL label="Secondary Button URL"><input {...inp} type="text" value={block.data.secondary_cta_url || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_url', e.target.value)} placeholder="/contact" /></FL>
+                </div>
                 <ImagePickerInput label="Side Showcase Image (Split Layout)" value={block.data.image_url || ''} onChange={val => handleBlockChange(idx, 'image_url', val)} />
             </>);
             case 'pricing': return (<>
@@ -2272,21 +2322,23 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 </FL>
             </>);
             case 'events_list': return (<>
+                <FL label="Section Title (Optional)"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Upcoming Workshops & Clinics" /></FL>
+                <FL label="Section Subtitle (Optional)"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="Explore upcoming hands-on workshops and Demo Days." /></FL>
                 <FL label="Search Bar Visibility">
                     <select {...inp} value={block.data.show_search !== false ? 'yes' : 'no'} onChange={e => handleBlockChange(idx, 'show_search', e.target.value === 'yes')}>
                         <option value="yes">Show Search Bar</option>
                         <option value="no">Hide Search Bar</option>
                     </select>
                 </FL>
-                <FL label="Events Display Limit">
-                    <input {...inp} type="number" min="1" max="24" value={block.data.limit || 6} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value))} />
+                <FL label="Workshops Display Limit">
+                    <input {...inp} type="number" min="1" max="24" value={block.data.limit || 6} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value, 10) || 6)} />
                 </FL>
             </>);
 
             case 'site_logo': return (<>
-                <ImagePickerInput label="Logo Image" value={block.data.logo_image || ''} onChange={val => handleBlockChange(idx, 'logo_image', val)} />
+                <ImagePickerInput label="Logo Image" value={block.data.logo_image || block.data.logo_url || ''} onChange={val => handleBlockChange(idx, 'logo_image', val)} />
                 <FL label="Brand Name (shown if no logo image)">
-                    <input {...inp} type="text" value={block.data.brand_name || ''} onChange={e => handleBlockChange(idx, 'brand_name', e.target.value)} placeholder="CODE2WORK" />
+                    <input {...inp} type="text" value={block.data.brand_name || block.data.logo_text || ''} onChange={e => handleBlockChange(idx, 'brand_name', e.target.value)} placeholder="CODE2WORK" />
                 </FL>
                 <FL label="Tagline">
                     <input {...inp} type="text" value={block.data.tagline || ''} onChange={e => handleBlockChange(idx, 'tagline', e.target.value)} placeholder="CODE. BUILD. GET HIRED." />
@@ -2456,15 +2508,36 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                         <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
                     </select>
                 </FL>
-                <FL label="Style">
+                <FL label="Style Variant">
                     <select {...inp} value={block.data.variant || 'primary'} onChange={e => handleBlockChange(idx, 'variant', e.target.value)}>
                         <option value="primary">Primary (Filled)</option><option value="outline">Outline</option><option value="ghost">Ghost / Text</option>
                     </select>
                 </FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.6rem' }}>
+                    <ColorInput label="Button Color Override" value={block.data.btn_bg_color} defaultValue="transparent" onChange={val => handleBlockChange(idx, 'btn_bg_color', val)} />
+                    <ColorInput label="Button Text Color" value={block.data.btn_text_color} defaultValue="inherit" onChange={val => handleBlockChange(idx, 'btn_text_color', val)} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                    <FL label={`Button Radius (${parseInt(block.data.border_radius ?? 8, 10) || 8}px)`}>
+                        <input type="range" min="0" max="40" step="2" value={parseInt(block.data.border_radius ?? 8, 10) || 8} onChange={e => handleBlockChange(idx, 'border_radius', parseInt(e.target.value, 10))} style={{ width: '100%', accentColor: ACCENT }} />
+                    </FL>
+                    <FL label="Width & Link Options">
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingTop: '0.2rem' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: '#ccc', cursor: 'pointer' }}>
+                                <input type="checkbox" checked={!!block.data.full_width} onChange={e => handleBlockChange(idx, 'full_width', e.target.checked)} style={{ accentColor: ACCENT }} /> Full Width Button
+                            </label>
+                            {(block.data.action_type || 'link') === 'link' && (
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: '#ccc', cursor: 'pointer' }}>
+                                    <input type="checkbox" checked={!!block.data.open_new_tab} onChange={e => handleBlockChange(idx, 'open_new_tab', e.target.checked)} style={{ accentColor: ACCENT }} /> Open Link in New Tab
+                                </label>
+                            )}
+                        </div>
+                    </FL>
+                </div>
                 <FL label="Alignment">
                     <div style={{ display: 'flex', gap: '4px' }}>
                         {['left', 'center', 'right'].map(a => (
-                            <button key={a} type="button" onClick={() => handleBlockChange(idx, 'align', a)} style={{ flex: 1, padding: '0.35rem', fontSize: '0.7rem', textTransform: 'capitalize', border: `1px solid ${block.data.align === a ? ACCENT : '#333'}`, borderRadius: '3px', background: block.data.align === a ? ACCENT : 'transparent', color: block.data.align === a ? '#111' : '#aaa', cursor: 'pointer' }}>{a}</button>
+                            <button key={a} type="button" onClick={() => handleBlockChange(idx, 'align', a)} style={{ flex: 1, padding: '0.35rem', fontSize: '0.7rem', textTransform: 'capitalize', border: `1px solid ${block.data.align === a ? ACCENT : '#333'}`, borderRadius: '3px', background: block.data.align === a ? ACCENT : 'transparent', color: block.data.align === a ? 'var(--btn-primary-text, #ffffff)' : '#aaa', cursor: 'pointer' }}>{a}</button>
                         ))}
                     </div>
                 </FL>
@@ -2486,7 +2559,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 <FL label="Alignment">
                     <div style={{ display: 'flex', gap: '4px' }}>
                         {['left', 'center', 'right'].map(a => (
-                            <button key={a} type="button" onClick={() => handleBlockChange(idx, 'align', a)} style={{ flex: 1, padding: '0.35rem', fontSize: '0.7rem', textTransform: 'capitalize', border: `1px solid ${block.data.align === a ? ACCENT : '#333'}`, borderRadius: '3px', background: block.data.align === a ? ACCENT : 'transparent', color: block.data.align === a ? '#111' : '#aaa', cursor: 'pointer' }}>{a}</button>
+                            <button key={a} type="button" onClick={() => handleBlockChange(idx, 'align', a)} style={{ flex: 1, padding: '0.35rem', fontSize: '0.7rem', textTransform: 'capitalize', border: `1px solid ${block.data.align === a ? ACCENT : '#333'}`, borderRadius: '3px', background: block.data.align === a ? ACCENT : 'transparent', color: block.data.align === a ? 'var(--btn-primary-text, #ffffff)' : '#aaa', cursor: 'pointer' }}>{a}</button>
                         ))}
                     </div>
                 </FL>
@@ -2547,7 +2620,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                 {['Facebook', 'Instagram', 'LinkedIn', 'Twitter', 'YouTube', 'TikTok', 'Pinterest', 'WhatsApp'].map(p => <option key={p} value={p}>{p}</option>)}
                             </select>
                             <input {...inp} type="text" value={link.url || ''} onChange={e => listHelper('links').change(idx, li, 'url', e.target.value)} placeholder="https://..." />
-                            <button type="button" onClick={() => listHelper('links').remove(idx, li)} style={{ ...btnDanger, padding: '0.2rem 0.4rem' }}></button>
+                            <button type="button" onClick={() => listHelper('links').remove(idx, li)} style={{ ...btnDanger, padding: '0.25rem 0.45rem', display: 'inline-flex', alignItems: 'center' }} title="Remove link"><Trash2 size={12} /></button>
                         </div>
                     </div>
                 ))}
@@ -2604,8 +2677,8 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 {(block.data.partners || []).map((p, pi) => (
                     <div key={pi} style={{ ...nestedCard, padding: '0.75rem' }}>
                         <FL label="Brand Name"><input {...inp} type="text" value={p.name || ''} onChange={e => partnerH.change(idx, pi, 'name', e.target.value)} /></FL>
-                        <FL label="Logo Display Text"><input {...inp} type="text" value={p.logo || ''} onChange={e => partnerH.change(idx, pi, 'logo', e.target.value)} placeholder="e.g. BMW, ROLEX" /></FL>
-                        <FL label="Sponsorship Category"><input {...inp} type="text" value={p.category || ''} onChange={e => partnerH.change(idx, pi, 'category', e.target.value)} placeholder="Official Automotive Partner" /></FL>
+                        <FL label="Logo Display Text"><input {...inp} type="text" value={p.logo || ''} onChange={e => partnerH.change(idx, pi, 'logo', e.target.value)} placeholder="e.g. FINPULSE, DATAFORGE" /></FL>
+                        <FL label="Hiring Category"><input {...inp} type="text" value={p.category || ''} onChange={e => partnerH.change(idx, pi, 'category', e.target.value)} placeholder="Fintech Hiring Partner" /></FL>
                         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.4rem' }}>
                             <button type="button" onClick={() => partnerH.remove(idx, pi)} style={btnDanger}>Remove Partner</button>
                         </div>
@@ -2710,13 +2783,13 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             </>);
 
             case 'event_categories': return (<>
-                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Explore Event Categories" /></FL>
-                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="From corporate galas to live music festivals." /></FL>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} placeholder="Explore Workshop Tracks" /></FL>
+                <FL label="Subtitle"><input {...inp} type="text" value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} placeholder="From Full Stack clinics to Data Science demo days." /></FL>
 
                 <FL label="Card Custom Colors">
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
                         <ColorInput label="Card Title Color" value={block.data.card_title_color || '#ffffff'} onChange={val => handleBlockChange(idx, 'card_title_color', val)} />
-                        <ColorInput label="Card Badge Color" value={block.data.card_badge_color || '#b8860b'} onChange={val => handleBlockChange(idx, 'card_badge_color', val)} />
+                        <ColorInput label="Card Badge Color" value={block.data.card_badge_color || '#ff0000'} onChange={val => handleBlockChange(idx, 'card_badge_color', val)} />
                         <ColorInput label="Card Badge Text Color" value={block.data.card_badge_text_color || '#ffffff'} onChange={val => handleBlockChange(idx, 'card_badge_text_color', val)} />
                     </div>
                 </FL>
@@ -2866,18 +2939,18 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 ))}
 
                 <div style={{ padding: '0.5rem 0', borderBottom: '1px solid #333', marginBottom: '1rem', marginTop: '1rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT }}>CARD 2: CRAFT &amp; MATERIALITY</span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT }}>CARD 2: STACK &amp; CAPABILITIES</span>
                 </div>
-                <FL label="Card 2 Title"><input {...inp} type="text" value={block.data.card2_title || 'CRAFT & MATERIALITY'} onChange={e => handleBlockChange(idx, 'card2_title', e.target.value)} /></FL>
+                <FL label="Card 2 Title"><input {...inp} type="text" value={block.data.card2_title || 'STACK & CAPABILITIES'} onChange={e => handleBlockChange(idx, 'card2_title', e.target.value)} /></FL>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                    <span style={{ fontSize: '0.7rem', color: TEXT_MUTED }}>Material Pills</span>
-                    <button type="button" onClick={() => listHelper('materials').add(idx, { icon: 'Sparkles', title: 'Timber', sub: 'Cedar' })} style={btnSmall}>+ Add Material</button>
+                    <span style={{ fontSize: '0.7rem', color: TEXT_MUTED }}>Capability Pills</span>
+                    <button type="button" onClick={() => listHelper('materials').add(idx, { icon: 'Sparkles', title: 'APIs', sub: 'REST & GraphQL' })} style={btnSmall}>+ Add Item</button>
                 </div>
                 {(block.data.materials || [
-                    { title: 'Natural Timber', sub: 'Warm Cedar & Mahogany', icon: 'Sparkles' },
-                    { title: 'Botanicals', sub: 'Lush Floral Accents', icon: 'Zap' },
-                    { title: 'Raw Canvas', sub: 'Woven Linen & Vellum', icon: 'Layers' },
-                    { title: 'Fine Metals', sub: 'Polished Brass & Copper', icon: 'Crown' }
+                    { title: 'Clean Code', sub: 'TypeScript & Python', icon: 'Sparkles' },
+                    { title: 'Live Labs', sub: 'Real GitHub PRs', icon: 'Zap' },
+                    { title: 'SQL Mastery', sub: 'Indexing & Tuning', icon: 'Layers' },
+                    { title: 'Mentorship', sub: '1-on-1 Code Reviews', icon: 'Crown' }
                 ]).map((mat, mi) => (
                     <div key={mi} style={{ ...nestedCard, padding: '0.5rem', marginBottom: '0.4rem' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.4rem' }}>
@@ -3281,6 +3354,71 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 <FL label="Thank You Message"><input {...inp} type="text" value={block.data.thankyou_title || ''} onChange={e => handleBlockChange(idx, 'thankyou_title', e.target.value)} /></FL>
             </>);
 
+            case 'lms_hero_portal': return (<>
+                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="CODE2WORK LMS • COHORT 2026" /></FL>
+                <FL label="Headline"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '60px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                <FL label="Value Highlights (one per line)">
+                    <textarea
+                        {...inp}
+                        style={{ ...inp.style, minHeight: '72px' }}
+                        value={(block.data.bullets || []).join('\n')}
+                        onChange={e => handleBlockChange(idx, 'bullets', e.target.value.split('\n'))}
+                        placeholder="Interactive Lesson Player&#10;Mentor Code Reviews&#10;Verified Certificates"
+                    />
+                </FL>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Primary CTA Text"><input {...inp} type="text" value={block.data.primary_cta_text || ''} onChange={e => handleBlockChange(idx, 'primary_cta_text', e.target.value)} /></FL>
+                    <FL label="Primary CTA Action">
+                        <select {...inp} value={block.data.primary_cta_action || 'link'} onChange={e => handleBlockChange(idx, 'primary_cta_action', e.target.value)}>
+                            <option value="link">Navigate to URL</option>
+                            <option value="enroll_modal">Open Course Enroll Modal</option>
+                        </select>
+                    </FL>
+                </div>
+                {block.data.primary_cta_action !== 'enroll_modal' && (
+                    <FL label="Primary CTA URL"><input {...inp} type="text" value={block.data.primary_cta_url || ''} onChange={e => handleBlockChange(idx, 'primary_cta_url', e.target.value)} placeholder="/programs" /></FL>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Secondary CTA Text"><input {...inp} type="text" value={block.data.secondary_cta_text || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_text', e.target.value)} /></FL>
+                    <FL label="Secondary CTA URL"><input {...inp} type="text" value={block.data.secondary_cta_url || ''} onChange={e => handleBlockChange(idx, 'secondary_cta_url', e.target.value)} placeholder="/login" /></FL>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label="Preview Card Course Slug (Optional)"><input {...inp} type="text" value={block.data.preview_course_slug || ''} onChange={e => handleBlockChange(idx, 'preview_course_slug', e.target.value)} placeholder="Auto first course" /></FL>
+                    <FL label="Preview Card Title Override"><input {...inp} type="text" value={block.data.preview_title || ''} onChange={e => handleBlockChange(idx, 'preview_title', e.target.value)} /></FL>
+                </div>
+                <FL label="Preview Card Enroll Button Text"><input {...inp} type="text" value={block.data.preview_cta_text || ''} onChange={e => handleBlockChange(idx, 'preview_cta_text', e.target.value)} /></FL>
+            </>);
+
+            case 'lms_student_journey': return (<>
+                <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="HOW THE LMS WORKS" /></FL>
+                <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
+                <FL label="Subtitle"><textarea {...inp} style={{ ...inp.style, minHeight: '55px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
+                {(block.data.steps || []).map((st, si) => (
+                    <div key={si} style={nestedCard}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="Step #"><input {...inp} type="text" value={st.step || ''} onChange={e => listHelper('steps').change(idx, si, 'step', e.target.value)} /></FL>
+                            <FL label="Phase Badge"><input {...inp} type="text" value={st.badge || ''} onChange={e => listHelper('steps').change(idx, si, 'badge', e.target.value)} /></FL>
+                            <FL label="Step Title"><input {...inp} type="text" value={st.title || ''} onChange={e => listHelper('steps').change(idx, si, 'title', e.target.value)} /></FL>
+                        </div>
+                        <FL label="Step Summary"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={st.summary || ''} onChange={e => listHelper('steps').change(idx, si, 'summary', e.target.value)} /></FL>
+                        <FL label="Highlights (comma separated)"><input {...inp} type="text" value={st.highlights || ''} onChange={e => listHelper('steps').change(idx, si, 'highlights', e.target.value)} /></FL>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
+                            <FL label="CTA Label"><input {...inp} type="text" value={st.cta_text || ''} onChange={e => listHelper('steps').change(idx, si, 'cta_text', e.target.value)} /></FL>
+                            <FL label="CTA Mode">
+                                <select {...inp} value={st.cta_action || 'link'} onChange={e => listHelper('steps').change(idx, si, 'cta_action', e.target.value)}>
+                                    <option value="link">Link URL</option>
+                                    <option value="enroll_modal">Enroll Modal</option>
+                                </select>
+                            </FL>
+                            <FL label="CTA URL"><input {...inp} type="text" value={st.cta_url || ''} onChange={e => listHelper('steps').change(idx, si, 'cta_url', e.target.value)} /></FL>
+                        </div>
+                        <button type="button" onClick={() => listHelper('steps').remove(idx, si)} style={btnDanger}>Remove Step</button>
+                    </div>
+                ))}
+                <button type="button" onClick={() => listHelper('steps').add(idx, { step: `0${(block.data.steps || []).length + 1}`, badge: 'New Phase', title: 'New LMS Milestone', summary: 'Describe this stage in the student journey.', highlights: 'Milestone checklist item', cta_text: 'Learn More', cta_url: '/programs' })} style={btnSmall}>+ Add Journey Step</button>
+            </>);
+
             case 'lms_courses_grid': return (<>
                 <FL label="Eyebrow Badge"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="LIVE COHORT TRACKS" /></FL>
                 <FL label="Section Title"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
@@ -3289,6 +3427,9 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     <FL label="Max Courses"><input {...inp} type="number" min="1" max="12" value={block.data.limit || 4} onChange={e => handleBlockChange(idx, 'limit', parseInt(e.target.value, 10) || 4)} /></FL>
                     <FL label="Category Filter"><input {...inp} type="text" value={block.data.category_filter || ''} onChange={e => handleBlockChange(idx, 'category_filter', e.target.value)} placeholder="All or e.g. Data Science" /></FL>
                 </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.76rem', color: '#ccc', marginTop: '0.35rem' }}>
+                    <input type="checkbox" checked={block.data.show_filters !== false} onChange={e => handleBlockChange(idx, 'show_filters', e.target.checked)} /> Show Live Category Filter Pills
+                </label>
             </>);
 
             case 'lms_learning_tracks': return (<>
@@ -3388,8 +3529,11 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 <FL label="Badge Text"><input {...inp} type="text" value={block.data.badge || ''} onChange={e => handleBlockChange(idx, 'badge', e.target.value)} placeholder="CURRICULUM SYLLABUS" /></FL>
                 <FL label="Title Override (Leave blank for Course Title)"><input {...inp} type="text" value={block.data.title || ''} onChange={e => handleBlockChange(idx, 'title', e.target.value)} /></FL>
                 <FL label="Description Override"><textarea {...inp} style={{ ...inp.style, minHeight: '50px' }} value={block.data.subtitle || ''} onChange={e => handleBlockChange(idx, 'subtitle', e.target.value)} /></FL>
-                <FL label="Specific Course Slug (Blank = Auto / Show All)">
-                    <input {...inp} type="text" value={block.data.course_slug || ''} onChange={e => handleBlockChange(idx, 'course_slug', e.target.value)} placeholder="e.g. full-stack-development or data-science" />
+                <FL label="Specific Course Program (Blank = Auto / Show All)">
+                    <select {...inp} value={block.data.course_slug || ''} onChange={e => handleBlockChange(idx, 'course_slug', e.target.value)}>
+                        <option value="">Auto-show all published LMS courses</option>
+                        {courses.map(c => <option key={c.id} value={c.slug}>{c.title} ({c.slug})</option>)}
+                    </select>
                 </FL>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                     <FL label="Primary CTA Text"><input {...inp} type="text" value={block.data.cta_text || ''} onChange={e => handleBlockChange(idx, 'cta_text', e.target.value)} /></FL>
@@ -3431,7 +3575,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             <FL label="Text Alignment">
                 <div style={{ display: 'flex', gap: '4px' }}>
                     {['left', 'center', 'right'].map(a => (
-                        <button key={a} type="button" onClick={() => handleStyleChange(idx, 'align', a)} style={{ flex: 1, padding: '0.35rem', fontSize: '0.7rem', textTransform: 'capitalize', border: `1px solid ${s.align === a ? ACCENT : '#333'}`, borderRadius: '3px', background: s.align === a ? ACCENT : 'transparent', color: s.align === a ? '#111' : '#aaa', cursor: 'pointer' }}>
+                        <button key={a} type="button" onClick={() => handleStyleChange(idx, 'align', a)} style={{ flex: 1, padding: '0.35rem', fontSize: '0.7rem', textTransform: 'capitalize', border: `1px solid ${s.align === a ? ACCENT : '#333'}`, borderRadius: '3px', background: s.align === a ? ACCENT : 'transparent', color: s.align === a ? 'var(--btn-primary-text, #ffffff)' : '#aaa', cursor: 'pointer' }}>
                             {a}
                         </button>
                     ))}
@@ -3446,8 +3590,8 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             <FL label="Typography Font Family">
                 <select {...inp} value={s.font_family || 'inherit'} onChange={e => handleStyleChange(idx, 'font_family', e.target.value)}>
                     <option value="inherit">Inherit System Font</option>
-                    <option value="sans">Modern Sans-Serif (Inter / Roboto)</option>
-                    <option value="serif">Luxury Serif (Playfair Display)</option>
+                    <option value="sans">Modern Sans-Serif (Inter / Plus Jakarta Sans)</option>
+                    <option value="serif">Editorial Serif (Playfair Display)</option>
                     <option value="mono">Technical Monospace (JetBrains Mono)</option>
                 </select>
             </FL>
@@ -3455,9 +3599,10 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             <FL label="Background Gradient Overlay">
                 <select {...inp} value={s.bg_gradient || ''} onChange={e => handleStyleChange(idx, 'bg_gradient', e.target.value)}>
                     <option value="">None (Solid Color / Image)</option>
-                    <option value="linear-gradient(135deg, #121210 0%, #1a1a18 100%)">Dark Onyx Gradient</option>
-                    <option value="linear-gradient(135deg, rgba(197,168,128,0.15) 0%, rgba(18,18,16,0.95) 100%)">Gold Luxury Shimmer</option>
-                    <option value="linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(18,18,16,1) 100%)">Midnight Fade</option>
+                    <option value="linear-gradient(135deg, #0b1120 0%, #1e293b 100%)">Dark Obsidian Slate Gradient</option>
+                    <option value="linear-gradient(135deg, rgba(255,0,0,0.14) 0%, rgba(15,23,42,0.96) 100%)">Theme Accent Spotlight (Dark)</option>
+                    <option value="linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)">Soft Surface Gradient (Light)</option>
+                    <option value="linear-gradient(180deg, rgba(2,6,23,0.88) 0%, rgba(15,23,42,1) 100%)">Midnight Fade</option>
                 </select>
             </FL>
 
@@ -3466,6 +3611,11 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 value={s.bg_image || ''}
                 onChange={val => handleStyleChange(idx, 'bg_image', val)}
             />
+            {s.bg_image && (
+                <p style={{ fontSize: '0.66rem', color: TEXT_MUTED, marginTop: '-0.45rem', marginBottom: '0.85rem', lineHeight: 1.4 }}>
+                    Background image layers beneath your selected dark scrim or translucent gradient automatically.
+                </p>
+            )}
 
             {s.bg_image && (<>
                 <FL label="Background Position">
@@ -3512,6 +3662,18 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     </FL>
                 </div>
 
+                <FL label={`Background Image Opacity (${s.bg_image_opacity !== undefined && s.bg_image_opacity !== '' ? (Number(s.bg_image_opacity) > 1 ? s.bg_image_opacity : Math.round(Number(s.bg_image_opacity) * 100)) : 100}%)`}>
+                    <input
+                        type="range"
+                        min="10"
+                        max="100"
+                        step="5"
+                        value={s.bg_image_opacity !== undefined && s.bg_image_opacity !== '' ? (Number(s.bg_image_opacity) > 1 ? s.bg_image_opacity : Math.round(Number(s.bg_image_opacity) * 100)) : 100}
+                        onChange={e => handleStyleChange(idx, 'bg_image_opacity', parseInt(e.target.value, 10))}
+                        style={{ width: '100%', accentColor: ACCENT }}
+                    />
+                </FL>
+
                 <FL label="Background Attachment">
                     <select {...inp} value={s.bg_attachment || 'scroll'} onChange={e => handleStyleChange(idx, 'bg_attachment', e.target.value)}>
                         <option value="scroll">Scroll with Page</option>
@@ -3519,6 +3681,66 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     </select>
                 </FL>
             </>)}
+
+            {/* Elementor-Style Section Background Overlay */}
+            <div style={{ margin: '1rem 0', padding: '0.85rem', borderRadius: '8px', border: '1px solid #2e2e2a', background: 'rgba(255,255,255,0.02)' }}>
+                <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: ACCENT, marginBottom: '0.75rem' }}>
+                    Background Overlay (Color / Image / Blend)
+                </div>
+                <ColorInput label="Overlay Color" value={s.bg_overlay_color} defaultValue="transparent" onChange={val => handleStyleChange(idx, 'bg_overlay_color', val)} />
+                <ImagePickerInput
+                    label="Overlay Pattern / Image (Optional)"
+                    value={s.bg_overlay_image || ''}
+                    onChange={val => handleStyleChange(idx, 'bg_overlay_image', val)}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <FL label={`Overlay Opacity (${s.bg_overlay_opacity !== undefined && s.bg_overlay_opacity !== '' ? (Number(s.bg_overlay_opacity) > 1 ? s.bg_overlay_opacity : Math.round(Number(s.bg_overlay_opacity) * 100)) : (s.bg_image ? 62 : 0)}%)`}>
+                        <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="5"
+                            value={s.bg_overlay_opacity !== undefined && s.bg_overlay_opacity !== '' ? (Number(s.bg_overlay_opacity) > 1 ? s.bg_overlay_opacity : Math.round(Number(s.bg_overlay_opacity) * 100)) : (s.bg_image ? 62 : 0)}
+                            onChange={e => handleStyleChange(idx, 'bg_overlay_opacity', parseInt(e.target.value, 10))}
+                            style={{ width: '100%', accentColor: ACCENT }}
+                        />
+                    </FL>
+                    <FL label="Blend Mode">
+                        <select {...inp} value={s.bg_overlay_blend || 'normal'} onChange={e => handleStyleChange(idx, 'bg_overlay_blend', e.target.value)}>
+                            <option value="normal">Normal</option>
+                            <option value="multiply">Multiply</option>
+                            <option value="screen">Screen</option>
+                            <option value="overlay">Overlay</option>
+                            <option value="darken">Darken</option>
+                            <option value="soft-light">Soft Light</option>
+                        </select>
+                    </FL>
+                </div>
+            </div>
+
+            {/* Widget-Wide Heading, Card & Button Style Overrides */}
+            <div style={{ margin: '1rem 0', padding: '0.85rem', borderRadius: '8px', border: '1px solid #2e2e2a', background: 'rgba(255,255,255,0.02)' }}>
+                <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: ACCENT, marginBottom: '0.75rem' }}>
+                    Widget Button &amp; Surface Styles
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <ColorInput label="Heading Override" value={s.heading_color} defaultValue="inherit" onChange={val => handleStyleChange(idx, 'heading_color', val)} />
+                    <ColorInput label="Card Fill Override" value={s.card_bg_color} defaultValue="transparent" onChange={val => handleStyleChange(idx, 'card_bg_color', val)} />
+                    <ColorInput label="Button Bg Override" value={s.btn_bg_color} defaultValue="transparent" onChange={val => handleStyleChange(idx, 'btn_bg_color', val)} />
+                    <ColorInput label="Button Text Override" value={s.btn_text_color} defaultValue="inherit" onChange={val => handleStyleChange(idx, 'btn_text_color', val)} />
+                </div>
+                <FL label={`Widget Button Corner Radius (${s.btn_radius !== undefined && s.btn_radius !== '' ? s.btn_radius : 8}px)`}>
+                    <input
+                        type="range"
+                        min="0"
+                        max="36"
+                        step="2"
+                        value={s.btn_radius !== undefined && s.btn_radius !== '' ? parseInt(s.btn_radius, 10) : 8}
+                        onChange={e => handleStyleChange(idx, 'btn_radius', parseInt(e.target.value, 10))}
+                        style={{ width: '100%', accentColor: ACCENT }}
+                    />
+                </FL>
+            </div>
 
             <FL label="Section Video Background URL (.mp4 / WebM / YouTube)">
                 <input
@@ -3544,14 +3766,14 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
             </FL>
 
             {s.content_width === 'custom' && (
-                <FL label={`Custom Max Width (${s.custom_width || 1200}px)`}>
+                <FL label={`Custom Max Width (${parseInt(s.custom_width || 1200, 10) || 1200}px)`}>
                     <input
                         type="range"
                         min="600"
                         max="1800"
                         step="20"
-                        value={s.custom_width || 1200}
-                        onChange={e => handleStyleChange(idx, 'custom_width', parseInt(e.target.value))}
+                        value={parseInt(s.custom_width || 1200, 10) || 1200}
+                        onChange={e => handleStyleChange(idx, 'custom_width', parseInt(e.target.value, 10))}
                         style={{ width: '100%', accentColor: ACCENT }}
                     />
                 </FL>
@@ -3598,7 +3820,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                     border: `1px solid ${s.vertical_align === val ? ACCENT : '#333'}`,
                                     borderRadius: '3px',
                                     background: s.vertical_align === val ? ACCENT : 'transparent',
-                                    color: s.vertical_align === val ? '#111' : '#aaa',
+                                    color: s.vertical_align === val ? 'var(--btn-primary-text, #ffffff)' : '#aaa',
                                     cursor: 'pointer'
                                 }}
                             >
@@ -3654,9 +3876,51 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     <option value="subtle">Subtle Soft Shadow</option>
                     <option value="deep">Deep Ambient Shadow</option>
                     <option value="glass">Glassmorphism Blur Shadow</option>
-                    <option value="glow">Gold Glow Effect</option>
+                    <option value="glow">Theme Accent Glow</option>
                 </select>
             </FL>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                <FL label="Hover Transition">
+                    <select {...inp} value={s.hover_effect || 'none'} onChange={e => handleStyleChange(idx, 'hover_effect', e.target.value)}>
+                        <option value="none">None</option>
+                        <option value="lift">Elevate Lift</option>
+                        <option value="glow">Accent Glow</option>
+                        <option value="scale">Subtle Zoom (1.012x)</option>
+                    </select>
+                </FL>
+                <FL label="Overflow Handling">
+                    <select {...inp} value={s.overflow || 'hidden'} onChange={e => handleStyleChange(idx, 'overflow', e.target.value)}>
+                        <option value="hidden">Hidden (Clipped)</option>
+                        <option value="visible">Visible</option>
+                    </select>
+                </FL>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                <FL label={`Opacity (${s.opacity !== undefined && s.opacity !== '' ? (Number(s.opacity) > 1 ? s.opacity : Math.round(Number(s.opacity) * 100)) : 100}%)`}>
+                    <input
+                        type="range"
+                        min="10"
+                        max="100"
+                        step="5"
+                        value={s.opacity !== undefined && s.opacity !== '' ? (Number(s.opacity) > 1 ? s.opacity : Math.round(Number(s.opacity) * 100)) : 100}
+                        onChange={e => handleStyleChange(idx, 'opacity', parseInt(e.target.value, 10))}
+                        style={{ width: '100%', accentColor: ACCENT }}
+                    />
+                </FL>
+                <FL label={`Backdrop Blur (${parseInt(s.backdrop_blur || 0, 10) || 0}px)`}>
+                    <input
+                        type="range"
+                        min="0"
+                        max="24"
+                        step="2"
+                        value={parseInt(s.backdrop_blur || 0, 10) || 0}
+                        onChange={e => handleStyleChange(idx, 'backdrop_blur', parseInt(e.target.value, 10))}
+                        style={{ width: '100%', accentColor: ACCENT }}
+                    />
+                </FL>
+            </div>
 
             <UnitInput
                 label="Top Padding"
@@ -3741,17 +4005,6 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 </div>
             </FL>
 
-            <FL label="Responsive — Hide On">
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    {[['hide_desktop', 'Desktop'], ['hide_tablet', 'Tablet'], ['hide_mobile', 'Mobile']].map(([key, label]) => (
-                        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.7rem', color: s[key] ? ACCENT : '#777', cursor: 'pointer', padding: '0.3rem 0.65rem', border: `1px solid ${s[key] ? ACCENT : '#333'}`, borderRadius: '4px', userSelect: 'none' }}>
-                            <input type="checkbox" checked={!!s[key]} onChange={e => handleStyleChange(idx, key, e.target.checked)} style={{ accentColor: ACCENT, width: '11px', height: '11px' }} />
-                            {label}
-                        </label>
-                    ))}
-                </div>
-            </FL>
-
         </>);
     };
 
@@ -3824,7 +4077,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', cursor: 'pointer', fontSize: '0.75rem', color: '#ccc' }}>
                         <input
                             type="checkbox"
-                            checked={!!a[key]}
+                            checked={Boolean(a[key] || block.data?.styles?.[key])}
                             onChange={e => handleAdvancedChange(idx, key, e.target.checked)}
                             style={{ accentColor: ACCENT }}
                         />
@@ -3985,7 +4238,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
 
                 {/* Top Bar */}
-                <div style={{ height: '56px', backgroundColor: '#1a1a18', borderBottom: '1px solid #2e2e2a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 1.25rem', position: 'sticky', top: 0, zIndex: 200, gap: '1rem' }}>
+                <div style={{ minHeight: '56px', backgroundColor: '#1a1a18', borderBottom: '1px solid #2e2e2a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', padding: '0.45rem 1.15rem', position: 'sticky', top: 0, zIndex: 200, gap: '0.75rem' }}>
 
                     {/* Left: back + page name */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0 }}>
@@ -4038,7 +4291,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                             return (
                                 <button key={key} type="button" onClick={() => setViewportSize(key)}
                                     title={label}
-                                    style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: `5px ${active ? '10px' : '7px'}`, border: 'none', cursor: 'pointer', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 500, transition: 'all 0.2s', background: active ? ACCENT : 'transparent', color: active ? '#111' : TEXT_MUTED }}>
+                                    style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: `5px ${active ? '10px' : '7px'}`, border: 'none', cursor: 'pointer', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 600, transition: 'all 0.2s', background: active ? ACCENT : 'transparent', color: active ? 'var(--btn-primary-text, #ffffff)' : TEXT_MUTED }}>
                                     <Ico size={15} />
                                     {active && <span>{label}</span>}
                                 </button>
@@ -4687,7 +4940,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                     </div>
 
                     {/*    RIGHT CANVAS    */}
-                    <div style={{ flexGrow: 1, backgroundColor: '#0e0e0c', overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0', position: 'relative' }}>
+                    <div style={{ flex: '1 1 0%', minWidth: 0, backgroundColor: '#0e0e0c', overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0', position: 'relative' }}>
 
                         {/* Canvas toolbar hint */}
                         <div style={{ width: '100%', padding: '0.5rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(14,14,12,0.9)', borderBottom: '1px solid #1e1e1c', position: 'sticky', top: 0, zIndex: 10 }}>
@@ -4714,7 +4967,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
                         {/* Device frame */}
                         <div style={{ padding: viewportSize !== 'desktop' ? '1.5rem' : '0', width: '100%', display: 'flex', justifyContent: 'center', flexGrow: 1 }}>
-                            <div style={{
+                            <div className={`c2w-preview-frame c2w-preview-${viewportSize}`} style={{
                                 width: getViewportWidth(),
                                 transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
                                 backgroundColor: 'var(--bg-primary, #f8fafc)',
@@ -4776,7 +5029,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                                 position: 'absolute',
                                                 inset: 0,
                                                 backgroundColor: 'rgba(18, 18, 16, 0.4)',
-                                                border: '1.5px dashed var(--accent-gold, #b8860b)',
+                                                border: '1.5px dashed var(--accent-gold, #ff0000)',
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
@@ -4808,7 +5061,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
                                             {/* Selection label */}
                                             {isSelected && (
-                                                <div style={{ position: 'absolute', top: 0, left: 0, background: ACCENT, color: '#111', fontSize: '0.58rem', padding: '0.2rem 0.6rem', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.06em', zIndex: 5, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                <div style={{ position: 'absolute', top: 0, left: 0, background: ACCENT, color: 'var(--btn-primary-text, #ffffff)', fontSize: '0.58rem', padding: '0.2rem 0.6rem', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.06em', zIndex: 5, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                                                     {IcoW && <IcoW size={10} />}
                                                     {meta.label}
                                                 </div>
@@ -5044,7 +5297,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                                 position: 'absolute',
                                                 inset: 0,
                                                 backgroundColor: 'rgba(18, 18, 16, 0.4)',
-                                                border: '1.5px dashed var(--accent-gold, #b8860b)',
+                                                border: '1.5px dashed var(--accent-gold, #ff0000)',
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',

@@ -52,6 +52,9 @@ export default function CourseForm({
         instructor_id: course?.instructor_id ? String(course.instructor_id) : '',
         instructor_name: course?.instructor_name || (instructors[0]?.name || 'CODE2WORK Faculty'),
         total_lessons: course?.total_lessons || 24,
+        price: course?.price ?? 29999,
+        discount_price: course?.discount_price ?? '',
+        is_free: Boolean(course?.is_free),
         thumbnail: course?.thumbnail || '',
         modules: Array.isArray(course?.modules) ? course.modules : [],
         status: course?.status || 'published',
@@ -206,7 +209,7 @@ export default function CourseForm({
                 </p>
             </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 2fr) minmax(280px, 1fr)', gap: '1.5rem', alignItems: 'start' }}>
+            <form onSubmit={handleSubmit} className="c2w-editor-split" style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 2fr) minmax(280px, 1fr)', gap: '1.5rem', alignItems: 'start' }}>
                 {/* Main Course Details & Syllabus */}
                 <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.5rem', display: 'grid', gap: '1rem' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -437,6 +440,51 @@ export default function CourseForm({
                                     <option value="draft">Draft</option>
                                 </select>
                             </div>
+                        </div>
+
+                        {/* Course Tuition / Gateway Pricing */}
+                        <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.9rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+                                <label style={{ ...labelStyle, margin: 0 }}>Tuition Pricing (Checkout)</label>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer', color: 'var(--text-primary)' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean(form.data.is_free)}
+                                        onChange={e => form.setData('is_free', e.target.checked)}
+                                    />
+                                    Free Course
+                                </label>
+                            </div>
+                            {!form.data.is_free && (
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                    <div>
+                                        <label style={labelStyle}>Regular Fee</label>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            step="0.01"
+                                            value={form.data.price}
+                                            onChange={e => form.setData('price', e.target.value)}
+                                            style={inputStyle}
+                                            placeholder="29999"
+                                        />
+                                        {form.errors.price && <p style={{ color: '#ef4444', fontSize: '0.75rem', margin: '0.2rem 0 0' }}>{form.errors.price}</p>}
+                                    </div>
+                                    <div>
+                                        <label style={labelStyle}>Discount Fee (Optional)</label>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            step="0.01"
+                                            value={form.data.discount_price}
+                                            onChange={e => form.setData('discount_price', e.target.value)}
+                                            style={inputStyle}
+                                            placeholder="24999"
+                                        />
+                                        {form.errors.discount_price && <p style={{ color: '#ef4444', fontSize: '0.75rem', margin: '0.2rem 0 0' }}>{form.errors.discount_price}</p>}
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div>

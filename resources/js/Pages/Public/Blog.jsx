@@ -133,7 +133,7 @@ export default function Blog({ page, posts, featuredPost = null, categories = []
                             href={`/blog/${featuredPost.slug}`}
                             style={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
                                 background: 'var(--bg-card)',
                                 border: '1px solid var(--border-color)',
                                 borderRadius: '18px',
@@ -212,7 +212,7 @@ export default function Blog({ page, posts, featuredPost = null, categories = []
                             <p style={{ color: 'var(--text-secondary)' }}>Try clearing your search or selecting another category.</p>
                         </div>
                     ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.75rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1.75rem' }}>
                             {postList.map(post => {
                                 const tags = splitTags(post.tags);
                                 const pubDate = formatPublishedDate(post.published_at);

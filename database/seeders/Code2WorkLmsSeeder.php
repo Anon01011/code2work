@@ -17,6 +17,7 @@ use App\Models\Instructor;
 use App\Models\LearningMaterial;
 use App\Models\LessonProgress;
 use App\Models\MaterialProgress;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
@@ -181,6 +182,9 @@ class Code2WorkLmsSeeder extends Seeder
                 'category' => $fsCategory->name,
                 'level' => 'Beginner to Job-Ready',
                 'duration' => '24 Weeks',
+                'price' => 29999.00,
+                'discount_price' => 24999.00,
+                'is_free' => false,
                 'description' => 'Master HTML, CSS, JavaScript, TypeScript, React, Node.js, Java/Spring, SQL, and Docker while shipping production applications.',
                 'instructor_id' => $rohanInstructor->id,
                 'instructor_name' => $rohanInstructor->name,
@@ -206,6 +210,9 @@ class Code2WorkLmsSeeder extends Seeder
                 'category' => $dsCategory->name,
                 'level' => 'Intermediate / Career Track',
                 'duration' => '20 Weeks',
+                'price' => 34999.00,
+                'discount_price' => 29999.00,
+                'is_free' => false,
                 'description' => 'Build statistical intuition, Python ETL pipelines, SQL data marts, machine learning models, and deployed FastAPI inference endpoints.',
                 'instructor_id' => $mayaInstructor->id,
                 'instructor_name' => $mayaInstructor->name,
@@ -231,6 +238,9 @@ class Code2WorkLmsSeeder extends Seeder
                 'category' => $dbCategory->name,
                 'level' => 'Foundational',
                 'duration' => '8 Weeks',
+                'price' => 9999.00,
+                'discount_price' => null,
+                'is_free' => false,
                 'description' => 'Deep dive into relational modeling, indexing strategies, complex joins, transactions, and API performance tuning.',
                 'instructor_id' => $danielInstructor->id,
                 'instructor_name' => $danielInstructor->name,
@@ -249,6 +259,9 @@ class Code2WorkLmsSeeder extends Seeder
                 'category' => $archCategory->name,
                 'level' => 'Intermediate / Job-Ready',
                 'duration' => '16 Weeks',
+                'price' => 24999.00,
+                'discount_price' => null,
+                'is_free' => false,
                 'description' => 'Architect resilient Spring Boot 3 microservices, containerized Docker workflows, Kafka event streams, and automated CI/CD pipelines.',
                 'instructor_id' => $priyaInstructor->id,
                 'instructor_name' => $priyaInstructor->name,
@@ -977,5 +990,69 @@ class Code2WorkLmsSeeder extends Seeder
         foreach ($workshops as $w) {
             Event::updateOrCreate(['slug' => $w['slug']], $w);
         }
+
+        // ── 9. Sample Course Payments (Verified + Pending Offline Demo) ────────
+        $adminVerifier = User::where('is_admin', true)->first();
+        $fsEnrollment = Enrollment::where('user_id', $student->id)
+            ->where('course_id', $fsCourse->id)
+            ->first();
+        $sqlEnrollment = Enrollment::where('user_id', $student->id)
+            ->where('course_id', $sqlCourse->id)
+            ->first();
+
+        Payment::updateOrCreate(
+            ['receipt_number' => 'C2W-PAY-2026-1001'],
+            [
+                'user_id' => $student->id,
+                'course_id' => $fsCourse->id,
+                'enrollment_id' => $fsEnrollment?->id,
+                'gateway' => 'razorpay',
+                'payment_method_label' => 'Razorpay Online Checkout',
+                'amount' => 24999.00,
+                'currency' => 'INR',
+                'status' => 'paid',
+                'gateway_order_id' => 'order_C2WDemoFS1001',
+                'gateway_payment_id' => 'pay_C2WDemoFS1001',
+                'paid_at' => now()->subWeeks(10),
+                'verified_by' => $adminVerifier?->id,
+                'verified_at' => now()->subWeeks(10),
+                'admin_notes' => 'Online Razorpay cohort tuition verification completed.',
+            ]
+        );
+
+        Payment::updateOrCreate(
+            ['receipt_number' => 'C2W-PAY-2026-1002'],
+            [
+                'user_id' => $student->id,
+                'course_id' => $sqlCourse->id,
+                'enrollment_id' => $sqlEnrollment?->id,
+                'gateway' => 'offline',
+                'payment_method_label' => 'Bank Transfer (NEFT)',
+                'amount' => 9999.00,
+                'currency' => 'INR',
+                'status' => 'paid',
+                'offline_reference' => 'UTR409281726354',
+                'paid_at' => now()->subWeeks(6),
+                'verified_by' => $adminVerifier?->id,
+                'verified_at' => now()->subWeeks(6),
+                'admin_notes' => 'Verified against HDFC cohort ledger.',
+            ]
+        );
+
+        Payment::updateOrCreate(
+            ['receipt_number' => 'C2W-PAY-2026-1003'],
+            [
+                'user_id' => $student->id,
+                'course_id' => $dsCourse->id,
+                'enrollment_id' => null,
+                'gateway' => 'offline',
+                'payment_method_label' => 'UPI Transfer',
+                'amount' => 29999.00,
+                'currency' => 'INR',
+                'status' => 'pending_verification',
+                'offline_reference' => 'UPI618293045112',
+                'offline_notes' => 'Awaiting admin bank statement confirmation for Applied AI Cohort.',
+            ]
+        );
     }
 }

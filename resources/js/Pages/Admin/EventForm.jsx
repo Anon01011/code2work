@@ -268,7 +268,7 @@ export default function EventForm({ event, isEdit }) {
                                             {/* Type badge + URL edit row */}
                                             <div style={{ padding: '0.6rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
-                                                    <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '0.15rem 0.45rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.05em', background: isVideo ? 'rgba(220,38,38,0.12)' : 'rgba(184,134,11,0.12)', color: isVideo ? '#dc2626' : '#b8860b', border: isVideo ? '1px solid #dc2626' : '1px solid #b8860b' }}>
+                                                    <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '0.15rem 0.45rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.05em', background: isVideo ? 'rgba(220,38,38,0.12)' : 'var(--accent-gold-subtle)', color: isVideo ? '#dc2626' : 'var(--accent-gold)', border: isVideo ? '1px solid #dc2626' : '1px solid var(--accent-gold)' }}>
                                                         {isVideo ? '▶ Video' : '🖼 Image'}
                                                     </span>
                                                     <button type="button" onClick={() => handleRemoveGalleryImage(gIdx)} style={{ background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.3)', color: '#dc2626', fontSize: '0.7rem', cursor: 'pointer', fontWeight: 700, borderRadius: '6px', padding: '0.2rem 0.55rem' }}>

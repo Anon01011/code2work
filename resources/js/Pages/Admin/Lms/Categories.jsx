@@ -88,7 +88,7 @@ export default function Categories({ categories = [] }) {
                 </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(290px, 380px) 1fr', gap: '1.4rem', alignItems: 'start' }}>
+            <div className="c2w-admin-split">
                 <form onSubmit={handleSubmit} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.35rem', display: 'grid', gap: '0.95rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>

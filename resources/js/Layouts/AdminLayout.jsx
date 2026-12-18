@@ -5,7 +5,7 @@ import {
     LayoutDashboard, Layers, Menu as MenuIcon, Calendar,
     MessageSquare, Settings as SettingsIcon, ShieldCheck, ExternalLink,
     LogOut, ChevronLeft, ChevronRight, Search, User, BookOpen,
-    GraduationCap, Library, ClipboardCheck, Award, X, UserCheck
+    GraduationCap, Library, ClipboardCheck, Award, X, UserCheck, CreditCard
 } from 'lucide-react';
 
 export default function AdminLayout({ children }) {
@@ -60,6 +60,7 @@ export default function AdminLayout({ children }) {
     const navItems = [
         { label: 'Dashboard',        url: '/admin',                 icon: LayoutDashboard, exact: true },
         { label: 'Students & LMS',   url: '/admin/lms/students',    icon: User },
+        { label: 'Payments',         url: '/admin/lms/payments',    icon: CreditCard },
         { label: 'Courses Manager',  url: '/admin/lms/courses',     icon: GraduationCap },
         { label: 'Instructors',      url: '/admin/lms/instructors', icon: UserCheck },
         { label: 'Course Materials', url: '/admin/lms/materials',   icon: Library },

@@ -29,6 +29,7 @@ export default function EventsList({ events }) {
 
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
                 {events && events.length > 0 ? (
+                    <div style={{ overflowX: 'auto', width: '100%' }}>
                     <table className="admin-table">
                         <thead>
                             <tr>
@@ -98,6 +99,7 @@ export default function EventsList({ events }) {
                             ))}
                         </tbody>
                     </table>
+                    </div>
                 ) : (
                     <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
                         No events found. Click "+ Add New Event" to get started!

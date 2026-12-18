@@ -141,7 +141,7 @@ function SitemapTab({ sitemapExists, sitemapLastMod, sitemapSize, sitemapEntries
                     <Map size={15} style={{ color: 'var(--accent-gold)' }} />
                     <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>URL Preview ({sitemapEntries.length} entries)</span>
                 </div>
-                <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                <div style={{ maxHeight: '400px', overflowY: 'auto', overflowX: 'auto', width: '100%' }}>
                     <table className="admin-table" style={{ fontSize: '0.82rem' }}>
                         <thead>
                             <tr>

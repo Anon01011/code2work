@@ -62,7 +62,7 @@ export default function InstructorForm({ instructor = null }) {
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: isEdit ? 'minmax(320px, 2fr) minmax(260px, 1fr)' : '1fr', gap: '1.5rem', alignItems: 'start', maxWidth: isEdit ? '1200px' : '820px' }}>
+            <div className={isEdit ? 'c2w-editor-split' : undefined} style={{ display: 'grid', gridTemplateColumns: isEdit ? 'minmax(320px, 2fr) minmax(260px, 1fr)' : '1fr', gap: '1.5rem', alignItems: 'start', maxWidth: isEdit ? '1200px' : '820px' }}>
                 <form onSubmit={handleSubmit} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.6rem', display: 'grid', gap: '1rem' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                         <div>

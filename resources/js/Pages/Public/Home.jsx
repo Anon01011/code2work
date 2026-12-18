@@ -3,7 +3,7 @@ import { Head } from '@inertiajs/react';
 import PublicLayout from '@/Layouts/PublicLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
 
-export default function Home({ page, featuredEvents = [], latestPosts = [], courses = [] }) {
+export default function Home({ page, featuredEvents = [], latestPosts = [], courses = [], instructors = [], materials = [], lmsStats = {} }) {
     return (
         <PublicLayout page={page}>
             <Head>
@@ -17,6 +17,9 @@ export default function Home({ page, featuredEvents = [], latestPosts = [], cour
                 featuredEvents={featuredEvents}
                 courses={courses}
                 latestPosts={latestPosts}
+                instructors={instructors}
+                materials={materials}
+                lmsStats={lmsStats}
                 isPublic={true}
             />
         </PublicLayout>

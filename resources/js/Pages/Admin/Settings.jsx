@@ -5,7 +5,7 @@ import MediaPickerModal from '@/Components/MediaPickerModal';
 import {
     Globe, Search, Share2, Mail, BookOpen, Shield,
     Upload, CheckCircle2, AlertTriangle, Eye, EyeOff,
-    Send, RefreshCw, Loader, Sun, Image as ImageIcon, Trash2
+    Send, RefreshCw, Loader, Sun, Image as ImageIcon, Trash2, CreditCard
 } from 'lucide-react';
 
 const ACCENT = 'var(--accent-gold, #ff0000)';
@@ -19,6 +19,7 @@ const THEME_PRESETS = [
 const TABS = [
     { key: 'general', label: 'General', icon: Globe },
     { key: 'theme', label: 'Appearance', icon: Sun },
+    { key: 'payments', label: 'Payments', icon: CreditCard },
     { key: 'seo', label: 'SEO', icon: Search },
     { key: 'social', label: 'Social', icon: Share2 },
     { key: 'email', label: 'Email/SMTP', icon: Mail },
@@ -117,6 +118,17 @@ export default function Settings({ settingsData }) {
         show_youtube_contact: settingsData.show_youtube_contact !== '0' ? '1' : '0',
         show_twitter_footer: settingsData.show_twitter_footer !== '0' ? '1' : '0',
         show_twitter_contact: settingsData.show_twitter_contact !== '0' ? '1' : '0',
+        // Payment Gateways
+        payment_currency: settingsData.payment_currency || 'INR',
+        razorpay_enabled: settingsData.razorpay_enabled === '1' ? '1' : '0',
+        razorpay_mode: settingsData.razorpay_mode || 'test',
+        razorpay_key_id: settingsData.razorpay_key_id || '',
+        razorpay_key_secret: '',
+        razorpay_webhook_secret: '',
+        offline_payment_enabled: settingsData.offline_payment_enabled === '0' ? '0' : '1',
+        offline_payment_title: settingsData.offline_payment_title || 'Offline Bank Transfer / UPI Verification',
+        offline_payment_instructions: settingsData.offline_payment_instructions || 'Transfer course fee via IMPS / NEFT / UPI and submit your Transaction Reference ID & receipt screenshot below. Admissions verifies within 2–12 hours.',
+        offline_require_proof: settingsData.offline_require_proof === '1' ? '1' : '0',
     });
 
 
@@ -351,6 +363,111 @@ export default function Settings({ settingsData }) {
                                 <FL label="H4 Size"><input {...inp} type="text" value={data.h4_size} onChange={e => setData('h4_size', e.target.value)} placeholder="1.25rem" /></FL>
                                 <FL label="H5 Size"><input {...inp} type="text" value={data.h5_size} onChange={e => setData('h5_size', e.target.value)} placeholder="1.1rem" /></FL>
                                 <FL label="H6 Size"><input {...inp} type="text" value={data.h6_size} onChange={e => setData('h6_size', e.target.value)} placeholder="1.0rem" /></FL>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ── PAYMENT GATEWAYS (RAZORPAY & OFFLINE) ── */}
+                    {activeTab === 'payments' && (
+                        <div>
+                            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: ACCENT, marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <CreditCard size={16} /> Course Payment Gateways (Razorpay Online &amp; Offline Manual)
+                            </h3>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', marginBottom: '1.5rem' }}>
+                                Enable Razorpay instant checkout and/or Offline Bank/UPI verification. When enabled, students can enroll and pay directly from any Course page or the Student Portal.
+                            </p>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                                <FL label="Default Checkout Currency" error={errors.payment_currency}>
+                                    <select {...inp} value={data.payment_currency} onChange={e => setData('payment_currency', e.target.value)}>
+                                        <option value="INR">INR (₹ Indian Rupee)</option>
+                                        <option value="USD">USD ($ US Dollar)</option>
+                                        <option value="EUR">EUR (€ Euro)</option>
+                                        <option value="GBP">GBP (£ British Pound)</option>
+                                        <option value="SGD">SGD (S$ Singapore Dollar)</option>
+                                        <option value="AED">AED (United Arab Emirates Dirham)</option>
+                                    </select>
+                                </FL>
+                                <FL label="Razorpay Environment Mode" error={errors.razorpay_mode}>
+                                    <select {...inp} value={data.razorpay_mode} onChange={e => setData('razorpay_mode', e.target.value)}>
+                                        <option value="test">Test / Sandbox (rzp_test_...)</option>
+                                        <option value="live">Live Production (rzp_live_...)</option>
+                                    </select>
+                                </FL>
+                            </div>
+
+                            {/* Razorpay Online Section */}
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.5rem', background: 'var(--bg-secondary)' }}>
+                                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.85rem' }}>
+                                    1. Razorpay Online Payment Gateway
+                                </div>
+                                <ToggleSwitch
+                                    field="razorpay_enabled"
+                                    label="Enable Razorpay Online Checkout"
+                                    hint="Displays 'Pay Online with Razorpay' on paid Course pages & Student Checkout and auto-unlocks enrollment upon cryptographic verification."
+                                />
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+                                    <FL label="Razorpay Key ID" error={errors.razorpay_key_id} hint="Public API key ID from Razorpay Dashboard -> Settings -> API Keys.">
+                                        <input {...inp} type="text" value={data.razorpay_key_id} onChange={e => setData('razorpay_key_id', e.target.value)} placeholder="rzp_test_XXXXXXXXXXXXXX" />
+                                    </FL>
+                                    <FL
+                                        label="Razorpay Key Secret"
+                                        error={errors.razorpay_key_secret}
+                                        hint={settingsData.razorpay_key_secret_configured === '1'
+                                            ? 'Secret already saved on server (never exposed). Leave blank to keep existing secret.'
+                                            : 'Required for server-side Order creation and HMAC-SHA256 verification.'}
+                                    >
+                                        <input
+                                            {...inp}
+                                            type="password"
+                                            value={data.razorpay_key_secret}
+                                            onChange={e => setData('razorpay_key_secret', e.target.value)}
+                                            placeholder={settingsData.razorpay_key_secret_configured === '1' ? '•••••••• (Configured)' : 'Enter Razorpay Key Secret'}
+                                        />
+                                    </FL>
+                                </div>
+                                <FL
+                                    label="Razorpay Webhook Secret (Optional)"
+                                    error={errors.razorpay_webhook_secret}
+                                    hint={`Webhook URL: ${(typeof window !== 'undefined' ? window.location.origin : '')}/payments/razorpay/webhook${settingsData.razorpay_webhook_secret_configured === '1' ? ' (Secret configured — leave blank to keep)' : ''}`}
+                                >
+                                    <input
+                                        {...inp}
+                                        type="password"
+                                        value={data.razorpay_webhook_secret}
+                                        onChange={e => setData('razorpay_webhook_secret', e.target.value)}
+                                        placeholder={settingsData.razorpay_webhook_secret_configured === '1' ? '•••••••• (Configured)' : 'Enter Webhook Signing Secret'}
+                                    />
+                                </FL>
+                            </div>
+
+                            {/* Offline / Manual Verification Gateway */}
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.25rem', background: 'var(--bg-secondary)' }}>
+                                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.85rem' }}>
+                                    2. Offline Payment Gateway (Manual Verification)
+                                </div>
+                                <ToggleSwitch
+                                    field="offline_payment_enabled"
+                                    label="Enable Offline / Bank Transfer Verification"
+                                    hint="Lets students submit Bank / UPI / Cash transaction reference IDs & receipt proofs. Course unlocks after Admin verifies the payment."
+                                />
+                                <FL label="Gateway Display Label" error={errors.offline_payment_title}>
+                                    <input {...inp} type="text" value={data.offline_payment_title} onChange={e => setData('offline_payment_title', e.target.value)} placeholder="Offline Bank Transfer / UPI Verification" />
+                                </FL>
+                                <FL label="Bank / UPI Instructions Shown on Checkout" error={errors.offline_payment_instructions}>
+                                    <textarea
+                                        className="form-control"
+                                        style={{ fontSize: '0.85rem', padding: '0.55rem 0.75rem', minHeight: '85px' }}
+                                        value={data.offline_payment_instructions}
+                                        onChange={e => setData('offline_payment_instructions', e.target.value)}
+                                        placeholder="Bank Name, Account Number, IFSC / SWIFT, UPI ID, and Admissions contact..."
+                                    />
+                                </FL>
+                                <ToggleSwitch
+                                    field="offline_require_proof"
+                                    label="Require Receipt / Screenshot Upload"
+                                    hint="When ON, students must attach a JPG, PNG, WEBP, or PDF payment proof before submitting."
+                                />
                             </div>
                         </div>
                     )}

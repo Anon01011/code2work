@@ -37,6 +37,8 @@ class HandleInertiaRequests extends Middleware
         'mail_from_address',
         'admin_login_key',
         'custom_admin_slug',
+        'razorpay_key_secret',
+        'razorpay_webhook_secret',
     ];
 
     /**

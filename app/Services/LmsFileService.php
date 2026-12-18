@@ -19,18 +19,23 @@ class LmsFileService
         'csv', 'txt', 'md', 'zip', 'json', 'ipynb',
     ];
 
+    public const PROOF_ALLOWED_EXTENSIONS = [
+        'jpg', 'jpeg', 'png', 'webp', 'pdf',
+    ];
+
     /**
      * Persist an uploaded file inside storage/app/private/lms/{folder} using a UUID filename.
      *
      * @return array{file_path: string, file_name: string, file_size: int, mime_type: string}
      */
-    public function storePrivateFile(UploadedFile $file, string $folder): array
+    public function storePrivateFile(UploadedFile $file, string $folder, ?array $allowedExtensions = null): array
     {
         $cleanFolder = trim(preg_replace('/[^a-zA-Z0-9_\-]/', '', $folder), '/') ?: 'misc';
         $rawOriginal = basename($file->getClientOriginalName());
         $ext = strtolower($file->getClientOriginalExtension());
+        $allowList = $allowedExtensions ?? self::ALLOWED_EXTENSIONS;
 
-        if (! in_array($ext, self::ALLOWED_EXTENSIONS, true)) {
+        if (! in_array($ext, $allowList, true)) {
             abort(422, 'Unsupported file type.');
         }
 

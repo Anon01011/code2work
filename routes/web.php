@@ -10,10 +10,12 @@ use App\Http\Controllers\AdminLmsController;
 use App\Http\Controllers\AdminMediaController;
 use App\Http\Controllers\AdminMenuController;
 use App\Http\Controllers\AdminPageController;
+use App\Http\Controllers\AdminPaymentController;
 use App\Http\Controllers\AdminProfileController;
 use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\AdminSeoController;
 use App\Http\Controllers\AdminSettingController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\StudentController;
 use Illuminate\Http\Request;
@@ -73,12 +75,28 @@ Route::post('/events/{slug}/register', [PublicController::class, 'registerEvent'
 Route::get('/sitemap.xml', [AdminSeoController::class, 'serveSitemap'])->name('sitemap');
 Route::get('/robots.txt', [AdminSeoController::class, 'getRobots'])->name('robots');
 
+// Razorpay signed webhook receiver (server-to-server)
+Route::post('/payments/razorpay/webhook', [PaymentController::class, 'razorpayWebhook'])
+    ->name('payments.razorpay.webhook');
+
+// Public checkout deep-link -> auth middleware stores intended checkout URL if guest needs to login/register first
+Route::middleware(['auth'])->get('/checkout/course/{slug}', [PaymentController::class, 'checkoutBySlug'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->name('checkout.course');
+
 // ─── Student Portal Routes (Protected by Auth) ───────────────────────────────
 Route::middleware(['auth'])->prefix('student')->name('student.')->group(function () {
     Route::get('/', [StudentController::class, 'dashboard'])->name('dashboard');
     Route::get('/courses', [StudentController::class, 'courses'])->name('courses');
     Route::get('/courses/{courseId}', [StudentController::class, 'showCourse'])->whereNumber('courseId')->name('courses.show');
+    Route::get('/courses/{courseId}/checkout', [PaymentController::class, 'checkoutByCourseId'])->whereNumber('courseId')->name('courses.checkout');
     Route::post('/courses/{courseId}/enroll', [StudentController::class, 'enroll'])->name('courses.enroll');
+    Route::post('/courses/{courseId}/razorpay/order', [PaymentController::class, 'createRazorpayOrder'])->whereNumber('courseId')->name('courses.razorpay.order');
+    Route::post('/razorpay/verify', [PaymentController::class, 'verifyRazorpay'])->name('razorpay.verify');
+    Route::post('/razorpay/failed', [PaymentController::class, 'markRazorpayFailed'])->name('razorpay.failed');
+    Route::post('/courses/{courseId}/offline-payment', [PaymentController::class, 'submitOfflinePayment'])->whereNumber('courseId')->name('courses.offlinePayment');
+    Route::get('/payments', [PaymentController::class, 'studentHistory'])->name('payments');
+    Route::get('/payments/{paymentId}/proof', [PaymentController::class, 'downloadStudentProof'])->whereNumber('paymentId')->name('payments.proof');
     Route::post('/courses/{courseId}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.toggle');
     Route::patch('/enrollments/{enrollmentId}/progress', [StudentController::class, 'updateCourseProgress'])->name('courses.progress');
 
@@ -179,6 +197,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::delete('/certificates/{certificateId}', [AdminLmsController::class, 'revokeCertificate'])->whereNumber('certificateId')->name('certificates.destroy');
 
         Route::get('/certificates', [AdminCertificateController::class, 'index'])->name('certificates.index');
+
+        Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
+        Route::post('/payments/manual', [AdminPaymentController::class, 'storeManual'])->name('payments.manual');
+        Route::patch('/payments/{id}/approve', [AdminPaymentController::class, 'approve'])->whereNumber('id')->name('payments.approve');
+        Route::patch('/payments/{id}/reject', [AdminPaymentController::class, 'reject'])->whereNumber('id')->name('payments.reject');
+        Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'downloadProof'])->whereNumber('id')->name('payments.proof');
         Route::get('/certificates/create', [AdminCertificateController::class, 'create'])->name('certificates.create');
         Route::post('/certificates/templates', [AdminCertificateController::class, 'storeTemplate'])->name('certificates.templates.store');
         Route::get('/certificates/templates/{id}/edit', [AdminCertificateController::class, 'editTemplate'])->whereNumber('id')->name('certificates.templates.edit');

@@ -11,7 +11,12 @@ class Course extends Model
     protected $fillable = [
         'slug', 'course_category_id', 'title', 'category', 'level', 'duration',
         'description', 'instructor_id', 'instructor_name', 'total_lessons',
+        'price', 'discount_price', 'is_free',
         'thumbnail', 'modules', 'status', 'certificate_template_id',
+    ];
+
+    protected $appends = [
+        'effective_price',
     ];
 
     protected function casts(): array
@@ -21,8 +26,24 @@ class Course extends Model
             'course_category_id' => 'integer',
             'instructor_id' => 'integer',
             'total_lessons' => 'integer',
+            'price' => 'float',
+            'discount_price' => 'float',
+            'is_free' => 'boolean',
             'certificate_template_id' => 'integer',
         ];
+    }
+
+    public function getEffectivePriceAttribute(): float
+    {
+        if ($this->is_free || (float) $this->price <= 0) {
+            return 0.0;
+        }
+
+        if ($this->discount_price !== null && (float) $this->discount_price >= 0 && (float) $this->discount_price < (float) $this->price) {
+            return round((float) $this->discount_price, 2);
+        }
+
+        return round((float) $this->price, 2);
     }
 
     public function courseCategory(): BelongsTo
@@ -58,5 +79,10 @@ class Course extends Model
     public function lessons(): HasMany
     {
         return $this->hasMany(CourseLesson::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 }

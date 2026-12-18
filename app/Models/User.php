@@ -75,4 +75,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(MaterialProgress::class);
     }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
 }

@@ -33,6 +33,11 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ProtectAdminUrl::class,
         );
 
+        // Protect Razorpay Webhook endpoint from CSRF token mismatch while verifying cryptographic signature in controller
+        $middleware->validateCsrfTokens(except: [
+            'payments/razorpay/webhook',
+        ]);
+
         // Direct unauthenticated guests to the proper portal login route
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('admin') || $request->is('admin/*')) {

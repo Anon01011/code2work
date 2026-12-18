@@ -147,6 +147,17 @@ class DatabaseSeeder extends Seeder
             'smtp_encryption' => 'tls',
             'smtp_from_email' => 'no-reply@code2work.io',
             'smtp_from_name' => 'CODE2WORK',
+            // Payment Gateway Defaults
+            'payment_currency' => 'INR',
+            'razorpay_enabled' => '0',
+            'razorpay_mode' => 'test',
+            'razorpay_key_id' => '',
+            'razorpay_key_secret' => '',
+            'razorpay_webhook_secret' => '',
+            'offline_payment_enabled' => '1',
+            'offline_payment_title' => 'Offline Bank Transfer / UPI Verification',
+            'offline_payment_instructions' => "Transfer your cohort tuition via NEFT/IMPS or UPI:\n• Bank: HDFC Bank — CODE2WORK Education Pvt Ltd\n• Account No: 50200084719201 | IFSC: HDFC0000498\n• UPI ID: admissions@code2work.io\nEnter the UTR/Reference number below and upload a screenshot so our admissions team can verify and activate your course.",
+            'offline_require_proof' => '0',
         ];
 
         foreach ($settings as $k => $v) {

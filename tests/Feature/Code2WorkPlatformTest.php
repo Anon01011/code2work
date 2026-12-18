@@ -5,16 +5,21 @@ namespace Tests\Feature;
 use App\Models\Assignment;
 use App\Models\BlogPost;
 use App\Models\ContactInquiry;
+use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\LearningMaterial;
 use App\Models\NewsletterSubscriber;
 use App\Models\Page;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class Code2WorkPlatformTest extends TestCase
@@ -1241,5 +1246,399 @@ class Code2WorkPlatformTest extends TestCase
                 @unlink(public_path(ltrim($uploadedCoverPath, '/')));
             }
         }
+    }
+
+    public function test_lms_home_page_widgets_and_page_editor_integration(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $homePage = Page::where('slug', 'home')->firstOrFail();
+
+        // Home page uses the LMS Page Builder widgets
+        $types = collect($homePage->blocks)->pluck('type')->all();
+        $this->assertContains('lms_hero_portal', $types);
+        $this->assertContains('lms_courses_grid', $types);
+        $this->assertContains('lms_student_journey', $types);
+        $this->assertContains('mentor_team_grid', $types);
+
+        // Public Home renders live LMS courses, instructors, and LMS stats cleanly
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->component('Public/Home')
+                ->where('page.slug', 'home')
+                ->has('courses')
+                ->has('instructors')
+                ->has('lmsStats.courses_count')
+                ->has('lmsStats.lessons_count')
+            );
+
+        // Page Editor receives live LMS datasets and allows saving customized LMS Hero & Journey widgets
+        $this->actingAs($admin)->get("/admin/pages/{$homePage->id}/edit")
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/PageEdit')
+                ->has('courses')
+                ->has('instructors')
+                ->has('lmsStats.courses_count')
+            );
+
+        $updatedBlocks = $homePage->blocks;
+        $updatedBlocks[0]['data']['title'] = 'Custom LMS Hero Title Saved In Page Editor';
+
+        $this->actingAs($admin)->put("/admin/pages/{$homePage->id}", [
+            'title' => $homePage->title,
+            'status' => 'published',
+            'blocks' => $updatedBlocks,
+            'meta_title' => $homePage->meta_title,
+            'meta_description' => $homePage->meta_description,
+            'meta_keywords' => $homePage->meta_keywords,
+        ])->assertRedirect();
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->where('page.blocks.0.data.title', 'Custom LMS Hero Title Saved In Page Editor')
+            );
+    }
+
+    public function test_elementor_widget_settings_persistence_and_seeded_lms_pages(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+
+        // 1. Every primary seeded CMS page has >= 5 blocks and authentic LMS content (zero legacy event-agency fixtures)
+        $slugs = [
+            'home',
+            'programs',
+            'programs/full-stack-development',
+            'programs/data-science',
+            'learning-experience',
+            'learning-experience/how-it-works',
+            'career-support',
+            'career-support/student-success-stories',
+            'learning-resources',
+            'pricing-scholarships',
+            'about',
+            'blog',
+            'events',
+            'contact',
+        ];
+
+        foreach ($slugs as $slug) {
+            $cmsPage = Page::where('slug', $slug)->firstOrFail();
+            $this->assertGreaterThanOrEqual(5, count($cmsPage->blocks ?? []), "Page '{$slug}' must have >= 5 blocks.");
+            $json = json_encode($cmsPage->blocks);
+            $this->assertDoesNotMatchRegularExpression('/\b(BMW|Rolex|Botanicals|Wedding)\b/i', $json, "Page '{$slug}' contained legacy text.");
+        }
+
+        // 2. Saving Elementor-style container, surface, hover, and visibility settings via Page Editor persists accurately
+        $programsPage = Page::where('slug', 'programs')->firstOrFail();
+        $blocks = $programsPage->blocks;
+        $blocks[0]['data']['badge'] = 'CUSTOM ELEMENTOR BADGE';
+        $blocks[0]['data']['secondary_cta_text'] = 'View Tuition';
+        $blocks[0]['data']['secondary_cta_url'] = '/pricing-scholarships';
+        $blocks[0]['data']['styles'] = array_merge($blocks[0]['data']['styles'] ?? [], [
+            'content_width' => 'custom',
+            'custom_width' => 1080,
+            'opacity' => 95,
+            'backdrop_blur' => 8,
+            'hover_effect' => 'lift',
+            'overflow' => 'visible',
+        ]);
+        $blocks[0]['data']['advanced'] = [
+            'animation' => 'slide-up',
+            'css_id' => 'programs-custom-hero',
+            'css_class' => 'lms-custom-section',
+            'hide_desktop' => false,
+            'hide_mobile' => true,
+            'mobile_layout' => 'force_stack',
+            'mobile_text_align' => 'center',
+            'mobile_padding' => 'compact',
+        ];
+
+        $lastIdx = count($blocks) - 1;
+        $blocks[$lastIdx]['data']['cta_action'] = 'enroll_modal';
+        $blocks[$lastIdx]['data']['styles'] = array_merge($blocks[$lastIdx]['data']['styles'] ?? [], [
+            'bg_image' => '/uploads/test-cta-bg.jpg',
+            'bg_image_opacity' => 85,
+            'bg_overlay_color' => '#0f172a',
+            'bg_overlay_opacity' => 60,
+            'bg_overlay_blend' => 'multiply',
+            'bg_gradient' => 'var(--hero-surface)',
+            'bg_size' => 'cover',
+            'btn_bg_color' => '#ff0000',
+            'btn_text_color' => '#ffffff',
+            'btn_radius' => 14,
+        ]);
+
+        $this->actingAs($admin)->put("/admin/pages/{$programsPage->id}", [
+            'title' => $programsPage->title,
+            'slug' => $programsPage->slug,
+            'status' => 'published',
+            'blocks' => $blocks,
+            'meta_title' => $programsPage->meta_title,
+            'meta_description' => $programsPage->meta_description,
+            'meta_keywords' => $programsPage->meta_keywords,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->get('/programs')
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->where('page.blocks.0.data.badge', 'CUSTOM ELEMENTOR BADGE')
+                ->where('page.blocks.0.data.styles.content_width', 'custom')
+                ->where('page.blocks.0.data.styles.custom_width', 1080)
+                ->where('page.blocks.0.data.styles.hover_effect', 'lift')
+                ->where('page.blocks.0.data.styles.backdrop_blur', 8)
+                ->where('page.blocks.0.data.advanced.animation', 'slide-up')
+                ->where('page.blocks.0.data.advanced.css_id', 'programs-custom-hero')
+                ->where('page.blocks.0.data.advanced.hide_mobile', true)
+                ->where('page.blocks.0.data.advanced.mobile_layout', 'force_stack')
+                ->where('page.blocks.0.data.advanced.mobile_padding', 'compact')
+                ->where("page.blocks.{$lastIdx}.data.cta_action", 'enroll_modal')
+                ->where("page.blocks.{$lastIdx}.data.styles.bg_image", '/uploads/test-cta-bg.jpg')
+                ->where("page.blocks.{$lastIdx}.data.styles.bg_image_opacity", 85)
+                ->where("page.blocks.{$lastIdx}.data.styles.bg_overlay_color", '#0f172a')
+                ->where("page.blocks.{$lastIdx}.data.styles.bg_overlay_opacity", 60)
+                ->where("page.blocks.{$lastIdx}.data.styles.bg_overlay_blend", 'multiply')
+                ->where("page.blocks.{$lastIdx}.data.styles.btn_radius", 14)
+            );
+    }
+
+    public function test_razorpay_and_offline_payment_gateways_verification_and_history(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $studentA = User::where('email', 'student@code2work.io')->firstOrFail();
+        $studentB = User::create([
+            'name' => 'Priya Student',
+            'email' => 'priya.student@example.com',
+            'password' => bcrypt('password'),
+            'is_admin' => false,
+            'cohort' => 'Fall 2026',
+        ]);
+
+        $baseSettings = [
+            'site_name' => 'CODE2WORK',
+            'site_tagline' => 'From First Line of Code to Hired Engineer',
+            'contact_email' => 'admissions@code2work.io',
+            'contact_phone' => '+1 (800) 555-0248',
+            'default_meta_title' => 'CODE2WORK LMS',
+            'default_meta_description' => 'Production coding academy and student LMS.',
+            'default_meta_keywords' => 'coding bootcamp, lms, full stack',
+        ];
+
+        // 1. Configure Razorpay + Offline Gateways as Admin & ensure secrets never leak publicly
+        $this->actingAs($admin)->put('/admin/settings', array_merge($baseSettings, [
+            'payment_currency' => 'INR',
+            'razorpay_enabled' => '1',
+            'razorpay_mode' => 'test',
+            'razorpay_key_id' => 'rzp_test_KeyId123456',
+            'razorpay_key_secret' => 'super_secret_rzp_key_999',
+            'razorpay_webhook_secret' => 'super_secret_wh_key_888',
+            'offline_payment_enabled' => '1',
+            'offline_payment_title' => 'Bank NEFT / UPI',
+            'offline_payment_instructions' => 'Send tuition to HDFC Acct 50200084719201.',
+            'offline_require_proof' => '1',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+
+        // Blank secret update must preserve existing stored secrets
+        $this->actingAs($admin)->put('/admin/settings', array_merge($baseSettings, [
+            'payment_currency' => 'INR',
+            'razorpay_enabled' => '1',
+            'razorpay_mode' => 'test',
+            'razorpay_key_id' => 'rzp_test_KeyId123456',
+            'razorpay_key_secret' => '',
+            'razorpay_webhook_secret' => '',
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('super_secret_rzp_key_999', Setting::getValue('razorpay_key_secret'));
+        $this->assertSame('super_secret_wh_key_888', Setting::getValue('razorpay_webhook_secret'));
+
+        $publicRes = $this->get('/')->assertStatus(200);
+        $publicRes->assertDontSee('super_secret_rzp_key_999');
+        $publicRes->assertDontSee('super_secret_wh_key_888');
+        $publicRes->assertSee('rzp_test_KeyId123456');
+
+        // 2. Razorpay Order Creation uses authoritative discounted DB price & HMAC Verification unlocks Enrollment
+        $targetCourse = Course::where('slug', 'java-spring-cloud')->firstOrFail();
+        $targetCourse->update([
+            'price' => 24999.00,
+            'discount_price' => 19999.00,
+            'is_free' => false,
+        ]);
+
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::sequence()
+                ->push(['id' => 'order_RzpMock001', 'amount' => 1999900, 'currency' => 'INR', 'status' => 'created'], 200)
+                ->push(['id' => 'order_RzpValid002', 'amount' => 1999900, 'currency' => 'INR', 'status' => 'created'], 200)
+                ->push(['id' => 'order_RzpWebhook003', 'amount' => 1999900, 'currency' => 'INR', 'status' => 'created'], 200),
+        ]);
+
+        $orderRes = $this->actingAs($studentA)
+            ->postJson("/student/courses/{$targetCourse->id}/razorpay/order")
+            ->assertStatus(200)
+            ->assertJson([
+                'order_id' => 'order_RzpMock001',
+                'amount' => 1999900,
+                'currency' => 'INR',
+                'key_id' => 'rzp_test_KeyId123456',
+            ]);
+
+        $paymentId = (int) $orderRes->json('payment_id');
+        $this->assertGreaterThan(0, $paymentId);
+
+        // Tampered Razorpay signature must be rejected without creating Enrollment
+        $this->actingAs($studentA)->postJson('/student/razorpay/verify', [
+            'payment_id' => $paymentId,
+            'razorpay_order_id' => 'order_RzpMock001',
+            'razorpay_payment_id' => 'pay_Fake001',
+            'razorpay_signature' => 'invalid_signature_value',
+        ])->assertStatus(422);
+
+        $this->assertFalse(
+            Enrollment::where('user_id', $studentA->id)->where('course_id', $targetCourse->id)->exists()
+        );
+
+        // Valid HMAC signature verification succeeds & activates enrollment
+        $validOrderRes = $this->actingAs($studentA)
+            ->postJson("/student/courses/{$targetCourse->id}/razorpay/order")
+            ->assertStatus(200);
+        $validPaymentId = (int) $validOrderRes->json('payment_id');
+
+        $rzpPaymentId = 'pay_RzpVerified001';
+        $validSignature = hash_hmac(
+            'sha256',
+            'order_RzpValid002|' . $rzpPaymentId,
+            'super_secret_rzp_key_999'
+        );
+
+        $this->actingAs($studentA)->postJson('/student/razorpay/verify', [
+            'payment_id' => $validPaymentId,
+            'razorpay_order_id' => 'order_RzpValid002',
+            'razorpay_payment_id' => $rzpPaymentId,
+            'razorpay_signature' => $validSignature,
+        ])->assertStatus(200)->assertJson(['status' => 'paid']);
+
+        $this->assertTrue(
+            Enrollment::where('user_id', $studentA->id)->where('course_id', $targetCourse->id)->exists()
+        );
+        $this->assertSame('paid', Payment::findOrFail($validPaymentId)->status);
+
+        // 3. Signed Razorpay Webhook reconciles unverified order cleanly and rejects bad signature
+        $whOrderRes = $this->actingAs($studentB)
+            ->postJson("/student/courses/{$targetCourse->id}/razorpay/order")
+            ->assertStatus(200);
+        $whPaymentId = (int) $whOrderRes->json('payment_id');
+
+        $webhookBody = json_encode([
+            'event' => 'payment.captured',
+            'payload' => [
+                'payment' => [
+                    'entity' => [
+                        'id' => 'pay_WebhookCaptured002',
+                        'order_id' => 'order_RzpWebhook003',
+                    ],
+                ],
+            ],
+        ]);
+        $badSigHeader = 'deadbeef';
+        $this->call('POST', '/payments/razorpay/webhook', [], [], [], [
+            'HTTP_X_RAZORPAY_SIGNATURE' => $badSigHeader,
+            'CONTENT_TYPE' => 'application/json',
+        ], $webhookBody)->assertStatus(403);
+
+        $goodWebhookSig = hash_hmac('sha256', $webhookBody, 'super_secret_wh_key_888');
+        $this->call('POST', '/payments/razorpay/webhook', [], [], [], [
+            'HTTP_X_RAZORPAY_SIGNATURE' => $goodWebhookSig,
+            'CONTENT_TYPE' => 'application/json',
+        ], $webhookBody)->assertStatus(200)->assertJson(['received' => true]);
+
+        $this->assertSame('paid', Payment::findOrFail($whPaymentId)->status);
+        $this->assertTrue(
+            Enrollment::where('user_id', $studentB->id)->where('course_id', $targetCourse->id)->exists()
+        );
+
+        // 4. Offline Manual Payment submission, private proof IDOR check, & Admin approval/rejection
+        $fsCourse = Course::where('slug', 'full-stack-development')->firstOrFail();
+        $proofFile = UploadedFile::fake()->image('upi-receipt.png');
+
+        $this->actingAs($studentB)
+            ->post("/student/courses/{$fsCourse->id}/offline-payment", [
+                'offline_reference' => 'UTR9988776655',
+                'payment_method_label' => 'HDFC UPI',
+                'offline_notes' => 'Transferred morning batch fee',
+                'proof_file' => $proofFile,
+            ])
+            ->assertRedirect('/student/payments')
+            ->assertSessionHas('success');
+
+        $offlinePayment = Payment::where('user_id', $studentB->id)
+            ->where('course_id', $fsCourse->id)
+            ->latest()
+            ->firstOrFail();
+
+        $this->assertSame('pending_verification', $offlinePayment->status);
+        $this->assertNotNull($offlinePayment->proof_path);
+        Storage::disk('local')->assertExists($offlinePayment->proof_path);
+
+        // Student B is blocked from classroom access before Admin verification
+        $this->actingAs($studentB)->get("/student/courses/{$fsCourse->id}")->assertStatus(404);
+
+        // Student A cannot download Student B's private payment proof (IDOR block)
+        $this->actingAs($studentA)->get("/student/payments/{$offlinePayment->id}/proof")->assertStatus(404);
+        // Student B and Admin can download the proof safely
+        $this->actingAs($studentB)->get("/student/payments/{$offlinePayment->id}/proof")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/payments/{$offlinePayment->id}/proof")->assertStatus(200);
+
+        // Admin approves offline payment -> activates Enrollment + unlocks classroom
+        $this->actingAs($admin)->patch("/admin/lms/payments/{$offlinePayment->id}/approve", [
+            'admin_notes' => 'Verified UTR9988776655 on HDFC bank feed.',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $offlinePayment->refresh();
+        $this->assertSame('paid', $offlinePayment->status);
+        $this->assertNotNull($offlinePayment->enrollment_id);
+        $this->actingAs($studentB)->get("/student/courses/{$fsCourse->id}")->assertStatus(200);
+
+        // Admin rejects another student's offline payment without enrolling
+        $dsCourse = Course::where('slug', 'data-science')->firstOrFail();
+        $this->actingAs($studentB)
+            ->post("/student/courses/{$dsCourse->id}/offline-payment", [
+                'offline_reference' => 'UTR000BADREF',
+                'payment_method_label' => 'NEFT',
+                'proof_file' => UploadedFile::fake()->image('bad-slip.png'),
+            ])
+            ->assertRedirect('/student/payments');
+
+        $rejectedPay = Payment::where('user_id', $studentB->id)
+            ->where('course_id', $dsCourse->id)
+            ->latest()
+            ->firstOrFail();
+
+        $this->actingAs($admin)->patch("/admin/lms/payments/{$rejectedPay->id}/reject", [
+            'admin_notes' => 'Reference number could not be matched with statement.',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('rejected', $rejectedPay->fresh()->status);
+        $this->assertFalse(
+            Enrollment::where('user_id', $studentB->id)->where('course_id', $dsCourse->id)->exists()
+        );
+
+        // Verify Admin Ledger & Student Payment History Inertia pages load accurately
+        $this->actingAs($studentB)->get('/student/payments')
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Payments')
+                ->where('stats.paidCount', 2)
+                ->where('stats.rejectedOrFailedCount', 1)
+            );
+
+        $this->actingAs($admin)->get('/admin/lms/payments')
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/Lms/Payments')
+                ->where('gatewayStatus.razorpay_enabled', true)
+                ->where('gatewayStatus.offline_payment_enabled', true)
+            );
     }
 }

@@ -1,0 +1,415 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Course;
+use App\Models\CourseLesson;
+use App\Models\Enrollment;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Services\LmsFileService;
+use App\Services\RazorpayService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+
+class PaymentController extends Controller
+{
+    /**
+     * Public entry point from Course / Widget buttons -> requires authenticated student via auth middleware.
+     */
+    public function checkoutBySlug(Request $request, string $slug, RazorpayService $razorpayService)
+    {
+        $course = Course::with('instructor:id,name,title,company')
+            ->where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
+
+        return $this->renderCheckout($request, $course, $razorpayService);
+    }
+
+    /**
+     * Authenticated Student Portal checkout route by course ID.
+     */
+    public function checkoutByCourseId(Request $request, int $courseId, RazorpayService $razorpayService)
+    {
+        $course = Course::with('instructor:id,name,title,company')
+            ->where('status', 'published')
+            ->findOrFail($courseId);
+
+        return $this->renderCheckout($request, $course, $razorpayService);
+    }
+
+    private function renderCheckout(Request $request, Course $course, RazorpayService $razorpayService)
+    {
+        $user = $request->user();
+        if ($user->is_admin) {
+            return redirect()->route('admin.lms.courses.show', $course->id)
+                ->with('error', 'Admin accounts cannot purchase student courses. View or assign courses in Admin LMS.');
+        }
+
+        $existingEnrollment = Enrollment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->first();
+
+        if ($existingEnrollment) {
+            return redirect()->route('student.courses.show', $course->id)
+                ->with('success', 'You are already enrolled in this course.');
+        }
+
+        $config = $razorpayService->gatewayConfig();
+        $pendingPayment = Payment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->where('status', 'pending_verification')
+            ->latest()
+            ->first();
+
+        $publishedLessonsCount = CourseLesson::where('course_id', $course->id)
+            ->where('is_published', true)
+            ->count();
+
+        return Inertia::render('Student/Checkout', [
+            'course' => $course,
+            'publishedLessonsCount' => $publishedLessonsCount,
+            'pendingPayment' => $pendingPayment,
+            'gatewayConfig' => [
+                'razorpay_enabled' => $config['razorpay_enabled'] && $config['razorpay_key_id'] !== '' && $config['razorpay_key_secret'] !== '',
+                'razorpay_mode' => $config['razorpay_mode'],
+                'razorpay_key_id' => $config['razorpay_enabled'] ? $config['razorpay_key_id'] : '',
+                'offline_payment_enabled' => $config['offline_payment_enabled'],
+                'offline_payment_title' => $config['offline_payment_title'],
+                'offline_payment_instructions' => $config['offline_payment_instructions'],
+                'offline_require_proof' => $config['offline_require_proof'],
+                'currency' => $config['currency'],
+                'allow_student_self_enroll' => Setting::getValue('allow_student_self_enroll', '0') === '1',
+            ],
+        ]);
+    }
+
+    /**
+     * Create a server-authoritative Razorpay Order and local Payment record.
+     */
+    public function createRazorpayOrder(Request $request, int $courseId, RazorpayService $razorpayService)
+    {
+        $user = $request->user();
+        if ($user->is_admin) {
+            abort(403, 'Only student accounts can initiate course payments.');
+        }
+
+        $course = Course::where('status', 'published')->findOrFail($courseId);
+
+        if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            return response()->json(['message' => 'You are already enrolled in this course.'], 422);
+        }
+
+        $payableAmount = $course->effective_price;
+        if ($payableAmount <= 0) {
+            return response()->json(['message' => 'This course is free and does not require online payment.'], 422);
+        }
+
+        $config = $razorpayService->gatewayConfig();
+        if (! $config['razorpay_enabled'] || $config['razorpay_key_id'] === '' || $config['razorpay_key_secret'] === '') {
+            return response()->json(['message' => 'Razorpay online checkout is currently disabled.'], 422);
+        }
+
+        $payment = Payment::create([
+            'receipt_number' => Payment::generateReceiptNumber(),
+            'user_id' => $user->id,
+            'course_id' => $course->id,
+            'gateway' => 'razorpay',
+            'payment_method_label' => 'Razorpay Online (' . strtoupper($config['razorpay_mode']) . ')',
+            'amount' => $payableAmount,
+            'currency' => $config['currency'],
+            'status' => 'created',
+        ]);
+
+        try {
+            $order = $razorpayService->createOrder($payment, $course);
+            $payment->update([
+                'gateway_order_id' => $order['id'],
+            ]);
+
+            return response()->json([
+                'payment_id' => $payment->id,
+                'receipt_number' => $payment->receipt_number,
+                'order_id' => $order['id'],
+                'amount' => $order['amount'],
+                'currency' => $order['currency'],
+                'key_id' => $config['razorpay_key_id'],
+                'course_title' => $course->title,
+                'student_name' => $user->name,
+                'student_email' => $user->email,
+                'student_phone' => $user->phone ?: '',
+            ]);
+        } catch (\Throwable $e) {
+            $payment->update([
+                'status' => 'failed',
+                'admin_notes' => 'Order init failed: ' . $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Verify signed Razorpay checkout response on server & unlock course enrollment atomically.
+     */
+    public function verifyRazorpay(Request $request, RazorpayService $razorpayService)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'payment_id' => ['required', 'integer', 'exists:payments,id'],
+            'razorpay_order_id' => ['required', 'string', 'max:120'],
+            'razorpay_payment_id' => ['required', 'string', 'max:120'],
+            'razorpay_signature' => ['required', 'string', 'max:255'],
+        ]);
+
+        $payment = Payment::where('id', (int) $validated['payment_id'])
+            ->where('user_id', $user->id)
+            ->where('gateway', 'razorpay')
+            ->firstOrFail();
+
+        if (! $payment->gateway_order_id || ! hash_equals($payment->gateway_order_id, $validated['razorpay_order_id'])) {
+            return response()->json(['message' => 'Razorpay order mismatch detected.'], 422);
+        }
+
+        // Prevent replay of already-used gateway_payment_id on another Payment record
+        $replayed = Payment::where('gateway_payment_id', $validated['razorpay_payment_id'])
+            ->where('id', '!=', $payment->id)
+            ->exists();
+        if ($replayed) {
+            return response()->json(['message' => 'Payment reference has already been claimed.'], 422);
+        }
+
+        if ($payment->status === 'paid' && $payment->enrollment_id) {
+            return response()->json([
+                'status' => 'paid',
+                'redirect_url' => route('student.courses.show', $payment->course_id),
+                'receipt_number' => $payment->receipt_number,
+            ]);
+        }
+
+        if (! $razorpayService->verifyPaymentSignature(
+            $validated['razorpay_order_id'],
+            $validated['razorpay_payment_id'],
+            $validated['razorpay_signature']
+        )) {
+            $payment->update([
+                'status' => 'failed',
+                'admin_notes' => 'Razorpay cryptographic signature verification failed.',
+            ]);
+
+            return response()->json(['message' => 'Invalid Razorpay payment signature.'], 422);
+        }
+
+        DB::transaction(function () use ($payment, $validated, $razorpayService) {
+            $payment->update([
+                'gateway_payment_id' => $validated['razorpay_payment_id'],
+                'gateway_signature' => $validated['razorpay_signature'],
+                'paid_at' => now(),
+            ]);
+
+            $razorpayService->activateEnrollmentForPayment($payment);
+        });
+
+        return response()->json([
+            'status' => 'paid',
+            'message' => 'Payment verified and course unlocked!',
+            'redirect_url' => route('student.courses.show', $payment->course_id),
+            'receipt_number' => $payment->receipt_number,
+        ]);
+    }
+
+    /**
+     * Record client-reported Razorpay payment cancellation/failure safely.
+     */
+    public function markRazorpayFailed(Request $request)
+    {
+        $validated = $request->validate([
+            'payment_id' => ['required', 'integer', 'exists:payments,id'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $payment = Payment::where('id', (int) $validated['payment_id'])
+            ->where('user_id', $request->user()->id)
+            ->where('gateway', 'razorpay')
+            ->firstOrFail();
+
+        if ($payment->status === 'created') {
+            $payment->update([
+                'status' => 'failed',
+                'admin_notes' => $validated['reason'] ?: 'Checkout dismissed or payment declined by gateway.',
+            ]);
+        }
+
+        return response()->json(['status' => $payment->status]);
+    }
+
+    /**
+     * Razorpay server-to-server webhook for payment.captured fallback reconciliation.
+     */
+    public function razorpayWebhook(Request $request, RazorpayService $razorpayService)
+    {
+        $rawPayload = $request->getContent();
+        $signature = (string) $request->header('X-Razorpay-Signature', '');
+
+        if (! $razorpayService->verifyWebhookSignature($rawPayload, $signature)) {
+            return response()->json(['error' => 'Invalid webhook signature'], 403);
+        }
+
+        $payload = json_decode($rawPayload, true);
+        if (! is_array($payload)) {
+            return response()->json(['error' => 'Malformed JSON payload'], 400);
+        }
+
+        $event = (string) ($payload['event'] ?? '');
+        $entity = $payload['payload']['payment']['entity'] ?? [];
+        $orderId = (string) ($entity['order_id'] ?? '');
+        $gatewayPaymentId = (string) ($entity['id'] ?? '');
+
+        if ($orderId === '' || $gatewayPaymentId === '') {
+            return response()->json(['received' => true]);
+        }
+
+        $payment = Payment::where('gateway_order_id', $orderId)->where('gateway', 'razorpay')->first();
+        if (! $payment) {
+            return response()->json(['received' => true]);
+        }
+
+        if ($event === 'payment.captured' && $payment->status !== 'paid') {
+            $payment->update([
+                'gateway_payment_id' => $gatewayPaymentId,
+                'paid_at' => now(),
+                'meta' => array_merge($payment->meta ?? [], ['webhook_event' => 'payment.captured']),
+            ]);
+            $razorpayService->activateEnrollmentForPayment($payment);
+        } elseif ($event === 'payment.failed' && $payment->status === 'created') {
+            $payment->update([
+                'status' => 'failed',
+                'admin_notes' => (string) ($entity['error_description'] ?? 'Payment failed via webhook.'),
+            ]);
+        }
+
+        return response()->json(['received' => true]);
+    }
+
+    /**
+     * Submit an Offline Bank / UPI payment for Admin manual verification.
+     */
+    public function submitOfflinePayment(
+        Request $request,
+        int $courseId,
+        RazorpayService $razorpayService,
+        LmsFileService $fileService
+    ) {
+        $user = $request->user();
+        if ($user->is_admin) {
+            abort(403, 'Admin accounts cannot submit student offline payments.');
+        }
+
+        $course = Course::where('status', 'published')->findOrFail($courseId);
+        if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            return redirect()->route('student.courses.show', $course->id)
+                ->with('success', 'You are already enrolled in this course.');
+        }
+
+        $config = $razorpayService->gatewayConfig();
+        if (! $config['offline_payment_enabled']) {
+            abort(403, 'Offline manual payments are currently disabled.');
+        }
+
+        $proofRules = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'];
+        if ($config['offline_require_proof']) {
+            $proofRules = ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'];
+        }
+
+        $validated = $request->validate([
+            'offline_reference' => ['required', 'string', 'min:3', 'max:120'],
+            'offline_notes' => ['nullable', 'string', 'max:1000'],
+            'payment_method_label' => ['nullable', 'string', 'max:80'],
+            'proof_file' => $proofRules,
+        ]);
+
+        $payableAmount = $course->effective_price;
+        if ($payableAmount <= 0) {
+            return back()->with('error', 'This course is free—use free enrollment instead.');
+        }
+
+        $alreadyPending = Payment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->where('status', 'pending_verification')
+            ->exists();
+        if ($alreadyPending) {
+            return redirect()->route('student.payments')
+                ->with('error', 'You already have a payment awaiting verification for this course.');
+        }
+
+        $proofData = null;
+        if ($request->hasFile('proof_file')) {
+            $proofData = $fileService->storePrivateFile(
+                $request->file('proof_file'),
+                'payment_proofs',
+                LmsFileService::PROOF_ALLOWED_EXTENSIONS
+            );
+        }
+
+        Payment::create([
+            'receipt_number' => Payment::generateReceiptNumber(),
+            'user_id' => $user->id,
+            'course_id' => $course->id,
+            'gateway' => 'offline',
+            'payment_method_label' => trim((string) ($validated['payment_method_label'] ?? '')) ?: $config['offline_payment_title'],
+            'amount' => $payableAmount,
+            'currency' => $config['currency'],
+            'status' => 'pending_verification',
+            'offline_reference' => trim($validated['offline_reference']),
+            'offline_notes' => trim((string) ($validated['offline_notes'] ?? '')) ?: null,
+            'proof_path' => $proofData['file_path'] ?? null,
+            'proof_name' => $proofData['file_name'] ?? null,
+        ]);
+
+        return redirect()->route('student.payments')
+            ->with('success', 'Offline payment submitted! Once verified by Admissions/Admin, your course access will unlock automatically.');
+    }
+
+    /**
+     * Student Payment History & Receipts page.
+     */
+    public function studentHistory(Request $request, RazorpayService $razorpayService)
+    {
+        $user = $request->user();
+        $payments = Payment::with([
+            'course:id,slug,title,category,duration,thumbnail',
+            'verifier:id,name',
+        ])
+            ->where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $config = $razorpayService->gatewayConfig();
+
+        return Inertia::render('Student/Payments', [
+            'payments' => $payments,
+            'currency' => $config['currency'],
+            'stats' => [
+                'totalPaidAmount' => round((float) $payments->where('status', 'paid')->sum('amount'), 2),
+                'paidCount' => $payments->where('status', 'paid')->count(),
+                'pendingCount' => $payments->where('status', 'pending_verification')->count(),
+                'rejectedOrFailedCount' => $payments->whereIn('status', ['rejected', 'failed'])->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * IDOR-protected download of student's own offline payment proof.
+     */
+    public function downloadStudentProof(Request $request, int $paymentId, LmsFileService $fileService)
+    {
+        $payment = Payment::where('id', $paymentId)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        return $fileService->downloadPrivateFile($payment->proof_path, $payment->proof_name);
+    }
+}

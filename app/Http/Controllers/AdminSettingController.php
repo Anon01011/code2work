@@ -16,9 +16,17 @@ class AdminSettingController extends Controller
     public function index()
     {
         $settings = Setting::pluck('value', 'key')->all();
+        // Mask secrets before returning to Settings UI while preserving a configured indicator
+        $masked = $settings;
+        foreach (['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret'] as $secretKey) {
+            if (! empty($settings[$secretKey])) {
+                $masked[$secretKey . '_configured'] = '1';
+                $masked[$secretKey] = '';
+            }
+        }
 
         return Inertia::render('Admin/Settings', [
-            'settingsData' => $settings,
+            'settingsData' => $masked,
         ]);
     }
 
@@ -104,14 +112,26 @@ class AdminSettingController extends Controller
             'enable_honeypot_bot_trap'  => 'nullable|in:0,1',
             'custom_admin_slug'         => 'nullable|string|max:100|alpha_dash',
             'admin_login_key'           => 'nullable|string|max:100|alpha_dash',
+
+            // Payment Gateways (Razorpay Online + Offline Verification)
+            'payment_currency'              => 'nullable|string|in:INR,USD,EUR,GBP,AUD,CAD,SGD,AED',
+            'razorpay_enabled'              => 'nullable|in:0,1',
+            'razorpay_mode'                 => 'nullable|in:test,live',
+            'razorpay_key_id'               => 'nullable|string|max:120',
+            'razorpay_key_secret'           => 'nullable|string|max:160',
+            'razorpay_webhook_secret'       => 'nullable|string|max:160',
+            'offline_payment_enabled'       => 'nullable|in:0,1',
+            'offline_payment_title'         => 'nullable|string|max:120',
+            'offline_payment_instructions'  => 'nullable|string|max:2000',
+            'offline_require_proof'         => 'nullable|in:0,1',
         ]);
 
 
         $textSettings = collect($validated)->except(['header_logo', 'footer_logo', 'site_favicon'])->all();
 
         foreach ($textSettings as $key => $value) {
-            // Never save a blank password over an existing one
-            if ($key === 'smtp_password' && ($value === null || $value === '')) {
+            // Never save a blank secret/password over an existing one
+            if (in_array($key, ['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret'], true) && ($value === null || $value === '')) {
                 continue;
             }
             Setting::updateOrCreate(
