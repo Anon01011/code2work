@@ -53,10 +53,12 @@ class AuthenticationTest extends TestCase
         $response = $this->post('/admin/login', [
             'email' => $admin->email,
             'password' => 'password',
+            'remember' => true,
         ]);
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('admin.dashboard', absolute: false));
+        $response->assertCookie(\Illuminate\Support\Facades\Auth::guard('web')->getRecallerName());
     }
 
     public function test_students_cannot_authenticate_via_admin_login_screen(): void
@@ -86,8 +88,10 @@ class AuthenticationTest extends TestCase
         $this->get('/vault-panel/login')->assertStatus(404);
         $this->get('/vault-panel/login?secret=wrong')->assertStatus(404);
 
-        // Valid custom slug + secret key allows login
-        $this->get('/vault-panel/login?secret=topsecret99')->assertStatus(200);
+        // Valid custom slug + secret key sets HttpOnly HMAC cookie & strips secret query param on GET
+        $secretRes = $this->get('/vault-panel/login?secret=topsecret99');
+        $secretRes->assertRedirect('/vault-panel/login');
+        $this->followingRedirects()->get('/vault-panel/login?secret=topsecret99')->assertStatus(200);
         $this->post('/vault-panel/login?secret=topsecret99', [
             'email' => $admin->email,
             'password' => 'password',

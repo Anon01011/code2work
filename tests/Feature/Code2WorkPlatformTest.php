@@ -169,14 +169,14 @@ class Code2WorkPlatformTest extends TestCase
         $enrollment = Enrollment::where('user_id', $student->id)->firstOrFail();
         $totalLessons = max(1, (int) $enrollment->course->total_lessons);
 
-        // Completing 100% of lessons automatically issues a verified certificate
+        // Legacy client-side enrollment progress manipulation cannot forge 100% completion or certificates
         $this->actingAs($student)
             ->patch("/student/enrollments/{$enrollment->id}/progress", [
                 'completed_lessons' => $totalLessons,
             ])
-            ->assertRedirect();
+            ->assertStatus(422);
 
-        $this->assertDatabaseHas('certificates', [
+        $this->assertDatabaseMissing('certificates', [
             'user_id' => $student->id,
             'course_id' => $enrollment->course_id,
         ]);
@@ -263,8 +263,8 @@ class Code2WorkPlatformTest extends TestCase
         $this->post('/register', [
             'name' => 'Priya Student',
             'email' => 'priya.new@example.com',
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'password' => 'StrongPass!2026',
+            'password_confirmation' => 'StrongPass!2026',
         ])->assertRedirect(route('student.dashboard', absolute: false));
 
         $newStudent = User::where('email', 'priya.new@example.com')->firstOrFail();
@@ -1640,5 +1640,166 @@ class Code2WorkPlatformTest extends TestCase
                 ->where('gatewayStatus.razorpay_enabled', true)
                 ->where('gatewayStatus.offline_payment_enabled', true)
             );
+    }
+
+    public function test_comprehensive_security_audit_password_policy_payments_and_white_hero_urls(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $student = User::where('email', 'student@code2work.io')->firstOrFail();
+
+        // SEC-02 & SEC-04: Public home & /admin/seo must never leak paid reading_content, private vault paths, or secrets
+        Setting::setValue('smtp_password', 'secret_smtp_pass_999');
+        Setting::setValue('razorpay_key_secret', 'secret_rzp_key_777');
+        Setting::setValue('razorpay_webhook_secret', 'secret_wh_key_555');
+
+        $homeRes = $this->get('/')->assertStatus(200);
+        $homeRes->assertDontSee('lms/materials/');
+        $homeRes->assertDontSee('reading_content');
+        $homeRes->assertDontSee('secret_smtp_pass_999');
+        $homeRes->assertDontSee('secret_rzp_key_777');
+        $homeRes->assertDontSee('secret_wh_key_555');
+
+        $seoRes = $this->actingAs($admin)->get('/admin/seo')->assertStatus(200);
+        $seoRes->assertDontSee('secret_smtp_pass_999');
+        $seoRes->assertDontSee('secret_rzp_key_777');
+        $seoRes->assertDontSee('secret_wh_key_555');
+
+        // SEC-05: Permissions-Policy allows checkout.razorpay.com instead of blocking payment=()
+        $homeRes->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->assertStringContainsString(
+            'checkout.razorpay.com',
+            (string) $homeRes->headers->get('Permissions-Policy')
+        );
+
+        // URL-01: Dynamic published course pages resolve cleanly instead of 404 & white frosted hero seeded
+        $this->get('/programs/sql-backend-foundations')->assertStatus(200);
+        $this->get('/programs/java-spring-cloud')->assertStatus(200);
+
+        $this->get('/')->assertStatus(200)->assertInertia(fn ($page) => $page
+            ->where('page.blocks.0.data.styles.bg_color', '#ffffff')
+            ->where('page.blocks.0.data.styles.bg_overlay_color', '#ffffff')
+            ->where('page.blocks.0.data.styles.text_color', '#0f172a')
+        );
+
+        // AUTH-01: StrongPasswordNotEmail prevents password matching email, username, or weak strings on Student Create & Profile
+        $this->actingAs($admin)->post('/admin/lms/students', [
+            'name' => 'Weak Pass Student',
+            'email' => 'alex.secure@example.com',
+            'password' => 'alex.secure@example.com',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($admin)->post('/admin/lms/students', [
+            'name' => 'Email Username Pass',
+            'email' => 'alex.secure@example.com',
+            'password' => 'Alex.secure!2026',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($admin)->post('/admin/lms/students', [
+            'name' => 'Valid Secure Student',
+            'email' => 'alex.secure@example.com',
+            'password' => 'ValidGuard!9482',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->post('/register', [
+            'name' => 'Register Weak Test',
+            'email' => 'regcheck@example.com',
+            'password' => 'regcheck@example.com',
+            'password_confirmation' => 'regcheck@example.com',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($student)->put('/student/profile/password', [
+            'current_password' => 'password',
+            'password' => 'student@code2work.io',
+            'password_confirmation' => 'student@code2work.io',
+        ])->assertSessionHasErrors('password');
+
+        // SEC-07: Reserved custom_admin_slug values are blocked cleanly
+        $this->actingAs($admin)->put('/admin/settings', [
+            'site_name' => 'CODE2WORK',
+            'site_tagline' => 'From First Line of Code to Hired Engineer',
+            'contact_email' => 'admissions@code2work.io',
+            'contact_phone' => '+1 (800) 555-0248',
+            'default_meta_title' => 'CODE2WORK',
+            'default_meta_description' => 'LMS',
+            'default_meta_keywords' => 'lms',
+            'custom_admin_slug' => 'student',
+        ])->assertSessionHasErrors('custom_admin_slug');
+
+        // PAY-01: Enabling razorpay_enabled=1 without API keys returns explicit field error instead of silent broken state
+        Setting::setValue('razorpay_key_id', '');
+        Setting::setValue('razorpay_key_secret', '');
+        $this->actingAs($admin)->put('/admin/settings', [
+            'site_name' => 'CODE2WORK',
+            'site_tagline' => 'From First Line of Code to Hired Engineer',
+            'contact_email' => 'admissions@code2work.io',
+            'contact_phone' => '+1 (800) 555-0248',
+            'default_meta_title' => 'CODE2WORK',
+            'default_meta_description' => 'LMS',
+            'default_meta_keywords' => 'lms',
+            'razorpay_enabled' => '1',
+            'razorpay_key_id' => '',
+            'razorpay_key_secret' => '',
+        ])->assertSessionHasErrors('razorpay_key_id');
+
+        // SEC-03: Webhook payload amount tampering must fail without activating enrollment
+        Setting::setValue('razorpay_enabled', '1');
+        Setting::setValue('razorpay_key_id', 'rzp_test_Key123');
+        Setting::setValue('razorpay_key_secret', 'rzp_secret_123');
+        Setting::setValue('razorpay_webhook_secret', 'wh_secret_123');
+
+        $javaCourse = Course::where('slug', 'java-spring-cloud')->firstOrFail();
+        $secureStudent = User::where('email', 'alex.secure@example.com')->firstOrFail();
+
+        Http::fake([
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_AmountGuard001',
+                'amount' => 2499900,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
+        ]);
+
+        $orderIdRes = $this->actingAs($secureStudent)
+            ->postJson("/student/courses/{$javaCourse->id}/razorpay/order")
+            ->assertStatus(200);
+        $tamperedPayId = (int) $orderIdRes->json('payment_id');
+
+        $tamperedWhPayload = json_encode([
+            'event' => 'payment.captured',
+            'payload' => [
+                'payment' => [
+                    'entity' => [
+                        'id' => 'pay_Underpaid001',
+                        'order_id' => 'order_AmountGuard001',
+                        'status' => 'captured',
+                        'currency' => 'INR',
+                        'amount' => 100, // 1.00 INR instead of 24999.00 INR
+                    ],
+                ],
+            ],
+        ]);
+        $tamperedWhSig = hash_hmac('sha256', $tamperedWhPayload, 'wh_secret_123');
+        $this->call('POST', '/payments/razorpay/webhook', [], [], [], [
+            'HTTP_X_RAZORPAY_SIGNATURE' => $tamperedWhSig,
+            'CONTENT_TYPE' => 'application/json',
+        ], $tamperedWhPayload)->assertStatus(200);
+
+        $this->assertSame('failed', Payment::findOrFail($tamperedPayId)->status);
+        $this->assertFalse(
+            Enrollment::where('user_id', $secureStudent->id)->where('course_id', $javaCourse->id)->exists()
+        );
+
+        // SEC-06: Dangerous javascript: URI inside saved CMS page blocks is sanitized to #
+        $aboutPage = Page::where('slug', 'about')->firstOrFail();
+        $blocks = $aboutPage->blocks;
+        $blocks[0]['data']['cta_url'] = 'javascript:alert(document.cookie)';
+        $this->actingAs($admin)->put("/admin/pages/{$aboutPage->id}", [
+            'title' => $aboutPage->title,
+            'slug' => $aboutPage->slug,
+            'status' => 'published',
+            'blocks' => $blocks,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('#', $aboutPage->fresh()->blocks[0]['data']['cta_url']);
     }
 }
