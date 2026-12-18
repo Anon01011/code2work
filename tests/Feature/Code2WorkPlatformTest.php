@@ -1700,6 +1700,7 @@ class Code2WorkPlatformTest extends TestCase
             'password' => 'ValidGuard!9482',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
+        \Illuminate\Support\Facades\Auth::logout();
         $this->post('/register', [
             'name' => 'Register Weak Test',
             'email' => 'regcheck@example.com',

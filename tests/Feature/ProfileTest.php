@@ -73,15 +73,15 @@ class ProfileTest extends TestCase
             ->from('/student/profile')
             ->put('/student/profile/password', [
                 'current_password' => 'password',
-                'password' => 'new-secure-password',
-                'password_confirmation' => 'new-secure-password',
+                'password' => 'NewStrongPass!2026',
+                'password_confirmation' => 'NewStrongPass!2026',
             ]);
 
         $response
             ->assertSessionHasNoErrors()
             ->assertRedirect('/student/profile');
 
-        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('NewStrongPass!2026', $user->fresh()->password));
     }
 
     public function test_correct_password_must_be_provided_to_update_password(): void
