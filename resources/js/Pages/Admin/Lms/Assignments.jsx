@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import { safeHttpUrl } from '@/utils/safeUrl';
 import { BookOpen, ClipboardCheck, Download, Edit3, ExternalLink, FolderGit2, Link2, Plus, Trash2, Upload } from 'lucide-react';
@@ -22,6 +23,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
     const [gradeDrafts, setGradeDrafts] = useState({});
     const [projectDrafts, setProjectDrafts] = useState({});
     const [isDirty, setIsDirty] = useState(false);
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const defaultCourseId = selectedCourseId || courses[0]?.id || '';
     const resolvedCourseKey = selectedCourseKey || courses.find(c => c.id === selectedCourseId)?.route_key || '';
@@ -319,7 +321,19 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                     </div>
                                     <div style={{ display: 'flex', gap: '0.4rem' }}>
                                         <button type="button" onClick={() => startEdit(a)} className="btn btn-secondary btn-small"><Edit3 size={13} /> Edit</button>
-                                        <button type="button" onClick={() => confirm(`Delete "${a.title}"?`) && router.delete(`/admin/lms/assignments/${a.route_key}`, { preserveScroll: true })} className="btn btn-danger btn-small"><Trash2 size={13} /></button>
+                                        <button
+                                            type="button"
+                                            onClick={() => askConfirm({
+                                                title: 'Delete Assignment',
+                                                message: `Delete assignment "${a.title}"? Existing submissions linked to it will also be removed.`,
+                                                confirmLabel: 'Delete Assignment',
+                                                tone: 'danger',
+                                                onConfirm: () => router.delete(`/admin/lms/assignments/${a.route_key}`, { preserveScroll: true }),
+                                            })}
+                                            className="btn btn-danger btn-small"
+                                        >
+                                            <Trash2 size={13} />
+                                        </button>
                                     </div>
                                 </div>
                                 <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.65rem 0 0' }}>{a.description}</p>
@@ -461,6 +475,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
                     })}
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

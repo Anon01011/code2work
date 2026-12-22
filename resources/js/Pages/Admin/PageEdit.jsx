@@ -6,6 +6,7 @@ import GuestLayout from '@/Layouts/GuestLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import ThemeProvider from '@/Components/ThemeProvider';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { getContactEmail, getSiteName } from '@/lib/branding';
 
@@ -456,6 +457,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
         isDirty,
         message: 'You have unsaved changes in the Page Builder. Exiting now will discard your edits.',
     });
+    const { askPrompt, showNotice, confirmModal } = useConfirmDialog();
 
     // Revision History & Realtime Undo/Redo State
     const [history, setHistory] = useState([JSON.parse(JSON.stringify(page.blocks || []))]);
@@ -1715,25 +1717,34 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
     const handleSaveCustomWidget = (idx) => {
         const target = data.blocks[idx];
         if (!target) return;
-        const name = prompt('Enter a name for your custom widget:', `${getWidgetMeta(target.type).label} Custom`);
-        if (!name) return;
+        askPrompt({
+            title: 'Save Custom Widget Preset',
+            message: 'Save this configured widget into your reusable library for quick drag-and-drop placement.',
+            inputLabel: 'Custom Widget Name *',
+            defaultValue: `${getWidgetMeta(target.type).label} Custom`,
+            confirmLabel: 'Save Widget',
+            onConfirm: (rawName) => {
+                const name = String(rawName || '').trim();
+                if (!name) return;
 
-        const newCustom = {
-            id: `custom-${Date.now()}`,
-            name,
-            type: target.type,
-            data: JSON.parse(JSON.stringify(target.data))
-        };
+                const newCustom = {
+                    id: `custom-${Date.now()}`,
+                    name,
+                    type: target.type,
+                    data: JSON.parse(JSON.stringify(target.data)),
+                };
 
-        const updated = [...customWidgets, newCustom];
-        setCustomWidgets(updated);
-        try {
-            localStorage.setItem('code2work_custom_widgets', JSON.stringify(updated));
-        } catch (e) { }
+                const updated = [...customWidgets, newCustom];
+                setCustomWidgets(updated);
+                try {
+                    localStorage.setItem('code2work_custom_widgets', JSON.stringify(updated));
+                } catch (e) { }
 
-        setSavedToast(`Saved custom widget "${name}"!`);
-        setTimeout(() => setSavedToast(false), 2500);
-        closeContextMenu();
+                setSavedToast(`Saved custom widget "${name}"!`);
+                setTimeout(() => setSavedToast(false), 2500);
+                closeContextMenu();
+            },
+        });
     };
 
     const handleAddCustomWidget = (customWidget) => {
@@ -1905,12 +1916,24 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 const importedBlocks = JSON.parse(event.target.result);
                 if (Array.isArray(importedBlocks)) {
                     setData('blocks', importedBlocks);
-                    alert('Page layout template imported successfully!');
+                    showNotice({
+                        title: 'Template Imported',
+                        message: 'Page layout template imported successfully!',
+                        tone: 'success',
+                    });
                 } else {
-                    alert('Invalid template format: expected an array of blocks.');
+                    showNotice({
+                        title: 'Invalid Template Format',
+                        message: 'Invalid template format: expected an array of blocks.',
+                        tone: 'warning',
+                    });
                 }
             } catch (err) {
-                alert('Error parsing JSON template file.');
+                showNotice({
+                    title: 'Template Parse Error',
+                    message: 'Error parsing JSON template file.',
+                    tone: 'danger',
+                });
             }
         };
         reader.readAsText(file);
@@ -5628,6 +5651,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
             </div>
             <UnsavedChangesDialog />
+            {confirmModal}
         </MediaPickerContext.Provider>
     );
 }

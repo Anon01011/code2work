@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     CheckCircle2, Clock, CreditCard, Download, Eye, Landmark, Mail,
@@ -57,6 +58,7 @@ export default function Payments({
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejectReason, setRejectReason] = useState('');
     const [manualOpen, setManualOpen] = useState(false);
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const manualForm = useForm({
         user_id: students[0]?.id ? String(students[0].id) : '',
@@ -76,10 +78,13 @@ export default function Payments({
     };
 
     const handleApprove = (payment) => {
-        if (!confirm(`Approve payment ${payment.receipt_number} (${formatMoney(payment.amount, payment.currency)}) and enroll ${payment.user?.name} into ${payment.course?.title}?`)) {
-            return;
-        }
-        router.patch(`/admin/lms/payments/${payment.route_key}/approve`, {}, { preserveScroll: true });
+        askConfirm({
+            title: 'Approve Payment & Enroll Student',
+            message: `Approve payment ${payment.receipt_number} (${formatMoney(payment.amount, payment.currency)}) and enroll ${payment.user?.name || 'this student'} into ${payment.course?.title || 'this course'}?`,
+            confirmLabel: 'Approve & Enroll',
+            tone: 'success',
+            onConfirm: () => router.patch(`/admin/lms/payments/${payment.route_key}/approve`, {}, { preserveScroll: true }),
+        });
     };
 
     const handleRejectSubmit = (e) => {
@@ -445,6 +450,7 @@ export default function Payments({
                     </form>
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import {
     ArrowDown, ArrowLeft, ArrowUp, Award, BookOpen, ClipboardCheck, Clock, Download,
     Edit3, ExternalLink, FileText, GraduationCap, Library, Link2, PlayCircle,
@@ -19,6 +20,7 @@ export default function CourseShow({ course, instructors = [] }) {
 
     const [lessonModalOpen, setLessonModalOpen] = useState(false);
     const [editingLesson, setEditingLesson] = useState(null);
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const lessonForm = useForm({
         module_name: (Array.isArray(course?.modules) && course.modules[0]) || 'Module 1',
@@ -86,10 +88,13 @@ export default function CourseShow({ course, instructors = [] }) {
     };
 
     const handleDeleteLesson = (lesson) => {
-        if (!confirm(`Delete lesson "${lesson.title}"? Student completions for this lesson will also be removed.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/courses/${course.route_key}/lessons/${lesson.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Delete Lesson',
+            message: `Delete lesson "${lesson.title}"? Student completions for this lesson will also be removed.`,
+            confirmLabel: 'Delete Lesson',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/courses/${course.route_key}/lessons/${lesson.route_key}`, { preserveScroll: true }),
+        });
     };
 
     const handleAssignInstructor = (e) => {
@@ -635,6 +640,7 @@ export default function CourseShow({ course, instructors = [] }) {
                     </form>
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

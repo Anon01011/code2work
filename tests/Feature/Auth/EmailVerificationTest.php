@@ -2,11 +2,15 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class EmailVerificationTest extends TestCase
@@ -54,5 +58,32 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user)->get($verificationUrl);
 
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_verification_resend_and_registration_handle_smtp_transport_errors_gracefully(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        Notification::shouldReceive('send')
+            ->andThrow(new TransportException('535 5.7.0 Invalid credentials'));
+
+        $this->actingAs($user)
+            ->post('/email/verification-notification')
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        auth()->logout();
+        Setting::updateOrCreate(['key' => 'require_email_verification'], ['value' => '1']);
+
+        $this->post('/register', [
+            'name' => 'Test Learner',
+            'email' => 'learner-smtp-fallback@example.com',
+            'password' => 'Str0ng!Pass#99',
+            'password_confirmation' => 'Str0ng!Pass#99',
+            'accept_legal' => '1',
+        ])->assertRedirect(route('verification.notice', absolute: false))
+          ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', ['email' => 'learner-smtp-fallback@example.com']);
     }
 }

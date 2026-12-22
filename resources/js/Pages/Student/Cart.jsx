@@ -1,6 +1,7 @@
 import React from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import StudentLayout from '@/Layouts/StudentLayout';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { getSiteName, pageTitle } from '@/lib/branding';
 import {
     AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Clock,
@@ -49,9 +50,15 @@ export default function Cart({
 }) {
     const { settings } = usePage().props;
     const siteName = getSiteName(settings);
+    const { askConfirm, confirmModal } = useConfirmDialog();
     const handleRemove = (item) => {
-        if (!confirm(`Remove "${item.course?.title || 'this course'}" from your cart?`)) return;
-        router.delete(`/student/cart/${item.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Remove Course From Cart',
+            message: `Remove "${item.course?.title || 'this course'}" from your cart?`,
+            confirmLabel: 'Remove Course',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/student/cart/${item.route_key}`, { preserveScroll: true }),
+        });
     };
 
     const handleFreeEnroll = (courseKey) => {
@@ -199,6 +206,7 @@ export default function Cart({
                     </div>
                 </div>
             )}
+            {confirmModal}
         </StudentLayout>
     );
 }

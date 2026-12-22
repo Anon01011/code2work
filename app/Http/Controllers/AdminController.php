@@ -19,7 +19,10 @@ use App\Models\Enrollment;
 use App\Models\Event;
 use App\Models\Instructor;
 use App\Models\LearningMaterial;
+use App\Models\LessonProgress;
 use App\Models\LoginAttempt;
+use App\Models\MaterialProgress;
+use App\Models\Menu;
 use App\Models\MobileOtpCode;
 use App\Models\NewsletterSubscriber;
 use App\Models\Page;
@@ -28,6 +31,7 @@ use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
 use App\Services\AdminAuditService;
+use App\Support\LegalPages;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -310,18 +314,35 @@ class AdminController extends Controller
         $mediaDir = public_path('uploads/media');
         $mediaFilesCount = File::isDirectory($mediaDir) ? count(File::files($mediaDir)) : 0;
 
+        $materialTopicsCount = count(Setting::materialTopics());
+        $legalSummary = LegalPages::adminSummary();
+        $legalEnabledCount = collect($legalSummary)->where('enabled', true)->count();
+
         $moduleTrackers = [
             'lms' => [
                 'categoriesCount' => CourseCategory::count(),
                 'lessonsCount' => CourseLesson::count(),
                 'publishedLessonsCount' => CourseLesson::where('is_published', true)->count(),
                 'materialsCount' => LearningMaterial::count(),
+                'materialTopicsCount' => $materialTopicsCount,
+                'instructorsTotal' => $totalInstructors,
+                'instructorsActive' => Instructor::where('is_active', true)->count(),
                 'assignmentsCount' => Assignment::count(),
                 'pendingSubmissionsCount' => $pendingSubmissions,
                 'projectsTotal' => StudentProject::count(),
                 'projectsReviewPending' => StudentProject::where('status', 'submitted')->count(),
                 'certTemplatesCount' => CertificateTemplate::count(),
                 'activeCertTemplatesCount' => CertificateTemplate::where('is_active', true)->count(),
+            ],
+            'learning' => [
+                'lessonsCompletedPeriod' => LessonProgress::where('is_completed', true)
+                    ->whereBetween('completed_at', [$startDate, $endDate])
+                    ->count(),
+                'materialsCompletedPeriod' => MaterialProgress::where('is_completed', true)
+                    ->whereBetween('completed_at', [$startDate, $endDate])
+                    ->count(),
+                'submissionsInPeriod' => AssignmentSubmission::whereBetween('created_at', [$startDate, $endDate])->count(),
+                'certificatesPeriod' => Certificate::whereBetween('issued_at', [$startDate, $endDate])->count(),
             ],
             'carts' => [
                 'inCartCount' => CourseCartItem::where('status', 'in_cart')->count(),
@@ -339,6 +360,9 @@ class AdminController extends Controller
                 'blogCategoriesCount' => BlogCategory::count(),
                 'newsletterSubscribers' => NewsletterSubscriber::count(),
                 'mediaFilesCount' => $mediaFilesCount,
+                'menusCount' => Menu::count(),
+                'legalEnabledCount' => $legalEnabledCount,
+                'legalTotalCount' => count($legalSummary),
                 'sitemapExists' => file_exists(storage_path('app/sitemap.xml')),
                 'sitemapUpdatedAt' => file_exists(storage_path('app/sitemap.xml')) ? date('Y-m-d H:i', (int) filemtime(storage_path('app/sitemap.xml'))) : null,
             ],
@@ -350,6 +374,23 @@ class AdminController extends Controller
                 'rsvpCount' => $workshopRsvpTotal,
             ],
         ];
+
+        $instructorRoster = Instructor::withCount('courses')
+            ->orderByDesc('is_active')
+            ->orderByDesc('courses_count')
+            ->orderBy('name')
+            ->take(5)
+            ->get(['id', 'name', 'title', 'company', 'is_active'])
+            ->map(fn ($inst) => [
+                'route_key' => $inst->route_key,
+                'name' => $inst->name,
+                'title' => $inst->title,
+                'company' => $inst->company,
+                'courses_count' => (int) $inst->courses_count,
+                'is_active' => (bool) $inst->is_active,
+                'link' => '/admin/lms/instructors/' . $inst->route_key . '/edit',
+            ])
+            ->values();
 
         // Live Security, OTP & Infrastructure Posture Tracker
         $allSettings = Setting::allCached();
@@ -397,7 +438,7 @@ class AdminController extends Controller
                 'razorpay_status' => ($razorpayToggle && $razorpayConfigured) ? (($allSettings['razorpay_mode'] ?? 'test') === 'live' ? 'live' : 'test') : 'disabled',
                 'offline_payment_enabled' => ($allSettings['offline_payment_enabled'] ?? '1') !== '0',
                 'smtp_configured' => trim((string) ($allSettings['smtp_host'] ?? '')) !== '',
-                'storage_linked' => is_link(public_path('storage')) || is_dir(public_path('storage')),
+                'storage_linked' => Setting::isStorageLinked(),
                 'app_debug' => (bool) config('app.debug', false),
             ],
         ];
@@ -423,6 +464,7 @@ class AdminController extends Controller
             'recentInquiries' => $recentInquiries,
             'upcomingEventsList' => $upcomingEventsList,
             'recentAdminLogs' => $recentAdminLogs,
+            'instructorRoster' => $instructorRoster,
         ]);
     }
 

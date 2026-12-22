@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import { pageTitle } from '@/lib/branding';
 import { Award, CheckCircle2, Copy, Edit3, Eye, Plus, Search, Star, Trash2 } from 'lucide-react';
@@ -19,6 +20,7 @@ export default function Certificates({
     const [search, setSearch] = useState(filters?.search || '');
     const [courseType, setCourseType] = useState(filters?.course_type || '');
     const [layoutStyle, setLayoutStyle] = useState(filters?.layout_style || '');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const applyFilter = (overrides = {}) => {
         router.get('/admin/lms/certificates', {
@@ -33,10 +35,13 @@ export default function Certificates({
     };
 
     const handleDeleteTemplate = (tpl) => {
-        if (!confirm(`Delete certificate template "${tpl.name}"? Courses or certificates using it will fall back to the default template.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/certificates/templates/${tpl.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Delete Certificate Template',
+            message: `Delete certificate template "${tpl.name}"? Courses or certificates using it will fall back to the default template.`,
+            confirmLabel: 'Delete Template',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/certificates/templates/${tpl.route_key}`, { preserveScroll: true }),
+        });
     };
 
     const templateList = templates?.data || [];
@@ -293,11 +298,13 @@ export default function Certificates({
                                                     </Link>
                                                     <button
                                                         type="button"
-                                                        onClick={() => {
-                                                            if (confirm(`Revoke certificate ${cert.certificate_code}?`)) {
-                                                                router.delete(`/admin/lms/certificates/${cert.route_key}`, { preserveScroll: true });
-                                                            }
-                                                        }}
+                                                        onClick={() => askConfirm({
+                                                            title: 'Revoke Certificate',
+                                                            message: `Revoke certificate ${cert.certificate_code}? The student will no longer be able to verify or download it.`,
+                                                            confirmLabel: 'Revoke Certificate',
+                                                            tone: 'danger',
+                                                            onConfirm: () => router.delete(`/admin/lms/certificates/${cert.route_key}`, { preserveScroll: true }),
+                                                        })}
                                                         className="btn btn-danger btn-small"
                                                     >
                                                         <Trash2 size={13} />
@@ -312,6 +319,7 @@ export default function Certificates({
                     )}
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

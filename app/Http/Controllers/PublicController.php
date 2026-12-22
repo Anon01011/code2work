@@ -19,6 +19,7 @@ use App\Support\LegalPages;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -197,6 +198,10 @@ class PublicController extends Controller
         ];
 
         $topic = $slug ? ($topicMap[$slug] ?? null) : null;
+        if ($slug && $topic === null) {
+            $topic = collect(Setting::materialTopics())
+                ->first(fn ($t) => Str::slug($t) === $slug);
+        }
         $materials = LearningMaterial::when($topic, fn ($q) => $q->where('topic', $topic))
             ->orderBy('id')
             ->get(['id', 'course_id', 'title', 'topic', 'type', 'delivery_mode', 'duration_minutes', 'description']);

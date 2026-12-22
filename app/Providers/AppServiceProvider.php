@@ -70,12 +70,14 @@ class AppServiceProvider extends ServiceProvider
                 $host = $settings['smtp_host'] ?? $settings['mail_host'] ?? null;
 
                 if (! empty($host)) {
+                    $enc = strtolower(trim((string) ($settings['smtp_encryption'] ?? $settings['mail_encryption'] ?? 'tls')));
                     config([
-                        'mail.mailers.smtp.host' => $host,
-                        'mail.mailers.smtp.port' => $settings['smtp_port'] ?? $settings['mail_port'] ?? 587,
+                        'mail.mailers.smtp.scheme' => $enc === 'ssl' ? 'smtps' : 'smtp',
+                        'mail.mailers.smtp.host' => trim((string) $host),
+                        'mail.mailers.smtp.port' => (int) ($settings['smtp_port'] ?? $settings['mail_port'] ?? 587),
                         'mail.mailers.smtp.username' => $settings['smtp_username'] ?? $settings['mail_username'] ?? null,
                         'mail.mailers.smtp.password' => $settings['smtp_password'] ?? $settings['mail_password'] ?? null,
-                        'mail.mailers.smtp.encryption' => $settings['smtp_encryption'] ?? $settings['mail_encryption'] ?? 'tls',
+                        'mail.mailers.smtp.encryption' => $enc === 'none' ? null : $enc,
                         'mail.from.address' => $settings['smtp_from_email'] ?? $settings['mail_from_address'] ?? config('mail.from.address', 'no-reply@example.com'),
                         'mail.from.name' => $settings['smtp_from_name'] ?? $settings['site_name'] ?? config('app.name', 'Application'),
                     ]);

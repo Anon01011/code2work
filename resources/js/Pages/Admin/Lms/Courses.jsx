@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     Award, BookOpen, ClipboardCheck, Edit3, Eye, FolderKanban, GraduationCap,
@@ -13,6 +14,7 @@ export default function Courses({ courses = [], instructors = [], categories = [
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [categoryFilter, setCategoryFilter] = useState('all');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const filteredCourses = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -34,10 +36,13 @@ export default function Courses({ courses = [], instructors = [], categories = [
     const totalMaterials = courses.reduce((sum, c) => sum + (c.learning_materials_count || 0), 0);
 
     const handleDelete = (c) => {
-        if (!confirm(`Delete course "${c.title}"? This will also remove associated materials, assignments, and enrollments.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/courses/${c.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Delete Course',
+            message: `Delete course "${c.title}"? This will also remove associated materials, assignments, and enrollments.`,
+            confirmLabel: 'Delete Course',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/courses/${c.route_key}`, { preserveScroll: true }),
+        });
     };
 
     return (
@@ -271,6 +276,7 @@ export default function Courses({ courses = [], instructors = [], categories = [
                     ))}
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

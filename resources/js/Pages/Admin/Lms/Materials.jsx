@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
-import { BookOpen, Clock, Download, Edit3, ExternalLink, FileText, Link2, Plus, Trash2, Upload } from 'lucide-react';
+import { BookOpen, Clock, Download, Edit3, ExternalLink, FileText, Link2, Plus, Tag, Trash2, Upload, X } from 'lucide-react';
 
-const TOPICS = ['Python', 'JavaScript', 'React', 'Java', 'SQL', 'Data Science'];
+const CORE_TOPICS = ['Python', 'JavaScript', 'React', 'Java', 'SQL', 'Data Science'];
 const TYPES = ['guide', 'video', 'cheatsheet', 'lab', 'slides'];
 const DELIVERY_MODES = [
     { key: 'url', label: 'URL / Link', icon: Link2 },
@@ -13,7 +14,7 @@ const DELIVERY_MODES = [
     { key: 'reading', label: 'Reading Guide', icon: BookOpen },
 ];
 
-export default function Materials({ materials = [], courses = [], selectedCourseId = null, selectedCourseKey = null }) {
+export default function Materials({ materials = [], courses = [], topics = [], selectedCourseId = null, selectedCourseKey = null }) {
     const { settings } = usePage().props;
     const [editingId, setEditingId] = useState(null);
     const [existingFileInfo, setExistingFileInfo] = useState(null);
@@ -21,13 +22,19 @@ export default function Materials({ materials = [], courses = [], selectedCourse
     const [errors, setErrors] = useState({});
     const [isDirty, setIsDirty] = useState(false);
 
+    const initialTopics = Array.isArray(topics) && topics.length > 0 ? topics : CORE_TOPICS;
+    const [topicOptions, setTopicOptions] = useState(initialTopics);
+    const [topicFilter, setTopicFilter] = useState('ALL');
+    const [topicModal, setTopicModal] = useState(null); // { name, saving, error }
+    const { askConfirm, confirmModal } = useConfirmDialog();
+
     const defaultCourseId = selectedCourseId || courses[0]?.id || '';
     const resolvedCourseKey = selectedCourseKey || courses.find(c => c.id === selectedCourseId)?.route_key || '';
 
     const [formData, setFormData] = useState({
         course_id: defaultCourseId,
         title: '',
-        topic: 'Python',
+        topic: initialTopics[0] || 'Python',
         type: 'guide',
         delivery_mode: 'url',
         resource_url: '',
@@ -69,7 +76,7 @@ export default function Materials({ materials = [], courses = [], selectedCourse
         setFormData({
             course_id: defaultCourseId,
             title: '',
-            topic: 'Python',
+            topic: topicOptions[0] || 'Python',
             type: 'guide',
             delivery_mode: 'url',
             resource_url: '',
@@ -79,6 +86,51 @@ export default function Materials({ materials = [], courses = [], selectedCourse
             description: '',
         });
     };
+
+    const handleTopicCreate = async (e) => {
+        e.preventDefault();
+        if (!topicModal) return;
+        const clean = (topicModal.name || '').trim();
+        if (!clean) {
+            setTopicModal(prev => ({ ...prev, error: 'Please enter a topic name.' }));
+            return;
+        }
+        setTopicModal(prev => ({ ...prev, saving: true, error: '' }));
+        try {
+            const res = await window.axios.post('/admin/lms/materials/topics', { name: clean });
+            const nextList = Array.isArray(res.data?.topics) ? res.data.topics : [...topicOptions, clean];
+            const createdTopic = res.data?.topic || clean;
+            setTopicOptions(nextList);
+            setField('topic', createdTopic);
+            setTopicModal(null);
+        } catch (err) {
+            const msg = err?.response?.data?.errors?.name?.[0] || err?.response?.data?.message || 'Unable to add topic.';
+            setTopicModal(prev => ({ ...prev, saving: false, error: msg }));
+        }
+    };
+
+    const handleTopicDelete = async (topicName) => {
+        try {
+            const res = await window.axios.delete('/admin/lms/materials/topics', { data: { name: topicName } });
+            const nextList = Array.isArray(res.data?.topics)
+                ? res.data.topics
+                : topicOptions.filter(t => t.toLowerCase() !== topicName.toLowerCase());
+            setTopicOptions(nextList);
+            if (formData.topic.toLowerCase() === topicName.toLowerCase()) {
+                setField('topic', nextList[0] || 'Python');
+            }
+            if (topicFilter.toLowerCase() === topicName.toLowerCase()) {
+                setTopicFilter('ALL');
+            }
+        } catch (err) {
+            const msg = err?.response?.data?.errors?.name?.[0] || err?.response?.data?.message || 'Cannot delete topic.';
+            setTopicModal(prev => prev ? { ...prev, error: msg } : { name: '', saving: false, error: msg });
+        }
+    };
+
+    const visibleMaterials = topicFilter === 'ALL'
+        ? materials
+        : materials.filter(m => (m.topic || '').toLowerCase() === topicFilter.toLowerCase());
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -156,12 +208,31 @@ export default function Materials({ materials = [], courses = [], selectedCourse
                             {errors.title && <div style={{ color: 'var(--error)', fontSize: '0.75rem', marginTop: '0.2rem' }}>{errors.title}</div>}
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 85px', gap: '0.5rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 76px', gap: '0.5rem' }}>
                             <div>
                                 <label style={{ fontSize: '0.78rem', fontWeight: 700, display: 'block', marginBottom: '0.2rem' }}>Topic *</label>
-                                <select className="form-control" value={formData.topic} onChange={e => setField('topic', e.target.value)}>
-                                    {TOPICS.map(t => <option key={t} value={t}>{t}</option>)}
-                                </select>
+                                <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                                    <select className="form-control" style={{ flex: 1, minWidth: 0 }} value={formData.topic} onChange={e => setField('topic', e.target.value)}>
+                                        {topicOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                                        {formData.topic && !topicOptions.some(t => t.toLowerCase() === formData.topic.toLowerCase()) && (
+                                            <option value={formData.topic}>{formData.topic}</option>
+                                        )}
+                                    </select>
+                                    <button
+                                        type="button"
+                                        aria-label="Add or manage material topics"
+                                        title="Add / Manage Topics"
+                                        onClick={() => setTopicModal({ name: '', saving: false, error: '' })}
+                                        style={{
+                                            width: '36px', height: '38px', borderRadius: '8px', flexShrink: 0,
+                                            border: '1px solid var(--accent-soft-border)', background: 'var(--accent-gold-subtle)',
+                                            color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                        }}
+                                    >
+                                        <Plus size={15} />
+                                    </button>
+                                </div>
+                                {errors.topic && <div style={{ color: 'var(--error)', fontSize: '0.75rem', marginTop: '0.2rem' }}>{errors.topic}</div>}
                             </div>
                             <div>
                                 <label style={{ fontSize: '0.78rem', fontWeight: 700, display: 'block', marginBottom: '0.2rem' }}>Format *</label>
@@ -280,8 +351,62 @@ export default function Materials({ materials = [], courses = [], selectedCourse
                     </div>
                 </form>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1rem' }}>
-                    {materials.map(mat => (
+                <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                            <button
+                                type="button"
+                                onClick={() => setTopicFilter('ALL')}
+                                style={{
+                                    padding: '0.3rem 0.7rem', borderRadius: '999px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer',
+                                    border: `1px solid ${topicFilter === 'ALL' ? 'var(--accent-gold)' : 'var(--border-color)'}`,
+                                    background: topicFilter === 'ALL' ? 'var(--accent-gold)' : 'var(--bg-card)',
+                                    color: topicFilter === 'ALL' ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-secondary)',
+                                }}
+                            >
+                                All ({materials.length})
+                            </button>
+                            {topicOptions.map(t => {
+                                const active = topicFilter.toLowerCase() === t.toLowerCase();
+                                const count = materials.filter(m => (m.topic || '').toLowerCase() === t.toLowerCase()).length;
+                                return (
+                                    <button
+                                        key={t}
+                                        type="button"
+                                        onClick={() => setTopicFilter(t)}
+                                        style={{
+                                            padding: '0.3rem 0.7rem', borderRadius: '999px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer',
+                                            border: `1px solid ${active ? 'var(--accent-gold)' : 'var(--border-color)'}`,
+                                            background: active ? 'var(--accent-gold)' : 'var(--bg-card)',
+                                            color: active ? 'var(--btn-primary-text, #ffffff)' : 'var(--text-secondary)',
+                                        }}
+                                    >
+                                        {t} ({count})
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setTopicModal({ name: '', saving: false, error: '' })}
+                            style={{
+                                display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                padding: '0.35rem 0.75rem', borderRadius: '8px', cursor: 'pointer',
+                                border: '1px solid var(--accent-soft-border)', background: 'var(--accent-gold-subtle)',
+                                color: 'var(--accent-gold)', fontSize: '0.75rem', fontWeight: 700,
+                            }}
+                        >
+                            <Tag size={13} /> + Add / Manage Topics
+                        </button>
+                    </div>
+
+                    {visibleMaterials.length === 0 ? (
+                        <div className="card" style={{ padding: '2.5rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                            No course materials match this filter yet. Use the form on the left to add one.
+                        </div>
+                    ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1rem' }}>
+                            {visibleMaterials.map(mat => (
                         <div key={mat.id} className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                                 <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>
@@ -317,12 +442,96 @@ export default function Materials({ materials = [], courses = [], selectedCourse
 
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem', paddingTop: '0.65rem', borderTop: '1px solid var(--border-color)' }}>
                                 <button type="button" onClick={() => startEdit(mat)} className="btn btn-secondary btn-small"><Edit3 size={13} /> Edit</button>
-                                <button type="button" onClick={() => confirm(`Delete "${mat.title}"?`) && router.delete(`/admin/lms/materials/${mat.route_key}`, { preserveScroll: true })} className="btn btn-danger btn-small"><Trash2 size={13} /></button>
+                                <button
+                                    type="button"
+                                    onClick={() => askConfirm({
+                                        title: 'Delete Course Material',
+                                        message: `Delete "${mat.title}"? Students will no longer be able to access or download this resource.`,
+                                        confirmLabel: 'Delete Material',
+                                        tone: 'danger',
+                                        onConfirm: () => router.delete(`/admin/lms/materials/${mat.route_key}`, { preserveScroll: true }),
+                                    })}
+                                    className="btn btn-danger btn-small"
+                                >
+                                    <Trash2 size={13} />
+                                </button>
                             </div>
                         </div>
                     ))}
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {topicModal && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000 }}>
+                    <form onSubmit={handleTopicCreate} style={{ width: '100%', maxWidth: '440px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '1.4rem', display: 'grid', gap: '0.95rem', boxShadow: '0 20px 45px rgba(15,23,42,0.22)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h3 style={{ margin: 0, fontSize: '1.04rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                                <Tag size={16} style={{ color: 'var(--accent-gold)' }} /> Material Topics Manager
+                            </h3>
+                            <button type="button" disabled={topicModal.saving} onClick={() => setTopicModal(null)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div>
+                            <label style={{ fontSize: '0.78rem', fontWeight: 700, display: 'block', marginBottom: '0.25rem' }}>New Topic Name *</label>
+                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                <input
+                                    type="text"
+                                    autoFocus
+                                    className="form-control"
+                                    value={topicModal.name}
+                                    onChange={e => setTopicModal(prev => ({ ...prev, name: e.target.value, error: '' }))}
+                                    placeholder="e.g. Cloud & DevOps, System Design"
+                                />
+                                <button type="submit" disabled={topicModal.saving} className="btn btn-primary" style={{ whiteSpace: 'nowrap' }}>
+                                    <Plus size={14} /> {topicModal.saving ? 'Saving...' : 'Add'}
+                                </button>
+                            </div>
+                            {topicModal.error && <p style={{ margin: '0.35rem 0 0', color: '#dc2626', fontSize: '0.78rem', fontWeight: 600 }}>{topicModal.error}</p>}
+                        </div>
+
+                        <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.8rem' }}>
+                            <div style={{ fontSize: '0.73rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                                Existing Topics ({topicOptions.length})
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', maxHeight: '190px', overflowY: 'auto' }}>
+                                {topicOptions.map(t => {
+                                    const isCore = CORE_TOPICS.some(c => c.toLowerCase() === t.toLowerCase());
+                                    const usageCount = materials.filter(m => (m.topic || '').toLowerCase() === t.toLowerCase()).length;
+                                    const canDelete = !isCore && usageCount === 0;
+                                    return (
+                                        <span key={t} style={{
+                                            display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                            padding: '0.26rem 0.6rem', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 700,
+                                            background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
+                                        }}>
+                                            <span>{t}</span>
+                                            <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>({usageCount})</span>
+                                            {canDelete && (
+                                                <button
+                                                    type="button"
+                                                    title={`Remove unused topic ${t}`}
+                                                    onClick={() => handleTopicDelete(t)}
+                                                    style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <X size={12} />
+                                                </button>
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                            <p style={{ margin: '0.55rem 0 0', fontSize: '0.71rem', color: 'var(--text-secondary)' }}>
+                                Core topics and topics currently assigned to materials cannot be deleted.
+                            </p>
+                        </div>
+                    </form>
+                </div>
+            )}
+            {confirmModal}
         </AdminLayout>
     );
 }

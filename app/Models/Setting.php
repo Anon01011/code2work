@@ -150,4 +150,54 @@ class Setting extends Model
 
         return $configured !== '' ? $configured : $fallback;
     }
+
+    /**
+     * Check whether public/storage is linked (handles Windows NTFS junctions cleanly).
+     */
+    public static function isStorageLinked(): bool
+    {
+        $path = public_path('storage');
+        if (is_link($path) || is_dir($path)) {
+            return true;
+        }
+
+        $resolved = @realpath($path);
+
+        return is_string($resolved) && $resolved !== '' && is_dir($resolved);
+    }
+
+    /**
+     * Return merged, deduplicated Course Learning Material topics.
+     *
+     * @return array<int, string>
+     */
+    public static function materialTopics(): array
+    {
+        $defaults = ['Python', 'JavaScript', 'React', 'Java', 'SQL', 'Data Science'];
+        $saved = json_decode((string) static::getValue('lms_material_topics', '[]'), true);
+        $dbTopics = [];
+        try {
+            if (Schema::hasTable('learning_materials')) {
+                $dbTopics = LearningMaterial::whereNotNull('topic')->distinct()->pluck('topic')->all();
+            }
+        } catch (\Throwable $e) {
+            $dbTopics = [];
+        }
+
+        $seen = [];
+        $result = [];
+        foreach (array_merge($defaults, is_array($saved) ? $saved : [], $dbTopics) as $raw) {
+            $clean = trim((string) $raw);
+            if ($clean === '') {
+                continue;
+            }
+            $lower = mb_strtolower($clean);
+            if (! isset($seen[$lower])) {
+                $seen[$lower] = true;
+                $result[] = $clean;
+            }
+        }
+
+        return $result;
+    }
 }

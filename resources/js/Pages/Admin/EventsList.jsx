@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     Calendar, Copy, Edit3, Eye, Inbox, MapPin, Plus, Search,
@@ -28,6 +29,7 @@ export default function EventsList({ events = [], stats = {}, filters = {} }) {
     const [statusFilter, setStatusFilter] = useState(filters?.status || 'all');
     const [typeFilter, setTypeFilter] = useState(filters?.event_type || 'all');
     const [timeframe, setTimeframe] = useState(filters?.timeframe || 'all');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const applyFilters = (overrides = {}) => {
         router.get('/admin/events', {
@@ -39,9 +41,13 @@ export default function EventsList({ events = [], stats = {}, filters = {} }) {
     };
 
     const handleDelete = (key, title) => {
-        if (confirm(`Are you sure you want to permanently delete the event "${title}"?`)) {
-            router.delete(`/admin/events/${key}`, { preserveScroll: true });
-        }
+        askConfirm({
+            title: 'Delete Workshop / Event',
+            message: `Are you sure you want to permanently delete "${title}"?`,
+            confirmLabel: 'Delete Event',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/events/${key}`, { preserveScroll: true }),
+        });
     };
 
     const handleToggleStatus = (eItem) => {
@@ -313,6 +319,7 @@ export default function EventsList({ events = [], stats = {}, filters = {} }) {
                     </div>
                 )}
             </div>
+            {confirmModal}
         </AdminLayout>
     );
 }

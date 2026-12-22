@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { Eye, Trash2, Search, Layers, Edit3, LayoutTemplate, Sliders, Sparkles } from 'lucide-react';
 
 // ── SEO Edit Modal ────────────────────────────────────────────────────────────
@@ -175,23 +176,36 @@ export default function PagesList({ pages, trashedPages }) {
     const [seoPage, setSeoPage] = useState(null);     // page being SEO-edited
     const [searchTerm, setSearchTerm] = useState('');
     const [groupFilter, setGroupFilter] = useState('all');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const handleDelete = (id, title) => {
-        if (confirm(`Are you sure you want to move the page "${title}" to the trash?`)) {
-            router.delete(`/admin/pages/${id}`);
-        }
+        askConfirm({
+            title: 'Move Page to Trash',
+            message: `Are you sure you want to move "${title}" to the trash?`,
+            confirmLabel: 'Move to Trash',
+            tone: 'warning',
+            onConfirm: () => router.delete(`/admin/pages/${id}`),
+        });
     };
 
     const handleRestore = (id, title) => {
-        if (confirm(`Do you want to restore the page "${title}"?`)) {
-            router.post(`/admin/pages/${id}/restore`);
-        }
+        askConfirm({
+            title: 'Restore Page',
+            message: `Restore "${title}" back to active pages?`,
+            confirmLabel: 'Restore Page',
+            tone: 'success',
+            onConfirm: () => router.post(`/admin/pages/${id}/restore`),
+        });
     };
 
     const handleForceDelete = (id, title) => {
-        if (confirm(`WARNING: Are you sure you want to permanently destroy the page "${title}"? This action cannot be undone.`)) {
-            router.delete(`/admin/pages/${id}/force-delete`);
-        }
+        askConfirm({
+            title: 'Permanently Delete Page',
+            message: `WARNING: Permanently destroy "${title}"? This action cannot be undone.`,
+            confirmLabel: 'Destroy Permanently',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/pages/${id}/force-delete`),
+        });
     };
 
     const isCorePage = (slug) => {
@@ -549,6 +563,7 @@ export default function PagesList({ pages, trashedPages }) {
                     </div>
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

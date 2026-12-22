@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import DOMPurify from 'dompurify';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import {
     ShieldCheck, ShieldAlert, Lock, Bot, Activity,
     Search, MapPin, ExternalLink, Ban, CheckCircle2, XCircle, User, Plus, History
@@ -22,6 +23,7 @@ export default function Security({ attempts, adminAuditLogs, auditActions = [], 
     const [newBlockIp, setNewBlockIp] = useState('');
     const [newBlockReason, setNewBlockReason] = useState('');
     const [blockError, setBlockError] = useState('');
+    const { askConfirm, askPrompt, confirmModal } = useConfirmDialog();
 
     const applyFilters = (overrides = {}) => {
         router.get('/admin/security', {
@@ -55,12 +57,25 @@ export default function Security({ attempts, adminAuditLogs, auditActions = [], 
     };
 
     const handleBlockIp = (ipAddress, presetReason = null) => {
-        const reason = presetReason ?? window.prompt(`Enter reason for blocking IP (${ipAddress}):`, 'Repeated failed login attempts / Suspicious bot traffic');
-        if (reason !== null) {
-            router.post('/admin/security/block-ip', { ip_address: ipAddress, reason }, {
+        if (presetReason !== null && presetReason !== undefined) {
+            router.post('/admin/security/block-ip', { ip_address: ipAddress, reason: presetReason }, {
                 preserveScroll: true,
             });
+            return;
         }
+        askPrompt({
+            title: 'Block IP Address',
+            message: `Enter a security reason for blocking ${ipAddress}.`,
+            inputLabel: 'Block Reason *',
+            defaultValue: 'Repeated failed login attempts / Suspicious bot traffic',
+            confirmLabel: 'Block IP',
+            tone: 'security',
+            onConfirm: (reason) => {
+                router.post('/admin/security/block-ip', { ip_address: ipAddress, reason }, {
+                    preserveScroll: true,
+                });
+            },
+        });
     };
 
     const handleManualBlockSubmit = (e) => {
@@ -86,11 +101,17 @@ export default function Security({ attempts, adminAuditLogs, auditActions = [], 
     };
 
     const handleUnblockIp = (ipAddress) => {
-        if (window.confirm(`Are you sure you want to unblock IP ${ipAddress}?`)) {
-            router.post('/admin/security/unblock-ip', { ip_address: ipAddress }, {
-                preserveScroll: true,
-            });
-        }
+        askConfirm({
+            title: 'Unblock IP Address',
+            message: `Are you sure you want to unblock IP ${ipAddress}?`,
+            confirmLabel: 'Unblock IP',
+            tone: 'success',
+            onConfirm: () => {
+                router.post('/admin/security/unblock-ip', { ip_address: ipAddress }, {
+                    preserveScroll: true,
+                });
+            },
+        });
     };
 
     const getStatusBadge = (status, isBot) => {
@@ -593,6 +614,7 @@ export default function Security({ attempts, adminAuditLogs, auditActions = [], 
                     </div>
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

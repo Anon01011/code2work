@@ -1281,9 +1281,114 @@ class AdminLmsController extends Controller
         return Inertia::render('Admin/Lms/Materials', [
             'materials' => $materials,
             'courses' => $courses,
+            'topics' => Setting::materialTopics(),
             'selectedCourseId' => $courseId,
             'selectedCourseKey' => $courseId ? OpaqueId::encode('course', $courseId) : null,
         ]);
+    }
+
+    public function storeMaterialTopic(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100', 'regex:/^[^<>]+$/u'],
+        ], [
+            'name.regex' => 'Topic name cannot contain HTML angle brackets (< or >).',
+        ]);
+
+        $name = preg_replace('/\s+/', ' ', trim((string) $validated['name'])) ?? '';
+        if ($name === '') {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Topic name cannot be empty.',
+                    'errors' => ['name' => ['Topic name cannot be empty.']],
+                ], 422);
+            }
+            return back()->withErrors(['name' => 'Topic name cannot be empty.']);
+        }
+
+        $existing = Setting::materialTopics();
+        $matched = collect($existing)->first(fn ($t) => mb_strtolower($t) === mb_strtolower($name));
+        if ($matched) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => "Topic '{$matched}' already exists.",
+                    'errors' => ['name' => ["Topic '{$matched}' already exists."]],
+                ], 422);
+            }
+            return back()->withErrors(['name' => "Topic '{$matched}' already exists."]);
+        }
+
+        $saved = json_decode((string) Setting::getValue('lms_material_topics', '[]'), true);
+        $updated = array_values(array_unique(array_merge(is_array($saved) ? $saved : [], [$name])));
+        Setting::setValue('lms_material_topics', json_encode($updated));
+
+        AdminAuditService::log(
+            'material_topic.created',
+            "Created course learning material topic '{$name}'.",
+            'setting',
+            'lms_material_topics',
+            $name
+        );
+
+        $allTopics = Setting::materialTopics();
+        if ($request->expectsJson()) {
+            return response()->json([
+                'topic' => $name,
+                'topics' => $allTopics,
+                'message' => "Material topic '{$name}' created.",
+            ], 201);
+        }
+
+        return back()->with('success', "Material topic '{$name}' added.");
+    }
+
+    public function destroyMaterialTopic(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+        ]);
+
+        $name = trim((string) $validated['name']);
+        $defaults = ['python', 'javascript', 'react', 'java', 'sql', 'data science'];
+        if (in_array(mb_strtolower($name), $defaults, true)) {
+            $msg = "Core topic '{$name}' cannot be deleted.";
+            return $request->expectsJson()
+                ? response()->json(['message' => $msg, 'errors' => ['name' => [$msg]]], 422)
+                : back()->withErrors(['name' => $msg]);
+        }
+
+        $inUseCount = LearningMaterial::whereRaw('LOWER(topic) = ?', [mb_strtolower($name)])->count();
+        if ($inUseCount > 0) {
+            $msg = "Cannot delete '{$name}' because {$inUseCount} learning material(s) use this topic.";
+            return $request->expectsJson()
+                ? response()->json(['message' => $msg, 'errors' => ['name' => [$msg]]], 422)
+                : back()->withErrors(['name' => $msg]);
+        }
+
+        $saved = json_decode((string) Setting::getValue('lms_material_topics', '[]'), true);
+        $remaining = collect(is_array($saved) ? $saved : [])
+            ->filter(fn ($t) => mb_strtolower(trim((string) $t)) !== mb_strtolower($name))
+            ->values()
+            ->all();
+        Setting::setValue('lms_material_topics', json_encode($remaining));
+
+        AdminAuditService::log(
+            'material_topic.deleted',
+            "Deleted unused course learning material topic '{$name}'.",
+            'setting',
+            'lms_material_topics',
+            $name
+        );
+
+        $allTopics = Setting::materialTopics();
+        if ($request->expectsJson()) {
+            return response()->json([
+                'topics' => $allTopics,
+                'message' => "Topic '{$name}' removed.",
+            ]);
+        }
+
+        return back()->with('success', "Topic '{$name}' removed.");
     }
 
     public function storeMaterial(Request $request, LmsFileService $fileService)
@@ -1332,13 +1437,17 @@ class AdminLmsController extends Controller
             $request->merge(['delivery_mode' => $inferredMode]);
         }
 
+        if ($request->has('topic')) {
+            $request->merge(['topic' => preg_replace('/\s+/', ' ', trim((string) $request->input('topic', '')))]);
+        }
+
         $allowedMimes = implode(',', LmsFileService::ALLOWED_EXTENSIONS);
         $hasExistingFile = (bool) ($existing && $existing->file_path);
 
         return $request->validate([
             'course_id' => ['required', 'integer', 'exists:courses,id'],
             'title' => ['required', 'string', 'max:255'],
-            'topic' => ['required', 'string', 'max:100'],
+            'topic' => ['required', 'string', 'max:100', 'regex:/^[^<>]+$/u'],
             'type' => ['required', 'in:guide,video,cheatsheet,lab,slides'],
             'delivery_mode' => ['required', 'in:url,downloadable,reading'],
             'resource_url' => [
@@ -1358,16 +1467,19 @@ class AdminLmsController extends Controller
             ],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
             'description' => ['required', 'string', 'max:3000'],
+        ], [
+            'topic.regex' => 'Topic cannot contain HTML angle brackets (< or >).',
         ]);
     }
 
     private function prepareMaterialPayload(Request $request, array $validated, ?LearningMaterial $existing, LmsFileService $fileService): array
     {
         $mode = $validated['delivery_mode'];
+        $cleanTopic = trim((string) $validated['topic']);
         $payload = [
             'course_id' => $validated['course_id'],
             'title' => $validated['title'],
-            'topic' => $validated['topic'],
+            'topic' => $cleanTopic,
             'type' => $validated['type'],
             'delivery_mode' => $mode,
             'duration_minutes' => $validated['duration_minutes'],

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     AlertTriangle, CheckCircle2, Clock, CreditCard, GraduationCap,
@@ -76,6 +77,7 @@ export default function CartCheckouts({
     const [adminNotes, setAdminNotes] = useState('');
     const [reminderItem, setReminderItem] = useState(null);
     const [reminderNote, setReminderNote] = useState('');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const applyFilters = (nextStage = stageFilter, nextFollowUp = followUpFilter) => {
         router.get('/admin/lms/cart-checkouts', {
@@ -104,13 +106,23 @@ export default function CartCheckouts({
     };
 
     const handleConvertEnroll = (item) => {
-        if (!confirm(`Enroll ${item.user?.name} into "${item.course?.title}" and mark this cart checkout as Converted?`)) return;
-        router.post(`/admin/lms/cart-checkouts/${item.route_key}/enroll`, {}, { preserveScroll: true });
+        askConfirm({
+            title: 'Enroll & Mark Converted',
+            message: `Enroll ${item.user?.name || 'this student'} into "${item.course?.title || 'this course'}" and mark this cart checkout as Converted?`,
+            confirmLabel: 'Enroll Student',
+            tone: 'success',
+            onConfirm: () => router.post(`/admin/lms/cart-checkouts/${item.route_key}/enroll`, {}, { preserveScroll: true }),
+        });
     };
 
     const handleDelete = (item) => {
-        if (!confirm(`Delete cart tracking record for ${item.user?.name} — "${item.course?.title}"?`)) return;
-        router.delete(`/admin/lms/cart-checkouts/${item.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Delete Cart Record',
+            message: `Delete cart tracking record for ${item.user?.name || 'this student'} — "${item.course?.title || 'this course'}"?`,
+            confirmLabel: 'Delete Record',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/cart-checkouts/${item.route_key}`, { preserveScroll: true }),
+        });
     };
 
     const handleSendReminderSubmit = (e) => {
@@ -437,6 +449,7 @@ export default function CartCheckouts({
                     </form>
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     BookOpen, Clock, Eye, FolderKanban, Plus, Search, Sparkles, Trash2, X
@@ -12,6 +13,7 @@ export default function BlogList({ posts = [], categories = [], stats = {}, filt
     const [search, setSearch] = useState(filters?.search || '');
     const [category, setCategory] = useState(filters?.category || '');
     const [status, setStatus] = useState(filters?.status || '');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const applyFilters = (overrides = {}) => {
         const next = {
@@ -36,9 +38,13 @@ export default function BlogList({ posts = [], categories = [], stats = {}, filt
     };
 
     const handleDelete = (id, title) => {
-        if (confirm(`Delete blog post "${title}"?`)) {
-            router.delete(`/admin/blog/${id}`, { preserveScroll: true });
-        }
+        askConfirm({
+            title: 'Delete Blog Post',
+            message: `Delete blog post "${title}"? This action cannot be undone.`,
+            confirmLabel: 'Delete Post',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/blog/${id}`, { preserveScroll: true }),
+        });
     };
 
     const hasFilters = Boolean(filters?.search || filters?.category || filters?.status);
@@ -253,6 +259,7 @@ export default function BlogList({ posts = [], categories = [], stats = {}, filt
                     </div>
                 )}
             </div>
+            {confirmModal}
         </AdminLayout>
     );
 }

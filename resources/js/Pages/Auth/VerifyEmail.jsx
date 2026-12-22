@@ -5,7 +5,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { MailCheck } from 'lucide-react';
 
 export default function VerifyEmail({ status }) {
-    const { settings } = usePage().props;
+    const { settings, flash } = usePage().props;
     const { post, processing } = useForm({});
 
     const submit = (e) => {
@@ -38,6 +38,12 @@ export default function VerifyEmail({ status }) {
             {status === 'verification-link-sent' && (
                 <div style={{ padding: '0.75rem', backgroundColor: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', borderRadius: '8px', marginBottom: '1.25rem', fontSize: '0.84rem', textAlign: 'center' }}>
                     A fresh verification link has been sent to your registered email address.
+                </div>
+            )}
+
+            {flash?.error && (
+                <div role="alert" style={{ padding: '0.8rem 0.9rem', backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '8px', marginBottom: '1.25rem', fontSize: '0.84rem', lineHeight: 1.5 }}>
+                    {flash.error}
                 </div>
             )}
 

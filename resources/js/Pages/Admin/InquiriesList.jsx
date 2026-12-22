@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { Mail, Trash2, Inbox, Search, User, Clock, ArrowLeft, Phone, GraduationCap, ArrowRight } from 'lucide-react';
 
 export default function InquiriesList({ inquiries = [], existingStudentsByEmail = {} }) {
     const [selectedId, setSelectedId] = useState(inquiries[0]?.id || null);
     const [search, setSearch] = useState('');
     const [showMobileDetails, setShowMobileDetails] = useState(false);
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const filteredInquiries = inquiries.filter(i => {
         const q = search.toLowerCase();
@@ -36,16 +38,22 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
         e.stopPropagation();
         const inquiry = inquiries.find(i => i.id === id);
         if (!inquiry) return;
-        if (confirm('Are you sure you want to delete this inquiry?')) {
-            router.delete(`/admin/inquiries/${inquiry.route_key}`, {
-                onSuccess: () => {
-                    if (selectedId === id) {
-                        setSelectedId(null);
-                        setShowMobileDetails(false);
-                    }
-                }
-            });
-        }
+        askConfirm({
+            title: 'Delete Inquiry',
+            message: `Are you sure you want to delete the inquiry from ${inquiry.name || inquiry.email || 'this sender'}?`,
+            confirmLabel: 'Delete Inquiry',
+            tone: 'danger',
+            onConfirm: () => {
+                router.delete(`/admin/inquiries/${inquiry.route_key}`, {
+                    onSuccess: () => {
+                        if (selectedId === id) {
+                            setSelectedId(null);
+                            setShowMobileDetails(false);
+                        }
+                    },
+                });
+            },
+        });
     };
 
     const unreadCount = inquiries.filter(i => i.status === 'unread').length;
@@ -427,6 +435,7 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
                     <p style={{ fontSize: '0.95rem', margin: 0 }}>Your inbox is completely clear! No inquiries received yet.</p>
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

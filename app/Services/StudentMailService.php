@@ -60,12 +60,17 @@ class StudentMailService
         $settings = Setting::allDecrypted();
 
         if (! app()->environment('testing') && ! empty($settings['smtp_host']) && ! empty($settings['smtp_username'])) {
+            $enc = strtolower(trim((string) ($settings['smtp_encryption'] ?? 'tls')));
+            $scheme = $enc === 'ssl' ? 'smtps' : 'smtp';
+
             Config::set('mail.default', 'smtp');
-            Config::set('mail.mailers.smtp.host', $settings['smtp_host']);
+            Config::set('mail.mailers.smtp.scheme', $scheme);
+            Config::set('mail.mailers.smtp.host', trim((string) $settings['smtp_host']));
             Config::set('mail.mailers.smtp.port', (int) ($settings['smtp_port'] ?? 587));
-            Config::set('mail.mailers.smtp.username', $settings['smtp_username']);
-            Config::set('mail.mailers.smtp.password', $settings['smtp_password'] ?? '');
-            Config::set('mail.mailers.smtp.encryption', $settings['smtp_encryption'] ?? 'tls');
+            Config::set('mail.mailers.smtp.username', trim((string) $settings['smtp_username']));
+            Config::set('mail.mailers.smtp.password', (string) ($settings['smtp_password'] ?? ''));
+            Config::set('mail.mailers.smtp.encryption', $enc === 'none' ? null : $enc);
+            Mail::purge('smtp');
         }
 
         $fromEmail = trim((string) ($settings['smtp_from_email'] ?? ''));

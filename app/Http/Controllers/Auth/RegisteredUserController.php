@@ -105,14 +105,30 @@ class RegisteredUserController extends Controller
         // Students start with zero course enrollments until assigned by an Admin
         // (or self-enrolled when enabled in Settings).
         $requireVerification = Setting::getValue('require_email_verification', '0') === '1';
+        $verificationMailSent = true;
         if ($requireVerification) {
-            event(new Registered($user));
+            try {
+                event(new Registered($user));
+            } catch (\Throwable $e) {
+                $verificationMailSent = false;
+                \Illuminate\Support\Facades\Log::warning('Initial verification email failed after student registration.', [
+                    'user_id' => $user->id,
+                    'host' => config('mail.mailers.smtp.host'),
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         Auth::login($user);
         $cartService->flushPendingGuestCart($request, $user);
 
         if ($requireVerification) {
+            if (! $verificationMailSent) {
+                return redirect()
+                    ->route('verification.notice')
+                    ->with('error', 'Your account was created, but we could not send the verification email right now (SMTP configuration error). Please try resending later or contact an administrator.');
+            }
+
             return redirect()
                 ->route('verification.notice')
                 ->with('status', 'verification-link-sent');

@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Edit3, FolderKanban, Plus, Save, Trash2, X } from 'lucide-react';
 
 export default function Categories({ categories = [] }) {
     const { settings } = usePage().props;
     const [editingId, setEditingId] = useState(null);
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const form = useForm({
         name: '',
@@ -51,10 +53,13 @@ export default function Categories({ categories = [] }) {
     };
 
     const handleDelete = (cat) => {
-        if (!confirm(`Delete category "${cat.name}"? Existing courses remain intact and keep their category text.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/categories/${cat.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Delete Course Category',
+            message: `Delete category "${cat.name}"? Existing courses remain intact and keep their category text.`,
+            confirmLabel: 'Delete Category',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/categories/${cat.route_key}`, { preserveScroll: true }),
+        });
     };
 
     const inputStyle = {
@@ -193,6 +198,7 @@ export default function Categories({ categories = [] }) {
                     )}
                 </div>
             </div>
+            {confirmModal}
         </AdminLayout>
     );
 }

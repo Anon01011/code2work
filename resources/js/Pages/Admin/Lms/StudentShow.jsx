@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import { pageTitle } from '@/lib/branding';
 import {
@@ -33,6 +34,7 @@ export default function StudentShow({
 
     const enrolledCourseIds = enrollments.map(e => e.course_id);
     const unassignedCourses = courses.filter(c => !enrolledCourseIds.includes(c.id));
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const [assignCourseId, setAssignCourseId] = useState(
         pendingInquiry?.course_id && !enrolledCourseIds.includes(pendingInquiry.course_id)
@@ -106,10 +108,13 @@ export default function StudentShow({
     };
 
     const handleUnenroll = (enrollmentKey, title) => {
-        if (!confirm(`Unenroll ${student.name} from "${title}"? Their access to materials and assignments in that course will stop immediately.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/enrollments/${enrollmentKey}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Unenroll Student',
+            message: `Unenroll ${student.name} from "${title}"? Their access to materials and assignments in that course will stop immediately.`,
+            confirmLabel: 'Unenroll Student',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/enrollments/${enrollmentKey}`, { preserveScroll: true }),
+        });
     };
 
     const handleIssueCertificate = (e) => {
@@ -131,8 +136,13 @@ export default function StudentShow({
     };
 
     const handleDeleteStudent = () => {
-        if (!confirm(`Delete student account "${student.name}"? This cannot be undone.`)) return;
-        router.delete(`/admin/lms/students/${student.route_key}`);
+        askConfirm({
+            title: 'Delete Student Account',
+            message: `Delete student account "${student.name}"? This action cannot be undone.`,
+            confirmLabel: 'Delete Account',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/students/${student.route_key}`),
+        });
     };
 
     const { settings } = usePage().props;
@@ -652,6 +662,7 @@ export default function StudentShow({
                     </div>
                 );
             })()}
+            {confirmModal}
         </AdminLayout>
     );
 }

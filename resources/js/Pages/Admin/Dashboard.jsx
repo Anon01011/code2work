@@ -182,6 +182,7 @@ export default function Dashboard({
     recentInquiries = [],
     upcomingEventsList = [],
     recentAdminLogs = [],
+    instructorRoster = [],
 }) {
     const [activeMetric, setActiveMetric] = useState('enrollments');
     const [activeFeed, setActiveFeed] = useState('enrollments');
@@ -271,6 +272,7 @@ export default function Dashboard({
     ];
 
     const lms = moduleTrackers.lms || {};
+    const learning = moduleTrackers.learning || {};
     const carts = moduleTrackers.carts || {};
     const cms = moduleTrackers.cmsAndMarketing || {};
     const inqEvents = moduleTrackers.inquiriesAndEvents || {};
@@ -491,9 +493,9 @@ export default function Dashboard({
                         </div>
                     )}
 
-                                            {/* ── KPI Summary Grid ── */}
+                                            {/* ── KPI Summary Grid (Balanced 4x2 Desktop Layout) ── */}
                                             {prefs.dashboard_show_kpis !== '0' && (
-                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: '0.9rem', marginBottom: '1.25rem', opacity: isLoading ? 0.65 : 1, transition: 'opacity 0.2s' }}>
+                                                <div className="c2w-dash-kpi-grid" style={{ marginBottom: '1.25rem', opacity: isLoading ? 0.65 : 1, transition: 'opacity 0.2s' }}>
                                                     {kpiCards.map((card) => {
                                                         const Icon = card.icon;
                                                         return (
@@ -576,7 +578,7 @@ export default function Dashboard({
 
                                             {/* ── Charts & Payment Distribution Row ── */}
                                             {prefs.dashboard_show_charts !== '0' && (
-                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.1rem', marginBottom: '1.25rem' }}>
+                                                <div className="c2w-dash-charts-grid" style={{ marginBottom: '1.25rem' }}>
                                                     <div style={{ ...cardStyle, gridColumn: 'span 1' }}>
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
                                                             <div>
@@ -773,9 +775,10 @@ export default function Dashboard({
                                                                     </div>
             )}
 
-                                                                    {/* ── Cross-Module Live Trackers (LMS, Cart Recovery, CMS & SEO) ── */}
+                                                                    {/* ── Cross-Module Live Trackers (LMS, Cart Recovery, CMS, Learning & Instructors) ── */}
                                                                     {prefs.dashboard_show_live_trackers !== '0' && (
-                                                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '1.1rem', marginBottom: '1.25rem' }}>
+                                                                        <div style={{ display: 'grid', gap: '1.1rem', marginBottom: '1.25rem' }}>
+                                                                        <div className="c2w-responsive-3">
                                                                             {/* LMS Modules Tracker */}
                                                                             <div style={cardStyle}>
                                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
@@ -786,18 +789,18 @@ export default function Dashboard({
                                                                                 </div>
                                                                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
                                                                                     {[
-                                { label: 'Lessons (Pub/Total)', val: `${lms.publishedLessonsCount ?? 0} / ${lms.lessonsCount ?? 0}`, href: '/admin/lms/courses' },
-                                                                                        { label: 'Categories', val: lms.categoriesCount ?? 0, href: '/admin/lms/categories' },
-                                                                                        { label: 'Study Materials', val: lms.materialsCount ?? 0, href: '/admin/lms/materials' },
+                                                                                        { label: 'Lessons (Pub/Total)', val: `${lms.publishedLessonsCount ?? 0} / ${lms.lessonsCount ?? 0}`, href: '/admin/lms/courses' },
+                                                                                        { label: 'Instructors (Active)', val: `${lms.instructorsActive ?? 0} / ${lms.instructorsTotal ?? 0}`, href: '/admin/lms/instructors' },
+                                                                                        { label: 'Materials / Topics', val: `${lms.materialsCount ?? 0} / ${lms.materialTopicsCount ?? 0}`, href: '/admin/lms/materials' },
                                                                                         { label: 'Assignments', val: lms.assignmentsCount ?? 0, href: '/admin/lms/assignments' },
                                                                                         { label: 'Projects (Review)', val: `${lms.projectsReviewPending ?? 0} / ${lms.projectsTotal ?? 0}`, href: '/admin/lms/assignments' },
-                                                                                        { label: 'Cert Templates', val: `${lms.activeCertTemplatesCount ?? 0} / ${lms.certTemplatesCount ?? 0}`, href: '/admin/lms/certificates' },
-                            ].map((row) => (
+                                                                                        { label: 'Categories / Certs', val: `${lms.categoriesCount ?? 0} / ${lms.activeCertTemplatesCount ?? 0}`, href: '/admin/lms/categories' },
+                                                                                    ].map((row) => (
                                                                                     <Link key={row.label} href={row.href} style={{ textDecoration: 'none', padding: '0.55rem 0.7rem', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
                                                                                         <div style={{ fontSize: '0.67rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{row.label}</div>
                                                                                         <div style={{ fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.12rem' }}>{row.val}</div>
                                                                                     </Link>
-                            ))}
+                                                                                    ))}
                                                                                 </div>
                                                                             </div>
 
@@ -833,22 +836,22 @@ export default function Dashboard({
                                                                                 </div>
                                                                             </div>
 
-                                                                            {/* CMS, Blog, Media & SEO Tracker */}
+                                                                            {/* CMS, Blog, Menus, Legal & SEO Tracker */}
                                                                             <div style={cardStyle}>
                                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
                                                                                     <h3 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                                                                        <Layers size={16} style={{ color: ACCENT }} /> CMS, Blog, Media &amp; SEO
+                                                                                        <Layers size={16} style={{ color: ACCENT }} /> CMS, Blog, Menus &amp; SEO
                                                                                     </h3>
                                                                                     <Link href="/admin/pages" style={{ fontSize: '0.74rem', fontWeight: 700, color: ACCENT, textDecoration: 'none' }}>Pages</Link>
                                                                                 </div>
                                                                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
                                                                                     {[
-                                                                                        { label: 'CMS Pages (Pub/Draft)', val: `${cms.pagesPublished ?? 0} / ${cms.pagesDraft ?? 0}`, href: '/admin/pages', icon: FileText },
-                                                                                        { label: 'Blog (Pub/Categories)', val: `${cms.blogPublished ?? 0} / ${cms.blogCategoriesCount ?? 0}`, href: '/admin/blog', icon: BookOpen },
-                                                                                        { label: 'Newsletter Subscribers', val: cms.newsletterSubscribers ?? 0, href: '/admin/blog', icon: Mail },
-                                                                                        { label: 'Media Library Files', val: cms.mediaFilesCount ?? 0, href: '/admin/media', icon: ImageIcon },
-                                                                                        { label: 'Enrolled Inquiries', val: inqEvents.enrolledInquiries ?? 0, href: '/admin/inquiries', icon: Users },
-                                                                                        { label: 'Sitemap XML', val: cms.sitemapExists ? 'Generated' : 'Missing', href: '/admin/seo', icon: Globe },
+                                                                                        { label: 'CMS Pages (Pub/Draft)', val: `${cms.pagesPublished ?? 0} / ${cms.pagesDraft ?? 0}`, href: '/admin/pages' },
+                                                                                        { label: 'Blog (Pub/Categories)', val: `${cms.blogPublished ?? 0} / ${cms.blogCategoriesCount ?? 0}`, href: '/admin/blog' },
+                                                                                        { label: 'Newsletter Subscribers', val: cms.newsletterSubscribers ?? 0, href: '/admin/blog' },
+                                                                                        { label: 'Menus / Media Files', val: `${cms.menusCount ?? 0} / ${cms.mediaFilesCount ?? 0}`, href: '/admin/menus' },
+                                                                                        { label: 'Legal Policies Active', val: `${cms.legalEnabledCount ?? 0} / ${cms.legalTotalCount ?? 4}`, href: '/admin/settings' },
+                                                                                        { label: 'Sitemap XML', val: cms.sitemapExists ? 'Generated' : 'Missing', href: '/admin/seo' },
                                                                                     ].map((row) => (
                                                                                         <Link key={row.label} href={row.href} style={{ textDecoration: 'none', padding: '0.55rem 0.7rem', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
                                                                                             <div style={{ fontSize: '0.67rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{row.label}</div>
@@ -858,11 +861,64 @@ export default function Dashboard({
                                                                                 </div>
                                                                             </div>
                                                                         </div>
+
+                                                                        {/* Learning Velocity & Instructor Coverage Row */}
+                                                                        <div className="c2w-responsive-2">
+                                                                            <div style={cardStyle}>
+                                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                                                                    <h3 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                                                                        <Activity size={16} style={{ color: ACCENT }} /> Student Learning Pulse (Selected Period)
+                                                                                    </h3>
+                                                                                    <Link href="/admin/lms/students" style={{ fontSize: '0.74rem', fontWeight: 700, color: ACCENT, textDecoration: 'none' }}>Students</Link>
+                                                                                </div>
+                                                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.55rem' }}>
+                                                                                    {[
+                                                                                        { label: 'Lessons Done', val: learning.lessonsCompletedPeriod ?? 0, tone: '#059669' },
+                                                                                        { label: 'Materials Done', val: learning.materialsCompletedPeriod ?? 0, tone: '#2563eb' },
+                                                                                        { label: 'Submissions', val: learning.submissionsInPeriod ?? 0, tone: '#d97706' },
+                                                                                        { label: 'Certs Issued', val: learning.certificatesPeriod ?? 0, tone: '#7c3aed' },
+                                                                                    ].map((metric) => (
+                                                                                        <div key={metric.label} style={{ padding: '0.62rem 0.7rem', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
+                                                                                            <div style={{ fontSize: '0.67rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{metric.label}</div>
+                                                                                            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: metric.tone, marginTop: '0.15rem' }}>{metric.val}</div>
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <div style={cardStyle}>
+                                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                                                                    <h3 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                                                                        <GraduationCap size={16} style={{ color: ACCENT }} /> Instructor Roster &amp; Course Load
+                                                                                    </h3>
+                                                                                    <Link href="/admin/lms/instructors" style={{ fontSize: '0.74rem', fontWeight: 700, color: ACCENT, textDecoration: 'none' }}>Instructors</Link>
+                                                                                </div>
+                                                                                {instructorRoster.length === 0 ? (
+                                                                                    <div style={{ padding: '0.9rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>No instructors assigned yet.</div>
+                                                                                ) : (
+                                                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                                                                        {instructorRoster.map((inst) => (
+                                                                                            <Link key={inst.route_key} href={inst.link} style={{
+                                                                                                textDecoration: 'none', padding: '0.45rem 0.72rem', borderRadius: '9px',
+                                                                                                background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
+                                                                                                display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+                                                                                            }}>
+                                                                                                <span style={{ fontSize: '0.79rem', fontWeight: 700, color: 'var(--text-primary)' }}>{inst.name}</span>
+                                                                                                <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.45rem', borderRadius: '999px', background: 'var(--accent-gold-subtle)', color: ACCENT }}>
+                                                                                                    {inst.courses_count} courses
+                                                                                                </span>
+                                                                                            </Link>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                        </div>
                                                                     )}
 
                                                                                 {/* ── Course Popularity & Upcoming Events ── */}
                                                                                 {prefs.dashboard_show_courses_events !== '0' && (
-                                                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.1rem', marginBottom: '1.25rem' }}>
+                                                                                    <div className="c2w-responsive-2" style={{ marginBottom: '1.25rem' }}>
                                                                                         <div style={cardStyle}>
                                                                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
                                                                                                 <div>

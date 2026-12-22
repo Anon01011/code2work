@@ -422,4 +422,67 @@ class DashboardSettingsSecurityAuditTest extends TestCase
         $this->assertSame('15', Setting::getValue('dashboard_auto_refresh_seconds'));
         $this->assertSame('90d', Setting::getValue('dashboard_default_range'));
     }
+
+    public function test_admin_can_create_and_manage_material_topics_securely_and_track_learning_modules(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $student = User::where('is_admin', false)->firstOrFail();
+        $course = Course::where('status', 'published')->firstOrFail();
+
+        // Student cannot create or delete material topics
+        $this->actingAs($student)
+            ->postJson('/admin/lms/materials/topics', ['name' => 'Cloud Ops'])
+            ->assertStatus(403);
+
+        // Reject XSS / angle brackets in topic name
+        $this->actingAs($admin)
+            ->postJson('/admin/lms/materials/topics', ['name' => '<script>alert(1)</script>'])
+            ->assertStatus(422);
+
+        // Admin creates a custom topic
+        $this->actingAs($admin)
+            ->postJson('/admin/lms/materials/topics', ['name' => 'Cloud & DevOps'])
+            ->assertStatus(201)
+            ->assertJsonPath('topic', 'Cloud & DevOps');
+
+        // Duplicate topic is rejected safely
+        $this->actingAs($admin)
+            ->postJson('/admin/lms/materials/topics', ['name' => 'cloud & devops'])
+            ->assertStatus(422);
+
+        // Admin assigns the custom topic to a new learning material
+        $this->actingAs($admin)
+            ->post('/admin/lms/materials', [
+                'course_id' => $course->id,
+                'title' => 'Docker & Kubernetes Production Guide',
+                'topic' => 'Cloud & DevOps',
+                'type' => 'guide',
+                'delivery_mode' => 'reading',
+                'reading_content' => 'Multi-stage Dockerfiles and readiness probes.',
+                'duration_minutes' => 30,
+                'description' => 'Containerization essentials.',
+            ])
+            ->assertRedirect();
+
+        // Topic cannot be deleted while in use by a material
+        $this->actingAs($admin)
+            ->deleteJson('/admin/lms/materials/topics', ['name' => 'Cloud & DevOps'])
+            ->assertStatus(422);
+
+        // Core topic cannot be deleted
+        $this->actingAs($admin)
+            ->deleteJson('/admin/lms/materials/topics', ['name' => 'Python'])
+            ->assertStatus(422);
+
+        // Dashboard includes learning tracker, material topics count, instructors roster & storage check
+        $this->actingAs($admin)
+            ->get('/admin')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('moduleTrackers.lms.materialTopicsCount', fn ($v) => (int) $v >= 7)
+                ->has('moduleTrackers.learning.lessonsCompletedPeriod')
+                ->has('instructorRoster')
+                ->where('securityMonitor.posture.storage_linked', true)
+            );
+    }
 }

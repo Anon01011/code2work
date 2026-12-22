@@ -272,6 +272,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/course-meta-options', [AdminLmsController::class, 'storeCourseMetaOption'])->name('courseMetaOptions.store');
 
         Route::get('/materials', [AdminLmsController::class, 'materials'])->name('materials');
+        Route::post('/materials/topics', [AdminLmsController::class, 'storeMaterialTopic'])->name('materials.topics.store');
+        Route::delete('/materials/topics', [AdminLmsController::class, 'destroyMaterialTopic'])->name('materials.topics.destroy');
         Route::post('/materials', [AdminLmsController::class, 'storeMaterial'])->name('materials.store');
         Route::put('/materials/{id}', [AdminLmsController::class, 'updateMaterial'])->name('materials.update');
         Route::get('/materials/{id}/download', [AdminLmsController::class, 'downloadMaterial'])->name('materials.download');

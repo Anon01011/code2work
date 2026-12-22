@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     BookOpen, Briefcase, Edit3, ExternalLink, GraduationCap,
@@ -12,6 +13,7 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
     const { settings } = usePage().props;
     const [search, setSearch] = useState(filters?.search || '');
     const [statusFilter, setStatusFilter] = useState(filters?.status || 'all');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const applyFilter = (nextStatus = statusFilter) => {
         router.get('/admin/lms/instructors', {
@@ -21,10 +23,13 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
     };
 
     const handleDelete = (inst) => {
-        if (!confirm(`Remove instructor "${inst.name}"? Assigned courses will remain intact with their instructor slot unassigned.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/instructors/${inst.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Remove Instructor',
+            message: `Remove instructor "${inst.name}"? Assigned courses will remain intact with their instructor slot unassigned.`,
+            confirmLabel: 'Remove Instructor',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/instructors/${inst.route_key}`, { preserveScroll: true }),
+        });
     };
 
     const safeHttpUrl = (val) => (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) ? val.trim() : null;
@@ -247,6 +252,7 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
                     })}
                 </div>
             )}
+            {confirmModal}
         </AdminLayout>
     );
 }

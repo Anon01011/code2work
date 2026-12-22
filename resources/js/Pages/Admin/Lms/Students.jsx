@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
+import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
 import {
     ArrowRight, BookOpen, Edit3, Eye, Inbox, Mail, Phone,
@@ -19,6 +20,7 @@ export default function Students({
     const { settings } = usePage().props;
     const [search, setSearch] = useState(filters?.search || '');
     const [statusFilter, setStatusFilter] = useState(filters?.status || 'all');
+    const { askConfirm, confirmModal } = useConfirmDialog();
 
     const applyFilter = (nextStatus = statusFilter) => {
         router.get('/admin/lms/students', {
@@ -28,10 +30,13 @@ export default function Students({
     };
 
     const handleDeleteStudent = (student) => {
-        if (!confirm(`Delete student account "${student.name}" (${student.email})? This will remove their enrollments, submissions, and certificates.`)) {
-            return;
-        }
-        router.delete(`/admin/lms/students/${student.route_key}`, { preserveScroll: true });
+        askConfirm({
+            title: 'Delete Student Account',
+            message: `Delete student account "${student.name}" (${student.email})? This will remove their enrollments, submissions, and certificates.`,
+            confirmLabel: 'Delete Student',
+            tone: 'danger',
+            onConfirm: () => router.delete(`/admin/lms/students/${student.route_key}`, { preserveScroll: true }),
+        });
     };
 
     return (
@@ -285,6 +290,7 @@ export default function Students({
                     </div>
                 )}
             </div>
+            {confirmModal}
         </AdminLayout>
     );
 }

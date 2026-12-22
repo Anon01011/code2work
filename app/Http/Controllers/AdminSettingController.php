@@ -30,7 +30,7 @@ class AdminSettingController extends Controller
         return Inertia::render('Admin/Settings', [
             'settingsData' => $masked,
             'legalPagesSummary' => LegalPages::adminSummary(),
-            'storageLinked' => is_link(public_path('storage')) || is_dir(public_path('storage')),
+            'storageLinked' => Setting::isStorageLinked(),
         ]);
     }
 
@@ -332,13 +332,16 @@ class AdminSettingController extends Controller
         if (! app()->environment('testing')) {
             Config::set('mail.default', 'smtp');
         }
-        Config::set('mail.mailers.smtp.host',       $settings['smtp_host']       ?? '');
-        Config::set('mail.mailers.smtp.port',        (int) ($settings['smtp_port'] ?? 587));
-        Config::set('mail.mailers.smtp.username',    $settings['smtp_username']   ?? '');
-        Config::set('mail.mailers.smtp.password',    $settings['smtp_password']   ?? '');
-        Config::set('mail.mailers.smtp.encryption',  $settings['smtp_encryption'] ?? 'tls');
-        Config::set('mail.from.address',             $settings['smtp_from_email'] ?? $request->test_email);
-        Config::set('mail.from.name',                trim((string) ($settings['smtp_from_name'] ?? '')) ?: $brandName);
+        $enc = strtolower(trim((string) ($settings['smtp_encryption'] ?? 'tls')));
+        Config::set('mail.mailers.smtp.scheme',     $enc === 'ssl' ? 'smtps' : 'smtp');
+        Config::set('mail.mailers.smtp.host',       trim((string) ($settings['smtp_host'] ?? '')));
+        Config::set('mail.mailers.smtp.port',       (int) ($settings['smtp_port'] ?? 587));
+        Config::set('mail.mailers.smtp.username',   trim((string) ($settings['smtp_username'] ?? '')));
+        Config::set('mail.mailers.smtp.password',   (string) ($settings['smtp_password'] ?? ''));
+        Config::set('mail.mailers.smtp.encryption', $enc === 'none' ? null : $enc);
+        Config::set('mail.from.address',            $settings['smtp_from_email'] ?? $request->test_email);
+        Config::set('mail.from.name',               trim((string) ($settings['smtp_from_name'] ?? '')) ?: $brandName);
+        Mail::purge('smtp');
 
         try {
             Mail::raw(
