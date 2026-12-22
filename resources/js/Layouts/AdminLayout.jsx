@@ -38,6 +38,7 @@ export default function AdminLayout({ children }) {
 
     const [adminTheme] = useState(initialTheme);
     const [isCollapsed, setIsCollapsed] = useState(initialCollapsed);
+    const [collapsedTooltip, setCollapsedTooltip] = useState(null);
 
     useEffect(() => {
         document.documentElement.setAttribute('data-admin-theme', adminTheme);
@@ -48,6 +49,7 @@ export default function AdminLayout({ children }) {
         setIsCollapsed(prev => {
             const next = !prev;
             localStorage.setItem('c2w_admin_sidebar_collapsed', String(next));
+            if (!next) setCollapsedTooltip(null);
             return next;
         });
     };
@@ -60,49 +62,98 @@ export default function AdminLayout({ children }) {
         }
     }, [flash]);
 
-    const navItems = [
-        { label: 'Dashboard',        url: '/admin',                 icon: LayoutDashboard, exact: true },
-        { label: 'Students & LMS',   url: '/admin/lms/students',    icon: User },
-        { label: 'Payments',         url: '/admin/lms/payments',       icon: CreditCard },
-        { label: 'Abandoned Carts',  url: '/admin/lms/cart-checkouts', icon: ShoppingCart },
-        { label: 'Courses Manager',  url: '/admin/lms/courses',     icon: GraduationCap },
-        { label: 'Instructors',      url: '/admin/lms/instructors', icon: UserCheck },
-        { label: 'Course Materials', url: '/admin/lms/materials',   icon: Library },
-        { label: 'Assignments',      url: '/admin/lms/assignments', icon: ClipboardCheck },
-        { label: 'Certificates',     url: '/admin/lms/certificates',icon: Award },
-        { label: 'Pages Manager',    url: '/admin/pages',           icon: Layers },
-        { label: 'Blog Posts',       url: '/admin/blog',            icon: BookOpen },
-        { label: 'SEO & Sitemap',    url: '/admin/seo',             icon: Search },
-        { label: 'Menus Manager',    url: '/admin/menus',           icon: MenuIcon },
-        { label: 'Workshops',        url: '/admin/events',          icon: Calendar },
-        { label: 'Inquiries',        url: '/admin/inquiries',       icon: MessageSquare },
-        { label: 'Security & Audit', url: '/admin/security',        icon: ShieldCheck },
-        { label: 'Admin Profile',    url: '/admin/profile',         icon: User },
-        { label: 'Settings',         url: '/admin/settings',        icon: SettingsIcon },
+    const navGroups = [
+        {
+            title: 'Overview & CRM',
+            items: [
+                { label: 'Dashboard', url: '/admin', icon: LayoutDashboard, exact: true },
+                { label: 'Students & LMS', url: '/admin/lms/students', icon: User },
+                { label: 'Payments', url: '/admin/lms/payments', icon: CreditCard },
+                { label: 'Abandoned Carts', url: '/admin/lms/cart-checkouts', icon: ShoppingCart },
+                { label: 'Inquiries', url: '/admin/inquiries', icon: MessageSquare },
+            ],
+        },
+        {
+            title: 'Academy LMS',
+            items: [
+                { label: 'Courses Manager', url: '/admin/lms/courses', icon: GraduationCap },
+                { label: 'Instructors', url: '/admin/lms/instructors', icon: UserCheck },
+                { label: 'Course Materials', url: '/admin/lms/materials', icon: Library },
+                { label: 'Assignments', url: '/admin/lms/assignments', icon: ClipboardCheck },
+                { label: 'Certificates', url: '/admin/lms/certificates', icon: Award },
+            ],
+        },
+        {
+            title: 'CMS & Growth',
+            items: [
+                { label: 'Pages Manager', url: '/admin/pages', icon: Layers },
+                { label: 'Blog Posts', url: '/admin/blog', icon: BookOpen },
+                { label: 'Workshops', url: '/admin/events', icon: Calendar },
+                { label: 'SEO & Sitemap', url: '/admin/seo', icon: Search },
+                { label: 'Menus Manager', url: '/admin/menus', icon: MenuIcon },
+            ],
+        },
+        {
+            title: 'Security & Config',
+            items: [
+                { label: 'Security & Audit', url: '/admin/security', icon: ShieldCheck },
+                { label: 'Admin Profile', url: '/admin/profile', icon: User },
+                { label: 'Settings', url: '/admin/settings', icon: SettingsIcon },
+            ],
+        },
     ];
+
+    const userInitials = (auth?.user?.name || 'AD')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(part => part[0].toUpperCase())
+        .join('');
 
     return (
         <div className={`admin-layout ${isCollapsed ? 'collapsed' : ''}`}>
             <ThemeProvider />
             <aside className={`admin-sidebar ${isCollapsed ? 'collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-                    <div className="admin-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, overflow: 'hidden' }}>
-                            {settings?.header_logo ? (
-                                isCollapsed ? (
-                                    <img src={settings.header_logo} alt={siteName} style={{ width: '28px', height: '28px', objectFit: 'contain', borderRadius: '6px' }} />
-                                ) : (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                                        <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '26px', maxWidth: '120px', objectFit: 'contain' }} />
-                                        <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 700 }}>CMS</span>
+                            <div
+                                className="admin-logo"
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: isCollapsed ? 'column' : 'row',
+                                    alignItems: 'center',
+                                    justifyContent: isCollapsed ? 'center' : 'space-between',
+                                    gap: isCollapsed ? '0.65rem' : '0.5rem',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'flex-start', gap: '0.5rem', minWidth: 0, overflow: 'hidden' }}>
+                                    {settings?.header_logo ? (
+                                        isCollapsed ? (
+                                    <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px' }}>
+                                        <img src={settings.header_logo} alt={siteName} style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
+                                    </div>
+                                        ) : (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                                        <img src={settings.header_logo} alt={siteName} style={{ maxHeight: '28px', maxWidth: '126px', objectFit: 'contain' }} />
+                                        <span style={{ fontSize: '0.64rem', color: 'var(--accent-gold-bright)', background: 'rgba(255,255,255,0.08)', padding: '0.12rem 0.42rem', borderRadius: '999px', fontWeight: 800, letterSpacing: '0.08em' }}>CMS</span>
                                     </div>
                                 )
                             ) : (
                                 isCollapsed ? (
-                                    <span style={{ fontWeight: 900, color: 'var(--accent-gold-bright)', fontSize: '1.05rem' }}>{brandInitials}</span>
+                                    <div style={{
+                                        width: '38px', height: '38px', borderRadius: '10px',
+                                        background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                        color: 'var(--btn-primary-text, #ffffff)',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        fontWeight: 900, fontSize: '0.92rem', letterSpacing: '0.04em',
+                                        boxShadow: '0 6px 16px color-mix(in srgb, var(--accent-gold, #ff0000) 35%, transparent)',
+                                    }}>
+                                        {brandInitials}
+                                    </div>
                                 ) : (
-                                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                        {siteName} <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>CMS</span>
+                                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                                        <span style={{ fontWeight: 800 }}>{siteName}</span>
+                                        <span style={{ fontSize: '0.64rem', color: 'var(--accent-gold-bright)', background: 'rgba(255,255,255,0.08)', padding: '0.1rem 0.42rem', borderRadius: '999px', fontWeight: 700 }}>CMS</span>
                                     </span>
                                 )
                             )}
@@ -113,12 +164,14 @@ export default function AdminLayout({ children }) {
                                 type="button"
                                 className="admin-collapse-btn"
                                 onClick={toggleSidebar}
+                                aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
                                 title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
                                 style={{
-                                    background: 'rgba(255, 255, 255, 0.06)',
-                                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                                    color: '#e2e8f0', borderRadius: '6px',
-                                    width: '28px', height: '28px', padding: 0, cursor: 'pointer',
+                                    background: 'rgba(255, 255, 255, 0.08)',
+                                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                                    color: '#f8fafc', borderRadius: '8px',
+                                    width: isCollapsed ? '36px' : '28px',
+                                    height: '28px', padding: 0, cursor: 'pointer',
                                     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                                 }}
                             >
@@ -142,78 +195,159 @@ export default function AdminLayout({ children }) {
                         </div>
                     </div>
 
-                    <div className="admin-sidebar-body">
-                        <ul className="admin-nav">
-                            {navItems.map((item) => {
-                                const isActive = item.exact ? url === item.url : url.startsWith(item.url);
-                                const Icon = item.icon;
-                                return (
-                                    <li key={item.url}>
-                                        <Link
-                                            href={item.url}
-                                            className={`admin-nav-link ${isActive ? 'active' : ''}`}
-                                            title={isCollapsed ? item.label : undefined}
-                                        >
-                                            <Icon size={17} style={{ flexShrink: 0 }} />
-                                            <span>{item.label}</span>
-                                        </Link>
-                                    </li>
-                                );
-                            })}
+                                <div className="admin-sidebar-body">
+                                    <ul className="admin-nav">
+                                        {navGroups.map((group, gIdx) => (
+                                            <React.Fragment key={group.title}>
+                                                {!isCollapsed ? (
+                                                    <li className="admin-nav-group-label" style={{ marginTop: gIdx === 0 ? 0 : '0.65rem' }}>
+                                                        {group.title}
+                                                    </li>
+                                                ) : (
+                                                    gIdx > 0 && <li aria-hidden="true" className="admin-nav-divider" />
+                                                )}
+                                                {group.items.map((item) => {
+                                                    const isActive = item.exact ? url === item.url : url.startsWith(item.url);
+                                                    const Icon = item.icon;
+                                                    return (
+                                                        <li key={item.url}>
+                                                            <Link
+                                                                href={item.url}
+                                                                className={`admin-nav-link ${isActive ? 'active' : ''}`}
+                                                                title={isCollapsed ? item.label : undefined}
+                                                                onMouseEnter={(e) => {
+                                                                    if (!isCollapsed) return;
+                                                                    const rect = e.currentTarget.getBoundingClientRect();
+                                                                    setCollapsedTooltip({ label: item.label, top: rect.top + rect.height / 2, left: rect.right + 10 });
+                                                                }}
+                                                                onMouseLeave={() => setCollapsedTooltip(null)}
+                                                            >
+                                                                <Icon size={17} style={{ flexShrink: 0 }} />
+                                                                <span>{item.label}</span>
+                                                            </Link>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </React.Fragment>
+                                        ))}
 
-                            <li style={{ marginTop: '0.75rem' }}>
-                                <Link
-                                    href="/"
-                                    className="admin-nav-link"
-                                    style={{ color: 'var(--accent-gold-bright)' }}
-                                    title={isCollapsed ? 'View Public Site' : undefined}
-                                >
-                                    <ExternalLink size={16} style={{ flexShrink: 0 }} />
-                                    <span>View Public Site</span>
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
+                                            <li style={{ marginTop: '0.65rem', paddingTop: '0.55rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                <Link
+                                                    href="/"
+                                                    className="admin-nav-link"
+                                                    style={{ color: 'var(--accent-gold-bright)' }}
+                                                    title={isCollapsed ? 'View Public Site' : undefined}
+                                                    onMouseEnter={(e) => {
+                                                        if (!isCollapsed) return;
+                                                        const rect = e.currentTarget.getBoundingClientRect();
+                                                        setCollapsedTooltip({ label: 'View Public Site', top: rect.top + rect.height / 2, left: rect.right + 10 });
+                                                    }}
+                                                    onMouseLeave={() => setCollapsedTooltip(null)}
+                                                >
+                                                    <ExternalLink size={16} style={{ flexShrink: 0 }} />
+                                                    <span>View Public Site</span>
+                                                </Link>
+                                            </li>
+                                    </ul>
+                                </div>
+                            </div>
 
-                <div className="admin-sidebar-footer">
-                    {!isCollapsed && (
+                            <div className="admin-sidebar-footer">
+                                    {
+                                        isCollapsed?(
                         <Link
-                            href="/admin/profile"
-                            className="user-info-text"
+                            href = "/admin/profile"
+                            title = { auth?.user?.name || 'Admin Profile'}
                             style={{
-                                display: 'block', fontSize: '0.8rem', color: '#e2e8f0',
-                                textDecoration: 'none', marginBottom: '0.75rem', whiteSpace: 'nowrap',
-                                overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600,
+                                    width: '38px', height: '38px', borderRadius: '10px',
+                                    background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)',
+                                    color: '#f8fafc', textDecoration: 'none',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    margin: '0 auto 0.55rem', fontSize: '0.74rem', fontWeight: 800,
+                                }}
+                        >
+                                {userInitials}
+                            </Link>
+                            ) : (
+                            <Link
+                                href="/admin/profile"
+                                className="user-info-text"
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.55rem',
+                                    fontSize: '0.8rem', color: '#e2e8f0',
+                                    textDecoration: 'none', marginBottom: '0.7rem',
+                                    padding: '0.45rem 0.55rem', borderRadius: '8px',
+                                    background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)',
+                                }}
+                            >
+                                <span style={{
+                                    width: '26px', height: '26px', borderRadius: '7px', flexShrink: 0,
+                                    background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                    color: 'var(--btn-primary-text, #ffffff)',
+                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                    fontSize: '0.68rem', fontWeight: 800,
+                                }}>
+                                    {userInitials}
+                                </span>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                    {auth?.user?.name}
+                                </span>
+                            </Link>
+                    )}
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                className="btn btn-danger btn-small"
+                                title={isCollapsed ? 'Logout' : undefined}
+                                style={{
+                                    width: isCollapsed ? '40px' : '100%',
+                                    margin: isCollapsed ? '0 auto' : undefined,
+                                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                                    padding: isCollapsed ? '0.52rem 0' : '0.52rem 0.75rem', borderRadius: '8px',
+                                }}
+                            >
+                                <LogOut size={14} />
+                                {!isCollapsed && <span>Logout</span>}
+                            </Link>
+                        </div>
+                    </aside>
+
+                    {isCollapsed && collapsedTooltip && (
+                        <div
+                            role="tooltip"
+                            style={{
+                                position: 'fixed',
+                                top: `${collapsedTooltip.top}px`,
+                                left: `${collapsedTooltip.left}px`,
+                                transform: 'translateY(-50%)',
+                                background: '#0f172a',
+                                color: '#ffffff',
+                                border: '1px solid rgba(255, 255, 255, 0.16)',
+                                padding: '0.38rem 0.75rem',
+                                borderRadius: '8px',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                zIndex: 9999,
+                                pointerEvents: 'none',
+                                boxShadow: '0 10px 26px rgba(2, 6, 23, 0.38)',
                             }}
                         >
-                            {auth?.user?.name}
-                        </Link>
+                            {collapsedTooltip.label}
+                        </div>
                     )}
-                    <Link
-                        href="/logout"
-                        method="post"
-                        as="button"
-                        className="btn btn-danger btn-small"
-                        title={isCollapsed ? 'Logout' : undefined}
-                        style={{ width: '100%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: isCollapsed ? '0.5rem 0' : '0.5rem 0.75rem' }}
-                    >
-                        <LogOut size={14} />
-                        {!isCollapsed && <span>Logout</span>}
-                    </Link>
+
+                    <main className="admin-main">
+                        {showFlash && (flash?.success || flash?.error) && (
+                            <div className={`flash-message ${flash.success ? 'flash-success' : 'flash-error'}`} style={{ marginBottom: '2rem' }}>
+                                <span>{flash.success || flash.error}</span>
+                                <span className="flash-close" onClick={() => setShowFlash(false)}>&times;</span>
+                            </div>
+                        )}
+
+                        {children}
+                    </main>
                 </div>
-            </aside>
-
-            <main className="admin-main">
-                {showFlash && (flash?.success || flash?.error) && (
-                    <div className={`flash-message ${flash.success ? 'flash-success' : 'flash-error'}`} style={{ marginBottom: '2rem' }}>
-                        <span>{flash.success || flash.error}</span>
-                        <span className="flash-close" onClick={() => setShowFlash(false)}>&times;</span>
-                    </div>
-                )}
-
-                {children}
-            </main>
-        </div>
-    );
+                );
 }

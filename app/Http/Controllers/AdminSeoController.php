@@ -48,7 +48,7 @@ class AdminSeoController extends Controller
         $sitemapEntries = $this->buildSitemapEntries();
 
         return Inertia::render('Admin/SeoManager', [
-            'settings'       => $settings,
+            'seoSettings'    => $settings,
             'sitemapExists'  => $sitemapExists,
             'sitemapLastMod' => $sitemapLastMod,
             'sitemapSize'    => $sitemapSize,

@@ -4630,62 +4630,67 @@ export default function BlockRenderer({
                                             Published courses from Admin LMS appear here dynamically.
                                         </div>
                                     ) : (
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.6rem' }}>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem', alignItems: 'stretch' }}>
                                             {filtered.map(course => (
-                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 28px rgba(15,23,42,0.06)' }}>
-                                                    <div style={{ height: '190px', position: 'relative', background: '#0f172a' }}>
+                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', boxShadow: '0 10px 28px rgba(15,23,42,0.06)' }}>
+                                                    <div style={{ height: '185px', position: 'relative', background: '#0f172a', flexShrink: 0 }}>
                                                         {course.thumbnail ? (
-                                                            <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }} />
+                                                            <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.92 }} />
                                                         ) : (
                                                             <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-gold-bright)' }}>
                                                                 <GraduationCap size={42} />
                                                             </div>
                                                         )}
-                                                        <span style={{ position: 'absolute', top: '0.85rem', left: '0.85rem', padding: '0.28rem 0.72rem', borderRadius: '999px', background: 'rgba(15,23,42,0.9)', color: 'var(--accent-gold-bright)', border: '1px solid var(--accent-soft-border)', fontSize: '0.72rem', fontWeight: 700 }}>
-                                                            {course.duration} • {course.level}
+                                                        <span style={{ position: 'absolute', top: '0.85rem', left: '0.85rem', padding: '0.26rem 0.72rem', borderRadius: '999px', background: 'rgba(15,23,42,0.9)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: '0.7rem', fontWeight: 700, maxWidth: 'calc(100% - 1.7rem)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                            {course.duration}{course.level ? ` • ${course.level}` : ''}
                                                         </span>
                                                     </div>
-                                                    <div style={{ padding: '1.45rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.45rem' }}>
-                                                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                                                    <div style={{ padding: '1.35rem 1.35rem 1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                                                            <span style={{ fontSize: '0.69rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.07em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                                 {course.category}
                                                             </span>
-                                                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                                            <span style={{ fontSize: '0.69rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.24rem', flexShrink: 0, whiteSpace: 'nowrap' }}>
                                                                 <Award size={12} style={{ color: 'var(--accent-gold)' }} /> Certificate
                                                             </span>
                                                         </div>
 
-                                                        <h3 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.5rem', lineHeight: 1.3 }}>{course.title}</h3>
+                                                        <h3 style={{ fontSize: '1.14rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.5rem', lineHeight: 1.3, minHeight: '2.95rem', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                            {course.title}
+                                                        </h3>
 
                                                         {(course.instructor?.name || course.instructor_name) && (
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.6rem' }}>
-                                                                <User size={13} style={{ color: 'var(--accent-gold)' }} />
-                                                                <span>{course.instructor?.name || course.instructor_name}</span>
-                                                                {course.instructor?.title && <span>• {course.instructor.title}</span>}
+                                                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', padding: '0.45rem 0.65rem', borderRadius: '8px', background: 'var(--bg-secondary)', border: `1px solid ${borderColor}` }}>
+                                                                <User size={13} style={{ color: 'var(--accent-gold)', flexShrink: 0, marginTop: '2px' }} />
+                                                                <span style={{ minWidth: 0, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                                    <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{course.instructor?.name || course.instructor_name}</strong>
+                                                                    {course.instructor?.title ? <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {course.instructor.title}</span> : null}
+                                                                </span>
                                                             </div>
                                                         )}
 
-                                                        <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.62, marginBottom: '1.15rem', flex: 1 }}>{course.description}</p>
+                                                        <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 1.1rem', flex: 1, display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                            {course.description}
+                                                        </p>
 
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
-                                                            <div>
-                                                                <span style={{ fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                        <div style={{ marginTop: 'auto', paddingTop: '0.9rem', borderTop: `1px solid ${borderColor}` }}>
+                                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                                                                <div style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--accent-gold)', lineHeight: 1 }}>
+                                                                    {Number(course.effective_price ?? 0) > 0 ? (() => {
+                                                                        const cur = settings?.payment_currency || 'INR';
+                                                                        try {
+                                                                            return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(course.effective_price));
+                                                                        } catch {
+                                                                            return `${cur} ${course.effective_price}`;
+                                                                        }
+                                                                    })() : 'Free Cohort'}
+                                                                </div>
+                                                                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}>
                                                                     <BookOpen size={13} style={{ color: 'var(--accent-gold)' }} /> {course.total_lessons} Lessons
                                                                 </span>
-                                                                {Number(course.effective_price ?? 0) > 0 && (
-                                                                    <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--accent-gold)', marginTop: '0.15rem' }}>
-                                                                        {(() => {
-                                                                            const cur = settings?.payment_currency || 'INR';
-                                                                            try {
-                                                                                return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(course.effective_price));
-                                                                            } catch {
-                                                                                return `${cur} ${course.effective_price}`;
-                                                                            }
-                                                                        })()}
-                                                                    </div>
-                                                                )}
                                                             </div>
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+
+                                                            <div style={{ display: 'grid', gridTemplateColumns: isPublic ? '1fr auto' : '1fr', gap: '0.45rem', alignItems: 'stretch' }}>
                                                                 {(settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(course.effective_price ?? 0) > 0 ? (
                                                                     <Link
                                                                         href={`/checkout/course/${course.slug}`}
@@ -4694,10 +4699,14 @@ export default function BlockRenderer({
                                                                             color: 'var(--btn-primary-text, #ffffff)',
                                                                             border: 'none',
                                                                             borderRadius: '8px',
-                                                                            padding: '0.44rem 0.85rem',
+                                                                            padding: '0.52rem 0.75rem',
                                                                             fontSize: '0.78rem',
                                                                             fontWeight: 800,
                                                                             textDecoration: 'none',
+                                                                            display: 'inline-flex',
+                                                                            alignItems: 'center',
+                                                                            justifyContent: 'center',
+                                                                            whiteSpace: 'nowrap',
                                                                         }}
                                                                     >
                                                                         Enroll &amp; Pay
@@ -4715,10 +4724,14 @@ export default function BlockRenderer({
                                                                             color: 'var(--btn-primary-text, #ffffff)',
                                                                             border: 'none',
                                                                             borderRadius: '8px',
-                                                                            padding: '0.44rem 0.85rem',
+                                                                            padding: '0.52rem 0.75rem',
                                                                             fontSize: '0.78rem',
                                                                             fontWeight: 800,
                                                                             cursor: 'pointer',
+                                                                            display: 'inline-flex',
+                                                                            alignItems: 'center',
+                                                                            justifyContent: 'center',
+                                                                            whiteSpace: 'nowrap',
                                                                         }}
                                                                     >
                                                                         Enroll / Info
@@ -4732,23 +4745,29 @@ export default function BlockRenderer({
                                                                             router.post(`/cart/add/${course.route_key || course.id}`, { source: 'public_catalog' }, { preserveScroll: true });
                                                                         }}
                                                                         style={{
-                                                                            background: 'transparent',
+                                                                            background: 'var(--bg-secondary)',
                                                                             color: 'var(--text-primary)',
                                                                             border: `1px solid ${borderColor}`,
                                                                             borderRadius: '8px',
-                                                                            padding: '0.42rem 0.72rem',
+                                                                            padding: '0.5rem 0.72rem',
                                                                             fontSize: '0.76rem',
                                                                             fontWeight: 700,
                                                                             cursor: 'pointer',
                                                                             display: 'inline-flex',
                                                                             alignItems: 'center',
-                                                                            gap: '0.3rem',
+                                                                            justifyContent: 'center',
+                                                                            gap: '0.32rem',
+                                                                            whiteSpace: 'nowrap',
                                                                         }}
                                                                     >
                                                                         <ShoppingCart size={12} /> Add to Cart
                                                                     </button>
                                                                 )}
-                                                                <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 800, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
+                                                            </div>
+
+                                                            <div style={{ marginTop: '0.68rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
+                                                                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Live Mentor Track</span>
+                                                                <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 800, fontSize: '0.8rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.26rem' }}>
                                                                     Syllabus <ArrowRight size={13} />
                                                                 </Link>
                                                             </div>

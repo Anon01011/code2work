@@ -26,7 +26,7 @@ const ToggleSwitch = ({ checked, onChange, label }) => (
             onClick={() => onChange(!checked)}
             style={{
                 width: '42px', height: '22px', borderRadius: '11px', position: 'relative', flexShrink: 0, cursor: 'pointer',
-                background: checked ? 'var(--accent-gold)' : 'rgba(255,255,255,0.1)',
+                background: checked ? 'var(--accent-gold)' : 'var(--bg-secondary, #cbd5e1)',
                 border: '1px solid ' + (checked ? 'var(--accent-gold)' : 'var(--border-color)'),
                 transition: 'all 0.2s ease',
             }}
@@ -590,6 +590,7 @@ const TABS = [
 ];
 
 export default function SeoManager({
+    seoSettings,
     settings,
     sitemapExists,
     sitemapLastMod,
@@ -661,7 +662,7 @@ export default function SeoManager({
                 <RobotsTab robotsContent={robotsContent} onDirtyChange={setHasUnsavedChanges} />
             )}
             {activeTab === 'global' && (
-                <GlobalSeoTab settings={settings} onDirtyChange={setHasUnsavedChanges} />
+                <GlobalSeoTab settings={seoSettings || settings || {}} onDirtyChange={setHasUnsavedChanges} />
             )}
             {activeTab === 'files' && (
                 <SeoFilesTab sitemapExists={sitemapExists} />

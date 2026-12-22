@@ -274,4 +274,27 @@ class DashboardSettingsSecurityAuditTest extends TestCase
                 ->where('authThemes.register.wrapper_styles.bg_color', '#f8fafc')
             );
     }
+
+    public function test_seo_manager_preserves_configured_global_theme_colors(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put('/admin/settings', $this->baseSettingsPayload([
+                'primary_color' => '#0f766e',
+                'global_button_bg' => '#0f766e',
+                'global_button_text' => '#ffffff',
+            ]))
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get('/admin/seo')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/SeoManager')
+                ->where('settings.primary_color', '#0f766e')
+                ->where('settings.global_button_bg', '#0f766e')
+                ->has('seoSettings.site_name')
+            );
+    }
 }
