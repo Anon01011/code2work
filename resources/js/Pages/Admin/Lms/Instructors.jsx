@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import {
     BookOpen, Briefcase, Edit3, ExternalLink, GraduationCap,
@@ -23,7 +24,7 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
         if (!confirm(`Remove instructor "${inst.name}"? Assigned courses will remain intact with their instructor slot unassigned.`)) {
             return;
         }
-        router.delete(`/admin/lms/instructors/${inst.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/instructors/${inst.route_key}`, { preserveScroll: true });
     };
 
     const safeHttpUrl = (val) => (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) ? val.trim() : null;
@@ -31,6 +32,8 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
     return (
         <AdminLayout>
             <Head title={pageTitle('Instructors & Faculty — Admin', settings)} />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
@@ -191,7 +194,7 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
                                             {inst.courses.map(c => (
                                                 <Link
                                                     key={c.id}
-                                                    href={`/admin/lms/courses/${c.id}`}
+                                                    href={`/admin/lms/courses/${c.route_key}`}
                                                     style={{
                                                         fontSize: '0.72rem', fontWeight: 600, padding: '0.22rem 0.55rem',
                                                         borderRadius: '6px', background: 'var(--bg-secondary)',
@@ -215,7 +218,7 @@ export default function Instructors({ instructors = [], filters = {}, stats = {}
                                     </div>
                                     <div style={{ display: 'flex', gap: '0.45rem' }}>
                                         <Link
-                                            href={`/admin/lms/instructors/${inst.id}/edit`}
+                                            href={`/admin/lms/instructors/${inst.route_key}/edit`}
                                             style={{
                                                 display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
                                                 padding: '0.42rem 0.72rem', borderRadius: '6px',

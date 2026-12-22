@@ -163,17 +163,17 @@ export default function Payments({ payments = [], currency = 'INR', stats = {} }
                                                     <Receipt size={12} /> Receipt
                                                 </button>
                                                 {p.has_proof && (
-                                                    <a href={`/student/payments/${p.id}/proof`} className="btn btn-secondary btn-small">
+                                                    <a href={`/student/payments/${p.route_key}/proof`} className="btn btn-secondary btn-small">
                                                         <Download size={12} /> Proof
                                                     </a>
                                                 )}
                                                 {p.status === 'paid' && p.course_id && (
-                                                    <Link href={`/student/courses/${p.course_id}`} className="btn btn-primary btn-small">
+                                                    <Link href={`/student/courses/${p.course_route_key || p.course?.route_key}`} className="btn btn-primary btn-small">
                                                         Open Course
                                                     </Link>
                                                 )}
                                                 {(p.status === 'rejected' || p.status === 'failed') && p.course_id && (
-                                                    <Link href={`/student/courses/${p.course_id}/checkout`} className="btn btn-primary btn-small">
+                                                    <Link href={`/student/courses/${p.course_route_key || p.course?.route_key}/checkout`} className="btn btn-primary btn-small">
                                                         Retry Payment
                                                     </Link>
                                                 )}

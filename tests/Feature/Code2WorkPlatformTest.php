@@ -171,7 +171,7 @@ class Code2WorkPlatformTest extends TestCase
 
         // Legacy client-side enrollment progress manipulation cannot forge 100% completion or certificates
         $this->actingAs($student)
-            ->patch("/student/enrollments/{$enrollment->id}/progress", [
+            ->patch("/student/enrollments/{$enrollment->route_key}/progress", [
                 'completed_lessons' => $totalLessons,
             ])
             ->assertStatus(422);
@@ -183,14 +183,14 @@ class Code2WorkPlatformTest extends TestCase
 
         // IDOR check: another student cannot mutate this student's enrollment or project
         $this->actingAs($otherStudent)
-            ->patch("/student/enrollments/{$enrollment->id}/progress", [
+            ->patch("/student/enrollments/{$enrollment->route_key}/progress", [
                 'completed_lessons' => 1,
             ])
             ->assertStatus(404);
 
         $project = StudentProject::where('user_id', $student->id)->firstOrFail();
         $this->actingAs($otherStudent)
-            ->put("/student/projects/{$project->id}", [
+            ->put("/student/projects/{$project->route_key}", [
                 'title' => 'Hijacked',
                 'summary' => 'Attempted hijack',
                 'status' => 'submitted',
@@ -201,7 +201,7 @@ class Code2WorkPlatformTest extends TestCase
         // Submit an assignment & toggle a material
         $assignment = Assignment::where('course_id', $enrollment->course_id)->firstOrFail();
         $this->actingAs($student)
-            ->post("/student/assignments/{$assignment->id}/submit", [
+            ->post("/student/assignments/{$assignment->route_key}/submit", [
                 'submission_url' => 'https://github.com/code2work-demo/solution',
                 'notes' => 'Tests passing.',
             ])
@@ -215,10 +215,10 @@ class Code2WorkPlatformTest extends TestCase
 
         $enrolledCourseIds = Enrollment::where('user_id', $student->id)->pluck('course_id')->all();
         $material = LearningMaterial::whereIn('course_id', $enrolledCourseIds)->firstOrFail();
-        $this->actingAs($student)->post("/student/materials/{$material->id}/toggle")->assertRedirect();
+        $this->actingAs($student)->post("/student/materials/{$material->route_key}/toggle")->assertRedirect();
 
         $unenrolledMaterial = LearningMaterial::whereNotIn('course_id', $enrolledCourseIds)->firstOrFail();
-        $this->actingAs($student)->post("/student/materials/{$unenrolledMaterial->id}/toggle")->assertStatus(403);
+        $this->actingAs($student)->post("/student/materials/{$unenrolledMaterial->route_key}/toggle")->assertStatus(403);
 
         // Update profile
         $this->actingAs($student)
@@ -243,7 +243,7 @@ class Code2WorkPlatformTest extends TestCase
         ];
 
         $this->actingAs($admin)
-            ->put("/admin/pages/{$page->id}", [
+            ->put("/admin/pages/{$page->route_key}", [
                 'title' => $page->title,
                 'slug' => $page->slug,
                 'blocks' => $draftBlocks,
@@ -265,14 +265,15 @@ class Code2WorkPlatformTest extends TestCase
             'email' => 'priya.new@example.com',
             'password' => 'StrongPass!2026',
             'password_confirmation' => 'StrongPass!2026',
+            'accept_legal' => true,
         ])->assertRedirect(route('student.dashboard', absolute: false));
 
         $newStudent = User::where('email', 'priya.new@example.com')->firstOrFail();
         $this->assertSame(0, Enrollment::where('user_id', $newStudent->id)->count());
 
         $anyMaterial = LearningMaterial::firstOrFail();
-        $this->actingAs($newStudent)->post("/student/materials/{$anyMaterial->id}/toggle")->assertStatus(403);
-        $this->actingAs($newStudent)->post('/student/courses/' . $anyMaterial->course_id . '/enroll')->assertStatus(403);
+        $this->actingAs($newStudent)->post("/student/materials/{$anyMaterial->route_key}/toggle")->assertStatus(403);
+        $this->actingAs($newStudent)->post('/student/courses/' . $anyMaterial->course->route_key . '/enroll')->assertStatus(403);
 
         // Admin creates a new course, material, assignment, and assigns course to the new student
         $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
@@ -313,17 +314,17 @@ class Code2WorkPlatformTest extends TestCase
         $newAssignment = Assignment::where('course_id', $course->id)->firstOrFail();
 
         // Still blocked before assignment
-        $this->actingAs($newStudent)->post("/student/materials/{$newMaterial->id}/toggle")->assertStatus(403);
+        $this->actingAs($newStudent)->post("/student/materials/{$newMaterial->route_key}/toggle")->assertStatus(403);
 
         // Admin assigns course to student
-        $this->actingAs($admin)->post("/admin/lms/students/{$newStudent->id}/enroll", [
+        $this->actingAs($admin)->post("/admin/lms/students/{$newStudent->route_key}/enroll", [
             'course_id' => $course->id,
         ])->assertRedirect();
 
         // Student now sees material & assignment and can toggle/submit
         $this->actingAs($newStudent)->get('/student/materials')->assertStatus(200)->assertSee('Vector Indexing Deep Dive');
-        $this->actingAs($newStudent)->post("/student/materials/{$newMaterial->id}/toggle")->assertRedirect();
-        $this->actingAs($newStudent)->post("/student/assignments/{$newAssignment->id}/submit", [
+        $this->actingAs($newStudent)->post("/student/materials/{$newMaterial->route_key}/toggle")->assertRedirect();
+        $this->actingAs($newStudent)->post("/student/assignments/{$newAssignment->route_key}/submit", [
             'submission_url' => 'https://github.com/example/rag-eval',
             'notes' => 'Ready for review.',
         ])->assertRedirect();
@@ -333,7 +334,7 @@ class Code2WorkPlatformTest extends TestCase
             ->firstOrFail();
 
         // Admin grades submission
-        $this->actingAs($admin)->patch("/admin/lms/submissions/{$submission->id}/grade", [
+        $this->actingAs($admin)->patch("/admin/lms/submissions/{$submission->route_key}/grade", [
             'score' => 96,
             'feedback' => 'Strong recall metrics and clean tests.',
         ])->assertRedirect();
@@ -386,7 +387,7 @@ class Code2WorkPlatformTest extends TestCase
         ];
 
         $this->actingAs($admin)
-            ->put("/admin/menus/{$headerMenu->id}", ['items' => $reorderedItems])
+            ->put("/admin/menus/{$headerMenu->route_key}", ['items' => $reorderedItems])
             ->assertRedirect();
 
         $updated = $headerMenu->fresh()->items;
@@ -452,8 +453,8 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame('downloadable', $material->delivery_mode);
 
         // Un-enrolled student gets 403; enrolled student gets 200 attachment + nosniff
-        $this->actingAs($otherStudent)->get("/student/materials/{$material->id}/download")->assertStatus(403);
-        $dlResp = $this->actingAs($student)->get("/student/materials/{$material->id}/download");
+        $this->actingAs($otherStudent)->get("/student/materials/{$material->route_key}/download")->assertStatus(403);
+        $dlResp = $this->actingAs($student)->get("/student/materials/{$material->route_key}/download");
         $dlResp->assertStatus(200);
         $dlResp->assertHeader('X-Content-Type-Options', 'nosniff');
 
@@ -461,7 +462,7 @@ class Code2WorkPlatformTest extends TestCase
         $assignment = Assignment::where('course_id', $fsCourse->id)->firstOrFail();
         $solutionZip = \Illuminate\Http\UploadedFile::fake()->create('solution.zip', 200, 'application/zip');
         $this->actingAs($student)
-            ->post("/student/assignments/{$assignment->id}/submit", [
+            ->post("/student/assignments/{$assignment->route_key}/submit", [
                 'submission_file' => $solutionZip,
                 'notes' => 'Uploaded zip solution.',
             ])
@@ -471,20 +472,20 @@ class Code2WorkPlatformTest extends TestCase
             ->where('user_id', $student->id)
             ->firstOrFail();
 
-        $this->actingAs($otherStudent)->get("/student/submissions/{$submission->id}/download")->assertStatus(403);
-        $this->actingAs($student)->get("/student/submissions/{$submission->id}/download")->assertStatus(200);
-        $this->actingAs($admin)->get("/admin/lms/submissions/{$submission->id}/download")->assertStatus(200);
+        $this->actingAs($otherStudent)->get("/student/submissions/{$submission->route_key}/download")->assertStatus(403);
+        $this->actingAs($student)->get("/student/submissions/{$submission->route_key}/download")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/submissions/{$submission->route_key}/download")->assertStatus(200);
 
         // 4. Verify Menu URL XSS/javascript: guard & AdminProfile student boundary
         $headerMenu = \App\Models\Menu::where('location', 'header')->firstOrFail();
         $this->actingAs($admin)
-            ->put("/admin/menus/{$headerMenu->id}", [
+            ->put("/admin/menus/{$headerMenu->route_key}", [
                 'items' => [['label' => 'XSS', 'url' => 'javascript:alert(1)']],
             ])
             ->assertSessionHasErrors('items.0.url');
 
         $this->actingAs($admin)
-            ->delete("/admin/profile/users/{$student->id}")
+            ->delete("/admin/profile/users/{$student->route_key}")
             ->assertStatus(404);
     }
 
@@ -512,11 +513,11 @@ class Code2WorkPlatformTest extends TestCase
         // 2. Non-admin student cannot access admin student management routes
         $existingStudent = User::where('email', 'student@code2work.io')->firstOrFail();
         $this->actingAs($existingStudent)->get('/admin/lms/students/create')->assertStatus(403);
-        $this->actingAs($existingStudent)->get("/admin/lms/students/{$existingStudent->id}")->assertStatus(403);
+        $this->actingAs($existingStudent)->get("/admin/lms/students/{$existingStudent->route_key}")->assertStatus(403);
 
         // 3. Admin creates & enrolls student from inquiry; admin URL validation rejects javascript: URL
         $this->actingAs($admin)
-            ->get("/admin/lms/students/create?inquiry_id={$inquiry->id}")
+            ->get("/admin/lms/students/create?inquiry_id={$inquiry->route_key}")
             ->assertStatus(200)
             ->assertSee('rohan.mehta@example.com');
 
@@ -552,26 +553,26 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame($createdStudent->id, $freshInquiry->converted_user_id);
 
         // Selecting an enrolled inquiry in Inquiries Inbox does not overwrite 'enrolled' status back to 'read'
-        $this->actingAs($admin)->patch("/admin/inquiries/{$freshInquiry->id}/read")->assertRedirect();
+        $this->actingAs($admin)->patch("/admin/inquiries/{$freshInquiry->route_key}/read")->assertRedirect();
         $this->assertSame('enrolled', $freshInquiry->fresh()->status);
 
         // 4. Admin Show & Progress Update + Edit (sync enrollments)
-        $this->actingAs($admin)->get("/admin/lms/students/{$createdStudent->id}")
+        $this->actingAs($admin)->get("/admin/lms/students/{$createdStudent->route_key}")
             ->assertStatus(200)
             ->assertSee('Rohan Mehta')
             ->assertSee($fsCourse->title);
 
         $enrollment = Enrollment::where('user_id', $createdStudent->id)->where('course_id', $fsCourse->id)->firstOrFail();
         $targetLessons = min(4, max(1, (int) $fsCourse->total_lessons));
-        $this->actingAs($admin)->patch("/admin/lms/enrollments/{$enrollment->id}", [
+        $this->actingAs($admin)->patch("/admin/lms/enrollments/{$enrollment->route_key}", [
             'completed_lessons' => $targetLessons,
             'status' => 'active',
         ])->assertRedirect();
         $this->assertSame($targetLessons, $enrollment->fresh()->completed_lessons);
 
-        $this->actingAs($admin)->get("/admin/lms/students/{$createdStudent->id}/edit")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/students/{$createdStudent->route_key}/edit")->assertStatus(200);
 
-        $this->actingAs($admin)->put("/admin/lms/students/{$createdStudent->id}", [
+        $this->actingAs($admin)->put("/admin/lms/students/{$createdStudent->route_key}", [
             'name' => 'Rohan Mehta Updated',
             'email' => 'rohan.mehta@example.com',
             'cohort' => 'Cohort Jan 2027',
@@ -586,12 +587,12 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame($targetLessons, $enrollment->fresh()->completed_lessons);
 
         // 5. Security: Admin user cannot be viewed/edited/deleted via LMS student routes (must 404)
-        $this->actingAs($admin)->get("/admin/lms/students/{$admin->id}")->assertStatus(404);
-        $this->actingAs($admin)->get("/admin/lms/students/{$admin->id}/edit")->assertStatus(404);
-        $this->actingAs($admin)->delete("/admin/lms/students/{$admin->id}")->assertStatus(404);
+        $this->actingAs($admin)->get("/admin/lms/students/{$admin->route_key}")->assertStatus(404);
+        $this->actingAs($admin)->get("/admin/lms/students/{$admin->route_key}/edit")->assertStatus(404);
+        $this->actingAs($admin)->delete("/admin/lms/students/{$admin->route_key}")->assertStatus(404);
 
         // 6. Clean student delete
-        $this->actingAs($admin)->delete("/admin/lms/students/{$createdStudent->id}")->assertRedirect('/admin/lms/students');
+        $this->actingAs($admin)->delete("/admin/lms/students/{$createdStudent->route_key}")->assertRedirect('/admin/lms/students');
         $this->assertNull(User::find($createdStudent->id));
     }
 
@@ -647,7 +648,7 @@ class Code2WorkPlatformTest extends TestCase
         // Update template customization
         $updatedSettings = array_merge($customSettings, ['heading_text' => 'Updated AI Honors Citation']);
         $this->actingAs($admin)
-            ->put("/admin/lms/certificates/templates/{$customTpl->id}", [
+            ->put("/admin/lms/certificates/templates/{$customTpl->route_key}", [
                 'name' => 'Custom Data Science Honors',
                 'course_type' => 'Data Science',
                 'layout_style' => 'neural_mesh',
@@ -661,7 +662,7 @@ class Code2WorkPlatformTest extends TestCase
 
         // 4. Issue certificate with explicit custom template & custom overrides
         $this->actingAs($admin)
-            ->post("/admin/lms/students/{$student->id}/certificate", [
+            ->post("/admin/lms/students/{$student->route_key}/certificate", [
                 'course_id' => $dsCourse->id,
                 'certificate_template_id' => $customTpl->id,
                 'title' => 'Data Science Fellowship Honors',
@@ -679,14 +680,14 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame('COHORT TOP 5%', $issuedCert->custom_data['badge_label']);
 
         // 5. Admin & Owner Student can view full certificate; another student gets 403 (IDOR check)
-        $this->actingAs($admin)->get("/admin/lms/certificates/{$issuedCert->id}/view")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/certificates/{$issuedCert->route_key}/view")->assertStatus(200);
         $this->actingAs($student)->get('/student/certificates')->assertStatus(200)->assertSee($issuedCert->certificate_code);
-        $this->actingAs($student)->get("/student/certificates/{$issuedCert->id}")
+        $this->actingAs($student)->get("/student/certificates/{$issuedCert->route_key}")
             ->assertStatus(200)
             ->assertSee($issuedCert->certificate_code)
             ->assertSee('Updated AI Honors Citation');
 
-        $this->actingAs($otherStudent)->get("/student/certificates/{$issuedCert->id}")->assertStatus(403);
+        $this->actingAs($otherStudent)->get("/student/certificates/{$issuedCert->route_key}")->assertStatus(403);
     }
 
     public function test_header_footer_editor_course_enroll_inquiry_email_and_dynamic_pages(): void
@@ -723,7 +724,7 @@ class Code2WorkPlatformTest extends TestCase
         ])->assertRedirect();
 
         $dynamicPage = Page::where('slug', 'cloud-bootcamp-info')->firstOrFail();
-        $this->actingAs($admin)->put("/admin/pages/{$dynamicPage->id}", [
+        $this->actingAs($admin)->put("/admin/pages/{$dynamicPage->route_key}", [
             'title' => 'Cloud Bootcamp Info',
             'slug' => 'cloud-bootcamp-info',
             'blocks' => [
@@ -751,7 +752,7 @@ class Code2WorkPlatformTest extends TestCase
         $headerPage = Page::where('slug', 'header')->firstOrFail();
         $footerPage = Page::where('slug', 'footer')->firstOrFail();
 
-        $this->actingAs($admin)->put("/admin/pages/{$footerPage->id}", [
+        $this->actingAs($admin)->put("/admin/pages/{$footerPage->route_key}", [
             'title' => 'Global Footer Template',
             'blocks' => [
                 [
@@ -769,7 +770,7 @@ class Code2WorkPlatformTest extends TestCase
             ->assertSee('All Rights Reserved');
 
         $this->assertNotEmpty(Cache::get('footer_blocks'));
-        $this->assertSame($headerPage->id, Cache::get('header_page_id'));
+        $this->assertSame($headerPage->route_key, Cache::get('header_page_route_key'));
     }
 
     public function test_admin_instructor_crud_course_editor_and_dynamic_lms_flow(): void
@@ -828,17 +829,17 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame('Elena Rostova', $course->instructor_name);
 
         // 4. Admin opens Course Hub (Show), Course Edit, and filtered Materials/Assignments prefill
-        $this->actingAs($admin)->get("/admin/lms/courses/{$course->id}")
+        $this->actingAs($admin)->get("/admin/lms/courses/{$course->route_key}")
             ->assertStatus(200)
             ->assertSee('distributed-systems-go')
             ->assertSee('Elena Rostova');
 
-        $this->actingAs($admin)->get("/admin/lms/courses/{$course->id}/edit")->assertStatus(200);
-        $this->actingAs($admin)->get("/admin/lms/materials?course_id={$course->id}")->assertStatus(200);
-        $this->actingAs($admin)->get("/admin/lms/assignments?course_id={$course->id}")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/courses/{$course->route_key}/edit")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/materials?course_id={$course->route_key}")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/assignments?course_id={$course->route_key}")->assertStatus(200);
 
         // 5. Updating Instructor syncs course instructor_name automatically
-        $this->actingAs($admin)->put("/admin/lms/instructors/{$instructor->id}", [
+        $this->actingAs($admin)->put("/admin/lms/instructors/{$instructor->route_key}", [
             'name' => 'Dr. Elena Rostova',
             'email' => 'elena.private@code2work.io',
             'phone' => '+1-555-999-8888',
@@ -864,7 +865,7 @@ class Code2WorkPlatformTest extends TestCase
         $publicHome->assertDontSee('+1-555-999-8888');
 
         // 8. Deleting Instructor nulls course.instructor_id without deleting the Course
-        $this->actingAs($admin)->delete("/admin/lms/instructors/{$instructor->id}")
+        $this->actingAs($admin)->delete("/admin/lms/instructors/{$instructor->route_key}")
             ->assertRedirect('/admin/lms/instructors');
 
         $this->assertDatabaseHas('courses', ['id' => $course->id, 'instructor_id' => null]);
@@ -888,6 +889,7 @@ class Code2WorkPlatformTest extends TestCase
           ->assertJsonPath('category.name', 'Cloud & DevOps');
 
         $catId = $res->json('category.id');
+        $catKey = $res->json('category.route_key');
 
         $this->actingAs($admin)->postJson('/admin/lms/categories', [
             'name' => 'cloud & devops',
@@ -930,14 +932,14 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame('Cloud & DevOps', $course->category);
 
         // 6. Updating category updates linked course category & deleting category preserves course
-        $this->actingAs($admin)->put("/admin/lms/categories/{$catId}", [
+        $this->actingAs($admin)->put("/admin/lms/categories/{$catKey}", [
             'name' => 'Cloud Infrastructure & DevOps',
             'is_active' => true,
         ])->assertRedirect();
 
         $this->assertSame('Cloud Infrastructure & DevOps', $course->fresh()->category);
 
-        $this->actingAs($admin)->delete("/admin/lms/categories/{$catId}")->assertRedirect();
+        $this->actingAs($admin)->delete("/admin/lms/categories/{$catKey}")->assertRedirect();
         $this->assertDatabaseHas('courses', [
             'id' => $course->id,
             'course_category_id' => null,
@@ -964,14 +966,14 @@ class Code2WorkPlatformTest extends TestCase
             'status' => 'published',
         ]);
 
-        $this->actingAs($admin)->post("/admin/lms/courses/{$course->id}/lessons", [
+        $this->actingAs($admin)->post("/admin/lms/courses/{$course->route_key}/lessons", [
             'module_name' => 'OWASP Fundamentals',
             'title' => 'Bad URL Lesson',
             'lesson_type' => 'video',
             'video_url' => 'javascript:alert(1)',
         ])->assertSessionHasErrors('video_url');
 
-        $this->actingAs($admin)->post("/admin/lms/courses/{$course->id}/lessons", [
+        $this->actingAs($admin)->post("/admin/lms/courses/{$course->route_key}/lessons", [
             'module_name' => 'OWASP Fundamentals',
             'title' => 'Input Validation & Parameterized Queries',
             'lesson_type' => 'reading',
@@ -981,7 +983,7 @@ class Code2WorkPlatformTest extends TestCase
             'is_published' => true,
         ])->assertRedirect();
 
-        $this->actingAs($admin)->post("/admin/lms/courses/{$course->id}/lessons", [
+        $this->actingAs($admin)->post("/admin/lms/courses/{$course->route_key}/lessons", [
             'module_name' => 'Access Control Labs',
             'title' => 'Preventing IDOR & Broken Authorization',
             'lesson_type' => 'video',
@@ -997,8 +999,8 @@ class Code2WorkPlatformTest extends TestCase
         $lesson2 = $lessons[1];
 
         // 2. Unenrolled student cannot open Classroom or toggle lessons (IDOR blocked)
-        $this->actingAs($student)->get("/student/courses/{$course->id}")->assertStatus(404);
-        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson1->id}/toggle")->assertStatus(404);
+        $this->actingAs($student)->get("/student/courses/{$course->route_key}")->assertStatus(404);
+        $this->actingAs($student)->post("/student/courses/{$course->route_key}/lessons/{$lesson1->route_key}/toggle")->assertStatus(404);
 
         // 3. Enroll student & verify Classroom opens at Lesson 1
         $enrollment = \App\Models\Enrollment::create([
@@ -1010,7 +1012,7 @@ class Code2WorkPlatformTest extends TestCase
             'enrolled_at' => now(),
         ]);
 
-        $this->actingAs($student)->get("/student/courses/{$course->id}")
+        $this->actingAs($student)->get("/student/courses/{$course->route_key}")
             ->assertStatus(200)
             ->assertSee('Input Validation')
             ->assertSee('Preventing IDOR');
@@ -1018,10 +1020,10 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertSame($lesson1->id, $enrollment->fresh()->current_lesson_id);
 
         // 4. Completing Lesson 1 with advance=true updates real progress (50%) and advances to Lesson 2
-        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson1->id}/toggle", [
+        $this->actingAs($student)->post("/student/courses/{$course->route_key}/lessons/{$lesson1->route_key}/toggle", [
             'completed' => true,
             'advance' => true,
-        ])->assertRedirect(route('student.courses.show', ['courseId' => $course->id, 'lesson' => $lesson2->id]));
+        ])->assertRedirect(route('student.courses.show', ['courseId' => $course->route_key, 'lesson' => $lesson2->route_key]));
 
         $enrollment->refresh();
         $this->assertSame(1, $enrollment->completed_lessons);
@@ -1030,7 +1032,7 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertDatabaseMissing('certificates', ['user_id' => $student->id, 'course_id' => $course->id]);
 
         // 5. Completing Lesson 2 reaches 100% & issues verified Certificate
-        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson2->id}/toggle", [
+        $this->actingAs($student)->post("/student/courses/{$course->route_key}/lessons/{$lesson2->route_key}/toggle", [
             'completed' => true,
         ])->assertRedirect();
 
@@ -1041,7 +1043,7 @@ class Code2WorkPlatformTest extends TestCase
         $this->assertDatabaseHas('certificates', ['user_id' => $student->id, 'course_id' => $course->id]);
 
         // 6. Unchecking Lesson 1 recalculates progress accurately back to 50%
-        $this->actingAs($student)->post("/student/courses/{$course->id}/lessons/{$lesson1->id}/toggle", [
+        $this->actingAs($student)->post("/student/courses/{$course->route_key}/lessons/{$lesson1->route_key}/toggle", [
             'completed' => false,
         ])->assertRedirect();
 
@@ -1123,6 +1125,7 @@ class Code2WorkPlatformTest extends TestCase
             'email' => '  Unique.Learner@Example.com  ',
             'password' => 'StrongPass!2026',
             'password_confirmation' => 'StrongPass!2026',
+            'accept_legal' => true,
         ])->assertRedirect(route('student.dashboard', absolute: false));
 
         $this->assertDatabaseHas('users', ['email' => 'unique.learner@example.com']);
@@ -1134,6 +1137,7 @@ class Code2WorkPlatformTest extends TestCase
             'email' => 'unique.learner@example.com',
             'password' => 'StrongPass!2026',
             'password_confirmation' => 'StrongPass!2026',
+            'accept_legal' => true,
         ])->assertSessionHasErrors('email');
 
         $this->post('/register', [
@@ -1141,6 +1145,7 @@ class Code2WorkPlatformTest extends TestCase
             'email' => 'UNIQUE.LEARNER@EXAMPLE.COM',
             'password' => 'StrongPass!2026',
             'password_confirmation' => 'StrongPass!2026',
+            'accept_legal' => true,
         ])->assertSessionHasErrors('email');
 
         $this->post('/register', [
@@ -1148,6 +1153,7 @@ class Code2WorkPlatformTest extends TestCase
             'email' => 'ADMIN@CODE2WORK.IO',
             'password' => 'StrongPass!2026',
             'password_confirmation' => 'StrongPass!2026',
+            'accept_legal' => true,
         ])->assertSessionHasErrors('email');
     }
 
@@ -1168,6 +1174,7 @@ class Code2WorkPlatformTest extends TestCase
         ])->assertStatus(201);
 
         $categoryId = (int) $createCatRes->json('category.id');
+        $categoryKey = (string) $createCatRes->json('category.route_key');
         $this->assertDatabaseHas('blog_categories', [
             'id' => $categoryId,
             'name' => 'Cloud & DevOps',
@@ -1208,7 +1215,7 @@ class Code2WorkPlatformTest extends TestCase
 
             // Admin BlogList, BlogForm, and BlogCategories render cleanly
             $this->actingAs($admin)->get('/admin/blog')->assertStatus(200);
-            $this->actingAs($admin)->get("/admin/blog/{$post->id}/edit")->assertStatus(200);
+            $this->actingAs($admin)->get("/admin/blog/{$post->route_key}/edit")->assertStatus(200);
             $this->actingAs($admin)->get('/admin/blog/categories')->assertStatus(200);
 
             // Public /blog filter and /blog/{slug} detail render cleanly
@@ -1228,7 +1235,7 @@ class Code2WorkPlatformTest extends TestCase
                 );
 
             // Rename category syncs BlogPost.category text
-            $this->actingAs($admin)->put("/admin/blog/categories/{$categoryId}", [
+            $this->actingAs($admin)->put("/admin/blog/categories/{$categoryKey}", [
                 'name' => 'DevOps & Cloud',
                 'is_active' => true,
             ])->assertRedirect();
@@ -1236,7 +1243,7 @@ class Code2WorkPlatformTest extends TestCase
             $this->assertSame('DevOps & Cloud', $post->fresh()->category);
 
             // Deleting category nulls FK while keeping post intact
-            $this->actingAs($admin)->delete("/admin/blog/categories/{$categoryId}")
+            $this->actingAs($admin)->delete("/admin/blog/categories/{$categoryKey}")
                 ->assertRedirect();
 
             $this->assertNull($post->fresh()->blog_category_id);
@@ -1273,7 +1280,7 @@ class Code2WorkPlatformTest extends TestCase
             );
 
         // Page Editor receives live LMS datasets and allows saving customized LMS Hero & Journey widgets
-        $this->actingAs($admin)->get("/admin/pages/{$homePage->id}/edit")
+        $this->actingAs($admin)->get("/admin/pages/{$homePage->route_key}/edit")
             ->assertStatus(200)
             ->assertInertia(fn ($page) => $page
                 ->component('Admin/PageEdit')
@@ -1285,7 +1292,7 @@ class Code2WorkPlatformTest extends TestCase
         $updatedBlocks = $homePage->blocks;
         $updatedBlocks[0]['data']['title'] = 'Custom LMS Hero Title Saved In Page Editor';
 
-        $this->actingAs($admin)->put("/admin/pages/{$homePage->id}", [
+        $this->actingAs($admin)->put("/admin/pages/{$homePage->route_key}", [
             'title' => $homePage->title,
             'status' => 'published',
             'blocks' => $updatedBlocks,
@@ -1370,7 +1377,7 @@ class Code2WorkPlatformTest extends TestCase
             'btn_radius' => 14,
         ]);
 
-        $this->actingAs($admin)->put("/admin/pages/{$programsPage->id}", [
+        $this->actingAs($admin)->put("/admin/pages/{$programsPage->route_key}", [
             'title' => $programsPage->title,
             'slug' => $programsPage->slug,
             'status' => 'published',
@@ -1475,7 +1482,7 @@ class Code2WorkPlatformTest extends TestCase
         ]);
 
         $orderRes = $this->actingAs($studentA)
-            ->postJson("/student/courses/{$targetCourse->id}/razorpay/order")
+            ->postJson("/student/courses/{$targetCourse->route_key}/razorpay/order")
             ->assertStatus(200)
             ->assertJson([
                 'order_id' => 'order_RzpMock001',
@@ -1501,7 +1508,7 @@ class Code2WorkPlatformTest extends TestCase
 
         // Valid HMAC signature verification succeeds & activates enrollment
         $validOrderRes = $this->actingAs($studentA)
-            ->postJson("/student/courses/{$targetCourse->id}/razorpay/order")
+            ->postJson("/student/courses/{$targetCourse->route_key}/razorpay/order")
             ->assertStatus(200);
         $validPaymentId = (int) $validOrderRes->json('payment_id');
 
@@ -1526,7 +1533,7 @@ class Code2WorkPlatformTest extends TestCase
 
         // 3. Signed Razorpay Webhook reconciles unverified order cleanly and rejects bad signature
         $whOrderRes = $this->actingAs($studentB)
-            ->postJson("/student/courses/{$targetCourse->id}/razorpay/order")
+            ->postJson("/student/courses/{$targetCourse->route_key}/razorpay/order")
             ->assertStatus(200);
         $whPaymentId = (int) $whOrderRes->json('payment_id');
 
@@ -1563,7 +1570,7 @@ class Code2WorkPlatformTest extends TestCase
         $proofFile = UploadedFile::fake()->image('upi-receipt.png');
 
         $this->actingAs($studentB)
-            ->post("/student/courses/{$fsCourse->id}/offline-payment", [
+            ->post("/student/courses/{$fsCourse->route_key}/offline-payment", [
                 'offline_reference' => 'UTR9988776655',
                 'payment_method_label' => 'HDFC UPI',
                 'offline_notes' => 'Transferred morning batch fee',
@@ -1582,28 +1589,28 @@ class Code2WorkPlatformTest extends TestCase
         Storage::disk('local')->assertExists($offlinePayment->proof_path);
 
         // Student B is blocked from classroom access before Admin verification
-        $this->actingAs($studentB)->get("/student/courses/{$fsCourse->id}")->assertStatus(404);
+        $this->actingAs($studentB)->get("/student/courses/{$fsCourse->route_key}")->assertStatus(404);
 
         // Student A cannot download Student B's private payment proof (IDOR block)
-        $this->actingAs($studentA)->get("/student/payments/{$offlinePayment->id}/proof")->assertStatus(404);
+        $this->actingAs($studentA)->get("/student/payments/{$offlinePayment->route_key}/proof")->assertStatus(404);
         // Student B and Admin can download the proof safely
-        $this->actingAs($studentB)->get("/student/payments/{$offlinePayment->id}/proof")->assertStatus(200);
-        $this->actingAs($admin)->get("/admin/lms/payments/{$offlinePayment->id}/proof")->assertStatus(200);
+        $this->actingAs($studentB)->get("/student/payments/{$offlinePayment->route_key}/proof")->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/lms/payments/{$offlinePayment->route_key}/proof")->assertStatus(200);
 
         // Admin approves offline payment -> activates Enrollment + unlocks classroom
-        $this->actingAs($admin)->patch("/admin/lms/payments/{$offlinePayment->id}/approve", [
+        $this->actingAs($admin)->patch("/admin/lms/payments/{$offlinePayment->route_key}/approve", [
             'admin_notes' => 'Verified UTR9988776655 on HDFC bank feed.',
         ])->assertRedirect()->assertSessionHas('success');
 
         $offlinePayment->refresh();
         $this->assertSame('paid', $offlinePayment->status);
         $this->assertNotNull($offlinePayment->enrollment_id);
-        $this->actingAs($studentB)->get("/student/courses/{$fsCourse->id}")->assertStatus(200);
+        $this->actingAs($studentB)->get("/student/courses/{$fsCourse->route_key}")->assertStatus(200);
 
         // Admin rejects another student's offline payment without enrolling
         $dsCourse = Course::where('slug', 'data-science')->firstOrFail();
         $this->actingAs($studentB)
-            ->post("/student/courses/{$dsCourse->id}/offline-payment", [
+            ->post("/student/courses/{$dsCourse->route_key}/offline-payment", [
                 'offline_reference' => 'UTR000BADREF',
                 'payment_method_label' => 'NEFT',
                 'proof_file' => UploadedFile::fake()->image('bad-slip.png'),
@@ -1615,7 +1622,7 @@ class Code2WorkPlatformTest extends TestCase
             ->latest()
             ->firstOrFail();
 
-        $this->actingAs($admin)->patch("/admin/lms/payments/{$rejectedPay->id}/reject", [
+        $this->actingAs($admin)->patch("/admin/lms/payments/{$rejectedPay->route_key}/reject", [
             'admin_notes' => 'Reference number could not be matched with statement.',
         ])->assertRedirect()->assertSessionHas('success');
 
@@ -1706,6 +1713,7 @@ class Code2WorkPlatformTest extends TestCase
             'email' => 'regcheck@example.com',
             'password' => 'regcheck@example.com',
             'password_confirmation' => 'regcheck@example.com',
+            'accept_legal' => true,
         ])->assertSessionHasErrors('password');
 
         $this->actingAs($student)->put('/student/profile/password', [
@@ -1761,7 +1769,7 @@ class Code2WorkPlatformTest extends TestCase
         ]);
 
         $orderIdRes = $this->actingAs($secureStudent)
-            ->postJson("/student/courses/{$javaCourse->id}/razorpay/order")
+            ->postJson("/student/courses/{$javaCourse->route_key}/razorpay/order")
             ->assertStatus(200);
         $tamperedPayId = (int) $orderIdRes->json('payment_id');
 
@@ -1794,7 +1802,7 @@ class Code2WorkPlatformTest extends TestCase
         $aboutPage = Page::where('slug', 'about')->firstOrFail();
         $blocks = $aboutPage->blocks;
         $blocks[0]['data']['cta_url'] = 'javascript:alert(document.cookie)';
-        $this->actingAs($admin)->put("/admin/pages/{$aboutPage->id}", [
+        $this->actingAs($admin)->put("/admin/pages/{$aboutPage->route_key}", [
             'title' => $aboutPage->title,
             'slug' => $aboutPage->slug,
             'status' => 'published',

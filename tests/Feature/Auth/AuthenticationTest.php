@@ -166,12 +166,12 @@ class AuthenticationTest extends TestCase
             ?->getValue();
         $this->assertNotEmpty($hmacCookie);
 
-        $logoutWithSecret = $this->withCookie('c2w_admin_secret_auth', $hmacCookie)->post('/logout');
+        $logoutWithSecret = $this->withUnencryptedCookies(['c2w_admin_secret_auth' => $hmacCookie])->post('/logout');
         $this->assertGuest();
         $logoutWithSecret->assertRedirect('/vault-panel/login');
-        $this->withCookie('c2w_admin_secret_auth', $hmacCookie)->get('/vault-panel/login')->assertStatus(200);
+        $this->withUnencryptedCookies(['c2w_admin_secret_auth' => $hmacCookie])->get('/vault-panel/login')->assertStatus(200);
 
-        // Stranger without cookie or ?secret= key still receives 404
-        $this->get('/vault-panel/login')->assertStatus(404);
+        // Stranger without valid cookie or ?secret= key still receives 404
+        $this->withUnencryptedCookies(['c2w_admin_secret_auth' => ''])->get('/vault-panel/login')->assertStatus(404);
     }
 }

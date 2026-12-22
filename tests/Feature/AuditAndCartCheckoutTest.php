@@ -123,7 +123,7 @@ class AuditAndCartCheckoutTest extends TestCase
         Cache::forget('public_settings');
 
         // 1. Guest clicks "Add to Cart" -> session stores course and redirects to login
-        $this->post("/cart/add/{$course->id}", ['source' => 'public_catalog'])
+        $this->post("/cart/add/{$course->route_key}", ['source' => 'public_catalog'])
             ->assertRedirect(route('login', absolute: false));
 
         // 2. Student logs in -> queued guest cart automatically persists into CourseCartItem
@@ -147,7 +147,7 @@ class AuditAndCartCheckoutTest extends TestCase
 
         // 3. Student opens checkout -> status advances to checkout_started
         $this->actingAs($student)
-            ->get("/student/courses/{$course->id}/checkout")
+            ->get("/student/courses/{$course->route_key}/checkout")
             ->assertOk();
         $this->assertSame(CourseCartItem::STATUS_CHECKOUT_STARTED, $cartItem->fresh()->status);
 
@@ -177,7 +177,7 @@ class AuditAndCartCheckoutTest extends TestCase
 
         // 5. IDOR & Admin RBAC checks on Cart & Abandoned Checkouts
         $otherStudent = User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
-        $this->actingAs($otherStudent)->delete("/student/cart/{$cartItem->id}")->assertNotFound();
+        $this->actingAs($otherStudent)->delete("/student/cart/{$cartItem->route_key}")->assertNotFound();
         $this->actingAs($student)->get('/admin/lms/cart-checkouts')->assertForbidden();
 
         // 6. Admin reviews Abandoned Carts, logs follow-up, and converts enrollment
@@ -189,7 +189,7 @@ class AuditAndCartCheckoutTest extends TestCase
             ->assertSee($course->title);
 
         $this->actingAs($admin)
-            ->patch("/admin/lms/cart-checkouts/{$cartItem->id}", [
+            ->patch("/admin/lms/cart-checkouts/{$cartItem->route_key}", [
                 'follow_up_status' => 'contacted',
                 'admin_notes' => 'Called student and shared installment schedule.',
             ])
@@ -198,7 +198,7 @@ class AuditAndCartCheckoutTest extends TestCase
         $this->assertSame('contacted', $cartItem->fresh()->follow_up_status);
 
         $this->actingAs($admin)
-            ->post("/admin/lms/cart-checkouts/{$cartItem->id}/enroll")
+            ->post("/admin/lms/cart-checkouts/{$cartItem->route_key}/enroll")
             ->assertRedirect();
 
         $this->assertSame(CourseCartItem::STATUS_CONVERTED, $cartItem->fresh()->status);

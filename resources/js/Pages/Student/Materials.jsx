@@ -174,7 +174,7 @@ export default function Materials({ materials = [], topics = [], hasEnrollments 
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.85rem', borderTop: '1px solid var(--border-color)' }}>
                                             <button
                                                 type="button"
-                                                onClick={() => toggleComplete(m.id)}
+                                                onClick={() => toggleComplete(m.route_key)}
                                                 style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                                                     background: 'none', border: 'none', cursor: 'pointer',
@@ -188,7 +188,7 @@ export default function Materials({ materials = [], topics = [], hasEnrollments 
 
                                             {mode === 'downloadable' && m.has_file ? (
                                                 <a
-                                                    href={`/student/materials/${m.id}/download`}
+                                                    href={`/student/materials/${m.route_key}/download`}
                                                     style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                                                 >
                                                     <Download size={13} /> Download {m.file_size ? `(${formatBytes(m.file_size)})` : ''}

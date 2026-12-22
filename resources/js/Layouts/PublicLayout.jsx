@@ -24,6 +24,7 @@ export default function PublicLayout({ children, page }) {
     const {
         settings,
         menus,
+        legalPages = [],
         flash,
         auth,
         cartCount = 0,
@@ -254,8 +255,8 @@ export default function PublicLayout({ children, page }) {
                             <ShieldCheck size={14} /><span>{siteName} Admin</span>
                         </Link>
                         <div style={{ height: '14px', width: '1px', backgroundColor: '#334155', flexShrink: 0 }} />
-                        {currentPage?.id ? (
-                            <a href={`/admin/pages/${currentPage.id}/edit`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#4ade80', textDecoration: 'none', fontWeight: 600 }}>
+                        {currentPage?.route_key ? (
+                            <a href={`/admin/pages/${currentPage.route_key}/edit`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#4ade80', textDecoration: 'none', fontWeight: 600 }}>
                                 <Edit3 size={13} /><span>Edit Page ↗</span>
                             </a>
                         ) : (
@@ -665,10 +666,15 @@ export default function PublicLayout({ children, page }) {
                             <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: '#060a13', padding: '1.15rem 2rem' }}>
                                 <div style={{ maxWidth: '1320px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.82rem', color: '#94a3b8' }}>
                                     <span>{formatDynamicCopyright(settings?.footer_text, siteName)}</span>
-                                    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+                                    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
                                         <Link href="/programs" style={{ color: '#94a3b8', textDecoration: 'none' }}>Programs</Link>
                                         <Link href="/pricing-scholarships" style={{ color: '#94a3b8', textDecoration: 'none' }}>Scholarships</Link>
                                         <Link href="/contact" style={{ color: '#94a3b8', textDecoration: 'none' }}>Contact Admissions</Link>
+                                        {Array.isArray(legalPages) && legalPages.map((lp) => (
+                                            <Link key={lp.slug} href={lp.url} style={{ color: '#cbd5e1', textDecoration: 'none' }}>
+                                                {lp.title}
+                                            </Link>
+                                        ))}
                                     </div>
                                 </div>
                             </div>
@@ -739,7 +745,7 @@ export default function PublicLayout({ children, page }) {
                         </div>
                     </div>
 
-                    <div className="c2w-footer-grid" style={{ maxWidth: '1320px', margin: '0 auto', padding: '0 clamp(1.25rem, 3vw, 2rem) 2.75rem', display: 'grid', gridTemplateColumns: 'minmax(240px, 1.2fr) minmax(170px, 0.85fr) minmax(210px, 1fr) minmax(250px, 1.15fr)', gap: '2.25rem' }}>
+                    <div className="c2w-footer-grid" style={{ maxWidth: '1320px', margin: '0 auto', padding: '0 clamp(1.25rem, 3vw, 2rem) 2.75rem', gap: '2.25rem' }}>
                         {/* Column 1: Brand & Social */}
                         <div>
                             <div style={{ marginBottom: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -797,8 +803,8 @@ export default function PublicLayout({ children, page }) {
                             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
                                 {footerMenuItems.map((item, idx) => (
                                     <li key={idx}>
-                                        <Link href={item.url} style={{ color: '#cbd5e1', fontSize: '0.84rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                                            <ArrowRight size={11} style={{ color: 'var(--accent-gold-bright)', opacity: 0.75, flexShrink: 0 }} />
+                                        <Link href={item.url} className="c2w-footer-link" style={{ color: '#cbd5e1', fontSize: '0.84rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                                            <ArrowRight size={11} style={{ color: 'var(--accent-gold-bright)', opacity: 0.78, flexShrink: 0 }} />
                                             <span>{item.label}</span>
                                         </Link>
                                     </li>
@@ -865,15 +871,25 @@ export default function PublicLayout({ children, page }) {
                         </div>
                     </div>
 
-                    {/* Dedicated Bottom Footer Bar with Dynamic Year & All Rights Reserved */}
-                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: '#03060c', padding: '1.1rem clamp(1.25rem, 3vw, 2rem)' }}>
-                        <div style={{ maxWidth: '1320px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    {/* Dedicated Bottom Footer Bar with Dynamic Year, Legal Policies & All Rights Reserved */}
+                    <div className="c2w-subfooter-bar" style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: '#03060c', padding: '1.15rem clamp(1.25rem, 3vw, 2rem)' }}>
+                        <div className="c2w-subfooter-inner" style={{ maxWidth: '1320px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.85rem 1.5rem', fontSize: '0.8rem', color: '#94a3b8' }}>
                             <span>{formatDynamicCopyright(settings?.footer_text, siteName)}</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
-                                <Link href="/blog" style={{ color: '#94a3b8', textDecoration: 'none' }}>Blog</Link>
-                                <Link href="/events" style={{ color: '#94a3b8', textDecoration: 'none' }}>Workshops</Link>
-                                <Link href="/pricing-scholarships" style={{ color: '#94a3b8', textDecoration: 'none' }}>Scholarships</Link>
-                                <Link href="/contact" style={{ color: '#94a3b8', textDecoration: 'none' }}>Admissions</Link>
+                            <div className="c2w-subfooter-links" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem 1.15rem', flexWrap: 'wrap' }}>
+                                <Link href="/blog" className="c2w-footer-link" style={{ color: '#94a3b8', textDecoration: 'none' }}>Blog</Link>
+                                <Link href="/events" className="c2w-footer-link" style={{ color: '#94a3b8', textDecoration: 'none' }}>Workshops</Link>
+                                <Link href="/pricing-scholarships" className="c2w-footer-link" style={{ color: '#94a3b8', textDecoration: 'none' }}>Scholarships</Link>
+                                <Link href="/contact" className="c2w-footer-link" style={{ color: '#94a3b8', textDecoration: 'none' }}>Admissions</Link>
+                                {Array.isArray(legalPages) && legalPages.length > 0 && (
+                                    <>
+                                        <span className="c2w-subfooter-divider" aria-hidden="true" style={{ color: 'rgba(148,163,184,0.35)' }}>|</span>
+                                        {legalPages.map((lp) => (
+                                            <Link key={lp.slug} href={lp.url} className="c2w-footer-link" style={{ color: '#cbd5e1', textDecoration: 'none', fontWeight: 500 }}>
+                                                {lp.title}
+                                            </Link>
+                                        ))}
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>

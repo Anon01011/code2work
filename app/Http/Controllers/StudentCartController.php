@@ -71,9 +71,10 @@ class StudentCartController extends Controller
      * Guest-aware entry point from public catalog/program pages.
      * Guests get redirected to /login (preserving intended /student/cart + session pending course).
      */
-    public function addPublic(Request $request, int $courseId, CartTrackingService $cartService)
+    public function addPublic(Request $request, string $courseId, CartTrackingService $cartService)
     {
-        $course = Course::where('status', 'published')->findOrFail($courseId);
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
+        $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
         $source = substr(trim((string) $request->input('source', 'public_catalog')), 0, 60) ?: 'public_catalog';
 
         $user = $request->user();
@@ -89,7 +90,7 @@ class StudentCartController extends Controller
         }
 
         if ($user->is_admin) {
-            return redirect()->route('admin.lms.courses.show', $course->id)
+            return redirect()->route('admin.lms.courses.show', $course->route_key)
                 ->with('error', 'Admin accounts cannot add student courses to a cart.');
         }
 
@@ -99,14 +100,15 @@ class StudentCartController extends Controller
     /**
      * Authenticated Student Portal Add to Cart action.
      */
-    public function add(Request $request, int $courseId, CartTrackingService $cartService)
+    public function add(Request $request, string $courseId, CartTrackingService $cartService)
     {
         $user = $request->user();
         if ($user->is_admin) {
             abort(403, 'Administrator accounts cannot maintain a student course cart.');
         }
 
-        $course = Course::where('status', 'published')->findOrFail($courseId);
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
+        $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
         $source = substr(trim((string) $request->input('source', 'student_catalog')), 0, 60) ?: 'student_catalog';
 
         return $this->storeForStudent($user, $course, $source, $cartService, redirectToCart: $request->boolean('go_to_cart'));
@@ -115,14 +117,15 @@ class StudentCartController extends Controller
     /**
      * IDOR-protected remove from student cart.
      */
-    public function destroy(Request $request, int $id, CartTrackingService $cartService)
+    public function destroy(Request $request, string $id, CartTrackingService $cartService)
     {
         $user = $request->user();
         if ($user->is_admin) {
             abort(403);
         }
 
-        $item = CourseCartItem::where('id', $id)
+        $resolvedId = CourseCartItem::resolveOpaqueId($id);
+        $item = CourseCartItem::where('id', $resolvedId)
             ->where('user_id', $user->id)
             ->firstOrFail();
 
@@ -136,7 +139,7 @@ class StudentCartController extends Controller
         if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
             $cartService->markConverted($user->id, $course->id);
 
-            return redirect()->route('student.courses.show', $course->id)
+            return redirect()->route('student.courses.show', $course->route_key)
                 ->with('success', 'You are already enrolled in this course.');
         }
 

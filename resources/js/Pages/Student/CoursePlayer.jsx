@@ -41,15 +41,15 @@ export default function CoursePlayer({
     const totalCount = lessons.length || course?.total_lessons || 0;
     const progressPct = enrollment?.progress_percent ?? 0;
 
-    const handleSelectLesson = (lessonId) => {
+    const handleSelectLesson = (lessonKey) => {
         setTab('lesson');
-        router.get(`/student/courses/${course.id}`, { lesson: lessonId }, { preserveScroll: true });
+        router.get(`/student/courses/${course.route_key}`, { lesson: lessonKey }, { preserveScroll: true });
     };
 
     const handleToggleComplete = (advance = false) => {
         if (!activeLesson || submitting) return;
         setSubmitting(true);
-        router.post(`/student/courses/${course.id}/lessons/${activeLesson.id}/toggle`, {
+        router.post(`/student/courses/${course.route_key}/lessons/${activeLesson.route_key}/toggle`, {
             completed: !activeLesson.is_completed || advance,
             advance,
         }, {
@@ -79,7 +79,7 @@ export default function CoursePlayer({
                     </span>
                     {certificate && (
                         <Link
-                            href={`/student/certificates/${certificate.id}`}
+                            href={`/student/certificates/${certificate.route_key}`}
                             style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                                 padding: '0.45rem 0.85rem', borderRadius: '8px',
@@ -210,7 +210,7 @@ export default function CoursePlayer({
                                             <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{attachedMat.title}</div>
                                         </div>
                                         {attachedMat.delivery_mode === 'downloadable' && attachedMat.has_file ? (
-                                            <a href={`/student/materials/${attachedMat.id}/download`} className="btn btn-secondary btn-small" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                            <a href={`/student/materials/${attachedMat.route_key}/download`} className="btn btn-secondary btn-small" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                                 <Download size={14} /> Download {attachedMat.file_name || 'File'}
                                             </a>
                                         ) : attachedMatUrl && (
@@ -226,7 +226,7 @@ export default function CoursePlayer({
                                     <button
                                         type="button"
                                         disabled={!prevLesson}
-                                        onClick={() => prevLesson && handleSelectLesson(prevLesson.id)}
+                                        onClick={() => prevLesson && handleSelectLesson(prevLesson.route_key)}
                                         style={{
                                             display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                                             padding: '0.58rem 0.95rem', borderRadius: '8px',
@@ -275,7 +275,7 @@ export default function CoursePlayer({
                                         {nextLesson && activeLesson.is_completed && (
                                             <button
                                                 type="button"
-                                                onClick={() => handleSelectLesson(nextLesson.id)}
+                                                onClick={() => handleSelectLesson(nextLesson.route_key)}
                                                 style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                                                     padding: '0.6rem 1.15rem', borderRadius: '8px', border: 'none',
@@ -316,7 +316,7 @@ export default function CoursePlayer({
                                                 <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>{m.topic} • {m.type.toUpperCase()} • {m.duration_minutes}m</div>
                                             </div>
                                             {m.delivery_mode === 'downloadable' && m.has_file ? (
-                                                <a href={`/student/materials/${m.id}/download`} className="btn btn-secondary btn-small" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                <a href={`/student/materials/${m.route_key}/download`} className="btn btn-secondary btn-small" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                                     <Download size={13} /> Download
                                                 </a>
                                             ) : href ? (
@@ -412,7 +412,7 @@ export default function CoursePlayer({
                                                     <button
                                                         key={l.id}
                                                         type="button"
-                                                        onClick={() => handleSelectLesson(l.id)}
+                                                        onClick={() => handleSelectLesson(l.route_key)}
                                                         style={{
                                                             width: '100%', textAlign: 'left', padding: '0.58rem 0.7rem', borderRadius: '8px', cursor: 'pointer',
                                                             border: isActive ? '1px solid var(--accent-gold)' : '1px solid var(--border-color)',

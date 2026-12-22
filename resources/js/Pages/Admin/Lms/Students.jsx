@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import {
     ArrowRight, BookOpen, Edit3, Eye, Inbox, Mail, Phone,
@@ -30,12 +31,14 @@ export default function Students({
         if (!confirm(`Delete student account "${student.name}" (${student.email})? This will remove their enrollments, submissions, and certificates.`)) {
             return;
         }
-        router.delete(`/admin/lms/students/${student.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/students/${student.route_key}`, { preserveScroll: true });
     };
 
     return (
         <AdminLayout>
             <Head title={pageTitle('Students & Enrollments — Admin', settings)} />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
@@ -93,8 +96,8 @@ export default function Students({
                         {pendingInquiries.slice(0, 6).map(inq => {
                             const existing = existingStudentsByEmail[(inq.email || '').toLowerCase()];
                             const targetHref = existing
-                                ? `/admin/lms/students/${existing.id}?inquiry_id=${inq.id}`
-                                : `/admin/lms/students/create?inquiry_id=${inq.id}`;
+                                ? `/admin/lms/students/${existing.route_key}?inquiry_id=${inq.route_key}`
+                                : `/admin/lms/students/create?inquiry_id=${inq.route_key}`;
 
                             return (
                                 <div key={inq.id} style={{
@@ -208,7 +211,7 @@ export default function Students({
                                         <tr key={student.id}>
                                             <td>
                                                 <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                                                    <Link href={`/admin/lms/students/${student.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                                                    <Link href={`/admin/lms/students/${student.route_key}`} style={{ color: 'inherit', textDecoration: 'none' }}>
                                                         {student.name}
                                                     </Link>
                                                 </div>
@@ -257,10 +260,10 @@ export default function Students({
                                             </td>
                                             <td>
                                                 <div className="table-actions">
-                                                    <Link href={`/admin/lms/students/${student.id}`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                    <Link href={`/admin/lms/students/${student.route_key}`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                                         <Eye size={13} /> View
                                                     </Link>
-                                                    <Link href={`/admin/lms/students/${student.id}/edit`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                    <Link href={`/admin/lms/students/${student.route_key}/edit`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                                         <Edit3 size={13} /> Edit
                                                     </Link>
                                                     <button

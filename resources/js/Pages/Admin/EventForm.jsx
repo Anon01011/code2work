@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, useForm, Link } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import { Image as ImageIcon, Film, X, Plus, Trash2, Upload } from 'lucide-react';
 
@@ -10,13 +11,22 @@ export default function EventForm({ event, isEdit }) {
     const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
     const [featuredPickerOpen, setFeaturedPickerOpen] = useState(false);
 
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, isDirty } = useForm({
         _method: isEdit ? 'PUT' : 'POST', // Method spoofing for PUT with files
         title: event?.title || '',
+        event_type: event?.event_type || 'workshop',
+        mode: event?.mode || 'hybrid',
         description: event?.description || '',
         event_date: event?.event_date || '',
+        event_time: event?.event_time || '',
         location: event?.location || '',
+        price: event?.price ?? 0,
+        capacity: event?.capacity ?? '',
+        speaker_name: event?.speaker_name || '',
+        speaker_role: event?.speaker_role || '',
         status: event?.status || 'published',
+        is_featured: Boolean(event?.is_featured),
+        registration_enabled: event?.registration_enabled !== undefined ? Boolean(event.registration_enabled) : true,
         image: null,
         image_path: event?.image_path || '',
         gallery: event?.gallery || [], // Gallery images array of image URLs
@@ -77,7 +87,7 @@ export default function EventForm({ event, isEdit }) {
         // we must manually format the fields when posting if needed, 
         // but Inertia's useForm handles arrays and objects perfectly!
         if (isEdit) {
-            post(`/admin/events/${event.id}`);
+            post(`/admin/events/${event.route_key}`);
         } else {
             post('/admin/events');
         }
@@ -89,14 +99,12 @@ export default function EventForm({ event, isEdit }) {
 
             <div className="admin-header">
                 <div>
+                    <AdminBackButton href="/admin/events" label="Back to Events" isDirty={isDirty} />
                     <h2>{isEdit ? `Edit Event: ${event.title}` : 'Add New Event'}</h2>
                     <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                         Configure dynamic fields, metadata, and media showcase properties.
                     </div>
                 </div>
-                <Link href="/admin/events" className="btn btn-secondary">
-                    &larr; Back to List
-                </Link>
             </div>
 
             {/* Tab Navigation */}
@@ -137,6 +145,30 @@ export default function EventForm({ event, isEdit }) {
 
                         <div className="grid-2">
                             <div className="form-group">
+                                <label className="form-label">Event Category / Type</label>
+                                <select className="form-control" value={data.event_type} onChange={e => setData('event_type', e.target.value)}>
+                                    <option value="workshop">Live Coding Workshop</option>
+                                    <option value="demo_day">Cohort Demo Day</option>
+                                    <option value="career_clinic">Career &amp; Resume Clinic</option>
+                                    <option value="webinar">Tech Talk / Webinar</option>
+                                    <option value="hackathon">Hackathon / Sprint</option>
+                                </select>
+                                {errors.event_type && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.event_type}</div>}
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Delivery Format / Mode</label>
+                                <select className="form-control" value={data.mode} onChange={e => setData('mode', e.target.value)}>
+                                    <option value="hybrid">Hybrid (Campus + Livestream)</option>
+                                    <option value="online">Online Live Session</option>
+                                    <option value="in_person">In-Person Campus</option>
+                                </select>
+                                {errors.mode && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.mode}</div>}
+                            </div>
+                        </div>
+
+                        <div className="grid-2">
+                            <div className="form-group">
                                 <label className="form-label">Event Date</label>
                                 <input 
                                     type="date"
@@ -149,7 +181,21 @@ export default function EventForm({ event, isEdit }) {
                             </div>
 
                             <div className="form-group">
-                                <label className="form-label">Location / Venue</label>
+                                <label className="form-label">Time Window (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    value={data.event_time}
+                                    onChange={e => setData('event_time', e.target.value)}
+                                    placeholder="e.g., 7:00 PM – 9:00 PM IST"
+                                />
+                                {errors.event_time && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.event_time}</div>}
+                            </div>
+                        </div>
+
+                        <div className="grid-2">
+                            <div className="form-group">
+                                <label className="form-label">Location / Venue / Stream</label>
                                 <input 
                                     type="text"
                                     className="form-control"
@@ -159,6 +205,78 @@ export default function EventForm({ event, isEdit }) {
                                 />
                                 {errors.location && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.location}</div>}
                             </div>
+
+                            <div className="grid-2">
+                                <div className="form-group">
+                                    <label className="form-label">Pass Fee (0 = Free)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        className="form-control"
+                                        value={data.price}
+                                        onChange={e => setData('price', e.target.value)}
+                                    />
+                                    {errors.price && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.price}</div>}
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Max Seats (Optional)</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        className="form-control"
+                                        value={data.capacity}
+                                        onChange={e => setData('capacity', e.target.value)}
+                                        placeholder="e.g., 150"
+                                    />
+                                    {errors.capacity && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.capacity}</div>}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid-2">
+                            <div className="form-group">
+                                <label className="form-label">Host / Lead Speaker Name</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    value={data.speaker_name}
+                                    onChange={e => setData('speaker_name', e.target.value)}
+                                    placeholder="e.g., Rohan Kulkarni"
+                                />
+                                {errors.speaker_name && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.speaker_name}</div>}
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Speaker Role / Title</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    value={data.speaker_role}
+                                    onChange={e => setData('speaker_role', e.target.value)}
+                                    placeholder="e.g., Staff Full Stack Architect"
+                                />
+                                {errors.speaker_role && <div style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{errors.speaker_role}</div>}
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', padding: '0.85rem 1rem', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', marginBottom: '1.25rem' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(data.is_featured)}
+                                    onChange={e => setData('is_featured', e.target.checked)}
+                                />
+                                Feature in Events Spotlight Banner
+                            </label>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(data.registration_enabled)}
+                                    onChange={e => setData('registration_enabled', e.target.checked)}
+                                />
+                                Accept Public RSVP Registrations
+                            </label>
                         </div>
 
                         <div className="grid-2">

@@ -67,7 +67,7 @@ export default function Checkout({
         setRazorpayBusy(true);
 
         try {
-            const orderRes = await window.axios.post(`/student/courses/${course.id}/razorpay/order`);
+            const orderRes = await window.axios.post(`/student/courses/${course.route_key}/razorpay/order`);
             const orderData = orderRes.data;
 
             const loaded = await loadRazorpayCheckoutScript();
@@ -107,7 +107,7 @@ export default function Checkout({
                         if (verifyRes.data?.redirect_url) {
                             window.location.href = verifyRes.data.redirect_url;
                         } else {
-                            router.visit(`/student/courses/${course.id}`);
+                            router.visit(`/student/courses/${course.route_key}`);
                         }
                     } catch (err) {
                         setGatewayError(err.response?.data?.message || 'Payment verification failed. Please contact Admissions.');
@@ -152,13 +152,13 @@ export default function Checkout({
 
     const handleOfflineSubmit = (e) => {
         e.preventDefault();
-        offlineForm.post(`/student/courses/${course.id}/offline-payment`, {
+        offlineForm.post(`/student/courses/${course.route_key}/offline-payment`, {
             forceFormData: true,
         });
     };
 
     const handleFreeEnroll = () => {
-        router.post(`/student/courses/${course.id}/enroll`);
+        router.post(`/student/courses/${course.route_key}/enroll`);
     };
 
     return (

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Setting;
+use App\Services\AdminAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -81,6 +82,16 @@ class AdminAuthenticatedSessionController extends Controller
 
         $user = $request->user();
         if (! $user || ! $user->is_admin) {
+            AdminAuditService::log(
+                'auth.login_failed',
+                'Non-admin account attempted to sign into administrator portal.',
+                'user',
+                null,
+                (string) $request->input('email', ''),
+                ['email' => (string) $request->input('email', '')],
+                $user
+            );
+
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -91,6 +102,16 @@ class AdminAuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+
+        AdminAuditService::log(
+            'auth.login',
+            'Administrator signed in successfully.',
+            'user',
+            $user->route_key,
+            $user->email,
+            [],
+            $user
+        );
 
         $loginKey = trim((string) Setting::getValue('admin_login_key', ''));
         if ($loginKey !== '') {

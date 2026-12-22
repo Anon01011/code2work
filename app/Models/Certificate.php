@@ -2,11 +2,30 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
+use App\Support\OpaqueId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Certificate extends Model
 {
+    use HasOpaqueRouteKey {
+        toArray as protected opaqueToArray;
+    }
+
+    public static function opaqueDomain(): string
+    {
+        return 'certificate';
+    }
+
+    public function toArray(): array
+    {
+        $array = $this->opaqueToArray();
+        if (! empty($array['user_id'])) {
+            $array['user_route_key'] = OpaqueId::encode('user', (int) $array['user_id']);
+        }
+        return $array;
+    }
     protected $fillable = [
         'user_id',
         'course_id',

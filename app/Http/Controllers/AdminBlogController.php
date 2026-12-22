@@ -104,9 +104,9 @@ class AdminBlogController extends Controller
         return redirect()->route('admin.blog.index')->with('success', 'Blog post created successfully.');
     }
 
-    public function edit(int $id)
+    public function edit(string $id)
     {
-        $post = BlogPost::with('blogCategory:id,name,slug')->findOrFail($id);
+        $post = BlogPost::with('blogCategory:id,name,slug')->findOrFail(BlogPost::resolveOpaqueId($id));
 
         $categories = BlogCategory::where('is_active', true)
             ->when($post->blog_category_id, fn ($q) => $q->orWhere('id', $post->blog_category_id))
@@ -120,9 +120,9 @@ class AdminBlogController extends Controller
         ]);
     }
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, string $id)
     {
-        $post = BlogPost::findOrFail($id);
+        $post = BlogPost::findByRouteKeyOrFail($id);
 
         $validated = $this->validatePost($request, $post);
         [$categoryId, $categoryName] = $this->resolveCategory($validated, $post->blog_category_id);
@@ -166,9 +166,9 @@ class AdminBlogController extends Controller
         return redirect()->route('admin.blog.index')->with('success', 'Blog post updated successfully.');
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
-        $post = BlogPost::findOrFail($id);
+        $post = BlogPost::findByRouteKeyOrFail($id);
         $this->deleteLocalBlogImage($post->cover_image);
         $post->delete();
 
@@ -221,9 +221,9 @@ class AdminBlogController extends Controller
         return redirect()->back()->with('success', 'Blog category created successfully.');
     }
 
-    public function updateCategory(Request $request, int $id)
+    public function updateCategory(Request $request, string $id)
     {
-        $category = BlogCategory::findOrFail($id);
+        $category = BlogCategory::findByRouteKeyOrFail($id);
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
@@ -255,9 +255,9 @@ class AdminBlogController extends Controller
         return redirect()->back()->with('success', 'Blog category updated.');
     }
 
-    public function destroyCategory(int $id)
+    public function destroyCategory(string $id)
     {
-        $category = BlogCategory::findOrFail($id);
+        $category = BlogCategory::findByRouteKeyOrFail($id);
         BlogPost::where('blog_category_id', $category->id)->update(['blog_category_id' => null]);
         $category->delete();
 

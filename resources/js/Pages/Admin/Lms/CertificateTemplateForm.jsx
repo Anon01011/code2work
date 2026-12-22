@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowLeft, Award, Palette, Save, Sparkles } from 'lucide-react';
@@ -30,7 +31,7 @@ export default function CertificateTemplateForm({
             : 'Full Stack Software Development'
     );
 
-    const { data, setData, post, put, processing, errors } = useForm({
+    const { data, setData, post, put, processing, errors, isDirty } = useForm({
         name: template?.name || '',
         slug: template?.slug || '',
         course_type: template?.course_type || 'All',
@@ -85,7 +86,7 @@ export default function CertificateTemplateForm({
     const handleSubmit = (e) => {
         e.preventDefault();
         if (isEdit) {
-            put(`/admin/lms/certificates/templates/${template.id}`);
+            put(`/admin/lms/certificates/templates/${template.route_key}`);
         } else {
             post('/admin/lms/certificates/templates');
         }
@@ -107,9 +108,7 @@ export default function CertificateTemplateForm({
                     </p>
                 </div>
 
-                <Link href="/admin/lms/certificates" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <ArrowLeft size={14} /> Back to Certificates Studio
-                </Link>
+                <AdminBackButton href="/admin/lms/certificates" label="Back to Certificates Studio" isDirty={isDirty} style={{ marginBottom: 0 }} />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(340px, 460px) 1fr', gap: '1.35rem', alignItems: 'start' }} className="c2w-template-customizer-grid">

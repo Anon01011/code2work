@@ -1,9 +1,10 @@
 import React from 'react';
 import { Head, useForm, Link } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 
 export default function PageCreate() {
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, isDirty } = useForm({
         title: '',
         slug: '',
         meta_title: '',
@@ -42,14 +43,12 @@ export default function PageCreate() {
 
             <div className="admin-header">
                 <div>
+                    <AdminBackButton href="/admin/pages" label="Back to Pages" isDirty={isDirty} />
                     <h2>Create Dynamic CMS Page</h2>
                     <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                         Specify a page title and custom URL slug. You will design the block layouts in the next step.
                     </div>
                 </div>
-                <Link href="/admin/pages" className="btn btn-secondary">
-                    &larr; Back to List
-                </Link>
             </div>
 
             <form onSubmit={handleSubmit} className="card" style={{ maxWidth: '600px', margin: '0 auto' }}>

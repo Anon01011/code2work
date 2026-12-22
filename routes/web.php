@@ -84,31 +84,27 @@ Route::post('/payments/razorpay/webhook', [PaymentController::class, 'razorpayWe
 
 // Public Add-to-Cart & checkout deep-links
 Route::post('/cart/add/{courseId}', [StudentCartController::class, 'addPublic'])
-    ->whereNumber('courseId')
     ->middleware('throttle:30,1')
     ->name('cart.add');
 
-Route::middleware(['auth'])->get('/checkout/course/{slug}', [PaymentController::class, 'checkoutBySlug'])
+Route::middleware(['auth', 'email.verified.optional'])->get('/checkout/course/{slug}', [PaymentController::class, 'checkoutBySlug'])
     ->where('slug', '[a-z0-9\-]+')
     ->name('checkout.course');
 
 // ─── Student Portal Routes (Protected by Auth) ───────────────────────────────
-Route::middleware(['auth'])->prefix('student')->name('student.')->group(function () {
+Route::middleware(['auth', 'email.verified.optional'])->prefix('student')->name('student.')->group(function () {
     Route::get('/', [StudentController::class, 'dashboard'])->name('dashboard');
     Route::get('/cart', [StudentCartController::class, 'index'])->name('cart');
     Route::post('/cart/add/{courseId}', [StudentCartController::class, 'add'])
-        ->whereNumber('courseId')
         ->middleware('throttle:30,1')
         ->name('cart.add');
     Route::delete('/cart/{id}', [StudentCartController::class, 'destroy'])
-        ->whereNumber('id')
         ->name('cart.destroy');
     Route::get('/courses', [StudentController::class, 'courses'])->name('courses');
-    Route::get('/courses/{courseId}', [StudentController::class, 'showCourse'])->whereNumber('courseId')->name('courses.show');
-    Route::get('/courses/{courseId}/checkout', [PaymentController::class, 'checkoutByCourseId'])->whereNumber('courseId')->name('courses.checkout');
+    Route::get('/courses/{courseId}', [StudentController::class, 'showCourse'])->name('courses.show');
+    Route::get('/courses/{courseId}/checkout', [PaymentController::class, 'checkoutByCourseId'])->name('courses.checkout');
     Route::post('/courses/{courseId}/enroll', [StudentController::class, 'enroll'])->name('courses.enroll');
     Route::post('/courses/{courseId}/razorpay/order', [PaymentController::class, 'createRazorpayOrder'])
-        ->whereNumber('courseId')
         ->middleware('throttle:12,1')
         ->name('courses.razorpay.order');
     Route::post('/razorpay/verify', [PaymentController::class, 'verifyRazorpay'])
@@ -118,15 +114,13 @@ Route::middleware(['auth'])->prefix('student')->name('student.')->group(function
         ->middleware('throttle:20,1')
         ->name('razorpay.failed');
     Route::post('/courses/{courseId}/offline-payment', [PaymentController::class, 'submitOfflinePayment'])
-        ->whereNumber('courseId')
         ->middleware('throttle:10,1')
         ->name('courses.offlinePayment');
     Route::get('/payments', [PaymentController::class, 'studentHistory'])->name('payments');
     Route::get('/payments/{paymentId}/proof', [PaymentController::class, 'downloadStudentProof'])
-        ->whereNumber('paymentId')
         ->middleware('throttle:30,1')
         ->name('payments.proof');
-    Route::post('/courses/{courseId}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.toggle');
+    Route::post('/courses/{courseId}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson'])->name('courses.lessons.toggle');
     Route::patch('/enrollments/{enrollmentId}/progress', [StudentController::class, 'updateCourseProgress'])->name('courses.progress');
 
     Route::get('/assignments', [StudentController::class, 'assignments'])->name('assignments');
@@ -144,7 +138,7 @@ Route::middleware(['auth'])->prefix('student')->name('student.')->group(function
 
     Route::get('/progress', [StudentController::class, 'progress'])->name('progress');
     Route::get('/certificates', [StudentController::class, 'certificates'])->name('certificates');
-    Route::get('/certificates/{id}', [StudentController::class, 'showCertificate'])->whereNumber('id')->name('certificates.show');
+    Route::get('/certificates/{id}', [StudentController::class, 'showCertificate'])->name('certificates.show');
 
     Route::get('/profile', [StudentController::class, 'profile'])->name('profile');
     Route::patch('/profile', [StudentController::class, 'updateProfile'])->name('profile.update');
@@ -170,13 +164,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/blog', [AdminBlogController::class, 'index'])->name('blog.index');
     Route::get('/blog/categories', [AdminBlogController::class, 'categories'])->name('blog.categories');
     Route::post('/blog/categories', [AdminBlogController::class, 'storeCategory'])->name('blog.categories.store');
-    Route::put('/blog/categories/{id}', [AdminBlogController::class, 'updateCategory'])->whereNumber('id')->name('blog.categories.update');
-    Route::delete('/blog/categories/{id}', [AdminBlogController::class, 'destroyCategory'])->whereNumber('id')->name('blog.categories.destroy');
+    Route::put('/blog/categories/{id}', [AdminBlogController::class, 'updateCategory'])->name('blog.categories.update');
+    Route::delete('/blog/categories/{id}', [AdminBlogController::class, 'destroyCategory'])->name('blog.categories.destroy');
     Route::get('/blog/create', [AdminBlogController::class, 'create'])->name('blog.create');
     Route::post('/blog', [AdminBlogController::class, 'store'])->name('blog.store');
-    Route::get('/blog/{id}/edit', [AdminBlogController::class, 'edit'])->whereNumber('id')->name('blog.edit');
-    Route::put('/blog/{id}', [AdminBlogController::class, 'update'])->whereNumber('id')->name('blog.update');
-    Route::delete('/blog/{id}', [AdminBlogController::class, 'destroy'])->whereNumber('id')->name('blog.destroy');
+    Route::get('/blog/{id}/edit', [AdminBlogController::class, 'edit'])->name('blog.edit');
+    Route::put('/blog/{id}', [AdminBlogController::class, 'update'])->name('blog.update');
+    Route::delete('/blog/{id}', [AdminBlogController::class, 'destroy'])->name('blog.destroy');
 
     // Events / Workshops CRUD Manager
     Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');
@@ -184,6 +178,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/events', [AdminEventController::class, 'store'])->name('events.store');
     Route::get('/events/{id}/edit', [AdminEventController::class, 'edit'])->name('events.edit');
     Route::put('/events/{id}', [AdminEventController::class, 'update'])->name('events.update');
+    Route::patch('/events/{id}/toggle-status', [AdminEventController::class, 'toggleStatus'])->name('events.toggleStatus');
+    Route::post('/events/{id}/duplicate', [AdminEventController::class, 'duplicate'])->name('events.duplicate');
     Route::delete('/events/{id}', [AdminEventController::class, 'destroy'])->name('events.destroy');
 
     // Contact Inquiries Manager
@@ -215,63 +211,63 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/students', [AdminLmsController::class, 'students'])->name('students');
         Route::get('/students/create', [AdminLmsController::class, 'createStudent'])->name('students.create');
         Route::post('/students', [AdminLmsController::class, 'storeStudent'])->name('students.store');
-        Route::get('/students/{id}', [AdminLmsController::class, 'showStudent'])->whereNumber('id')->name('students.show');
-        Route::get('/students/{id}/edit', [AdminLmsController::class, 'editStudent'])->whereNumber('id')->name('students.edit');
-        Route::put('/students/{id}', [AdminLmsController::class, 'updateStudent'])->whereNumber('id')->name('students.update');
-        Route::delete('/students/{id}', [AdminLmsController::class, 'destroyStudent'])->whereNumber('id')->name('students.destroy');
-        Route::post('/students/{studentId}/enroll', [AdminLmsController::class, 'enrollStudent'])->whereNumber('studentId')->name('students.enroll');
-        Route::patch('/enrollments/{enrollmentId}', [AdminLmsController::class, 'updateEnrollmentProgress'])->whereNumber('enrollmentId')->name('enrollments.update');
-        Route::delete('/enrollments/{enrollmentId}', [AdminLmsController::class, 'unenrollStudent'])->whereNumber('enrollmentId')->name('enrollments.destroy');
-        Route::post('/students/{studentId}/certificate', [AdminLmsController::class, 'issueCertificate'])->whereNumber('studentId')->name('students.certificate');
-        Route::delete('/certificates/{certificateId}', [AdminLmsController::class, 'revokeCertificate'])->whereNumber('certificateId')->name('certificates.destroy');
+        Route::get('/students/{id}', [AdminLmsController::class, 'showStudent'])->name('students.show');
+        Route::get('/students/{id}/edit', [AdminLmsController::class, 'editStudent'])->name('students.edit');
+        Route::put('/students/{id}', [AdminLmsController::class, 'updateStudent'])->name('students.update');
+        Route::delete('/students/{id}', [AdminLmsController::class, 'destroyStudent'])->name('students.destroy');
+        Route::post('/students/{studentId}/enroll', [AdminLmsController::class, 'enrollStudent'])->name('students.enroll');
+        Route::patch('/enrollments/{enrollmentId}', [AdminLmsController::class, 'updateEnrollmentProgress'])->name('enrollments.update');
+        Route::delete('/enrollments/{enrollmentId}', [AdminLmsController::class, 'unenrollStudent'])->name('enrollments.destroy');
+        Route::post('/students/{studentId}/certificate', [AdminLmsController::class, 'issueCertificate'])->name('students.certificate');
+        Route::delete('/certificates/{certificateId}', [AdminLmsController::class, 'revokeCertificate'])->name('certificates.destroy');
 
         Route::get('/certificates', [AdminCertificateController::class, 'index'])->name('certificates.index');
 
         Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
         Route::post('/payments/manual', [AdminPaymentController::class, 'storeManual'])->name('payments.manual');
-        Route::patch('/payments/{id}/approve', [AdminPaymentController::class, 'approve'])->whereNumber('id')->name('payments.approve');
-        Route::patch('/payments/{id}/reject', [AdminPaymentController::class, 'reject'])->whereNumber('id')->name('payments.reject');
-        Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'downloadProof'])->whereNumber('id')->name('payments.proof');
-        Route::post('/payments/{id}/send-invoice', [AdminPaymentController::class, 'sendInvoice'])->whereNumber('id')->name('payments.sendInvoice');
+        Route::patch('/payments/{id}/approve', [AdminPaymentController::class, 'approve'])->name('payments.approve');
+        Route::patch('/payments/{id}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
+        Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'downloadProof'])->name('payments.proof');
+        Route::post('/payments/{id}/send-invoice', [AdminPaymentController::class, 'sendInvoice'])->name('payments.sendInvoice');
         Route::get('/cart-checkouts', [AdminCartCheckoutController::class, 'index'])->name('cartCheckouts');
-        Route::patch('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'update'])->whereNumber('id')->name('cartCheckouts.update');
-        Route::post('/cart-checkouts/{id}/send-reminder', [AdminCartCheckoutController::class, 'sendReminder'])->whereNumber('id')->name('cartCheckouts.sendReminder');
-        Route::post('/cart-checkouts/{id}/enroll', [AdminCartCheckoutController::class, 'convertEnroll'])->whereNumber('id')->name('cartCheckouts.enroll');
-        Route::delete('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'destroy'])->whereNumber('id')->name('cartCheckouts.destroy');
+        Route::patch('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'update'])->name('cartCheckouts.update');
+        Route::post('/cart-checkouts/{id}/send-reminder', [AdminCartCheckoutController::class, 'sendReminder'])->name('cartCheckouts.sendReminder');
+        Route::post('/cart-checkouts/{id}/enroll', [AdminCartCheckoutController::class, 'convertEnroll'])->name('cartCheckouts.enroll');
+        Route::delete('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'destroy'])->name('cartCheckouts.destroy');
         Route::get('/certificates/create', [AdminCertificateController::class, 'create'])->name('certificates.create');
         Route::post('/certificates/templates', [AdminCertificateController::class, 'storeTemplate'])->name('certificates.templates.store');
-        Route::get('/certificates/templates/{id}/edit', [AdminCertificateController::class, 'editTemplate'])->whereNumber('id')->name('certificates.templates.edit');
-        Route::put('/certificates/templates/{id}', [AdminCertificateController::class, 'updateTemplate'])->whereNumber('id')->name('certificates.templates.update');
-        Route::patch('/certificates/templates/{id}/default', [AdminCertificateController::class, 'setDefaultTemplate'])->whereNumber('id')->name('certificates.templates.default');
-        Route::delete('/certificates/templates/{id}', [AdminCertificateController::class, 'destroyTemplate'])->whereNumber('id')->name('certificates.templates.destroy');
-        Route::get('/certificates/{id}/view', [AdminCertificateController::class, 'showCertificate'])->whereNumber('id')->name('certificates.show');
-        Route::post('/certificates/{id}/send-email', [AdminCertificateController::class, 'sendCertificateEmail'])->whereNumber('id')->name('certificates.sendEmail');
+        Route::get('/certificates/templates/{id}/edit', [AdminCertificateController::class, 'editTemplate'])->name('certificates.templates.edit');
+        Route::put('/certificates/templates/{id}', [AdminCertificateController::class, 'updateTemplate'])->name('certificates.templates.update');
+        Route::patch('/certificates/templates/{id}/default', [AdminCertificateController::class, 'setDefaultTemplate'])->name('certificates.templates.default');
+        Route::delete('/certificates/templates/{id}', [AdminCertificateController::class, 'destroyTemplate'])->name('certificates.templates.destroy');
+        Route::get('/certificates/{id}/view', [AdminCertificateController::class, 'showCertificate'])->name('certificates.show');
+        Route::post('/certificates/{id}/send-email', [AdminCertificateController::class, 'sendCertificateEmail'])->name('certificates.sendEmail');
 
         Route::get('/instructors', [AdminInstructorController::class, 'index'])->name('instructors');
         Route::get('/instructors/create', [AdminInstructorController::class, 'create'])->name('instructors.create');
         Route::post('/instructors', [AdminInstructorController::class, 'store'])->name('instructors.store');
-        Route::get('/instructors/{id}/edit', [AdminInstructorController::class, 'edit'])->whereNumber('id')->name('instructors.edit');
-        Route::put('/instructors/{id}', [AdminInstructorController::class, 'update'])->whereNumber('id')->name('instructors.update');
-        Route::delete('/instructors/{id}', [AdminInstructorController::class, 'destroy'])->whereNumber('id')->name('instructors.destroy');
+        Route::get('/instructors/{id}/edit', [AdminInstructorController::class, 'edit'])->name('instructors.edit');
+        Route::put('/instructors/{id}', [AdminInstructorController::class, 'update'])->name('instructors.update');
+        Route::delete('/instructors/{id}', [AdminInstructorController::class, 'destroy'])->name('instructors.destroy');
 
         Route::get('/courses', [AdminLmsController::class, 'courses'])->name('courses');
         Route::get('/courses/create', [AdminLmsController::class, 'createCourse'])->name('courses.create');
         Route::post('/courses', [AdminLmsController::class, 'storeCourse'])->name('courses.store');
-        Route::get('/courses/{id}', [AdminLmsController::class, 'showCourse'])->whereNumber('id')->name('courses.show');
-        Route::get('/courses/{id}/edit', [AdminLmsController::class, 'editCourse'])->whereNumber('id')->name('courses.edit');
-        Route::put('/courses/{id}', [AdminLmsController::class, 'updateCourse'])->whereNumber('id')->name('courses.update');
-        Route::patch('/courses/{id}/assign-instructor', [AdminLmsController::class, 'assignCourseInstructor'])->whereNumber('id')->name('courses.assignInstructor');
-        Route::delete('/courses/{id}', [AdminLmsController::class, 'destroyCourse'])->whereNumber('id')->name('courses.destroy');
+        Route::get('/courses/{id}', [AdminLmsController::class, 'showCourse'])->name('courses.show');
+        Route::get('/courses/{id}/edit', [AdminLmsController::class, 'editCourse'])->name('courses.edit');
+        Route::put('/courses/{id}', [AdminLmsController::class, 'updateCourse'])->name('courses.update');
+        Route::patch('/courses/{id}/assign-instructor', [AdminLmsController::class, 'assignCourseInstructor'])->name('courses.assignInstructor');
+        Route::delete('/courses/{id}', [AdminLmsController::class, 'destroyCourse'])->name('courses.destroy');
 
-        Route::post('/courses/{courseId}/lessons', [AdminLmsController::class, 'storeLesson'])->whereNumber('courseId')->name('courses.lessons.store');
-        Route::put('/courses/{courseId}/lessons/{lessonId}', [AdminLmsController::class, 'updateLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.update');
-        Route::patch('/courses/{courseId}/lessons/{lessonId}/reorder', [AdminLmsController::class, 'reorderLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.reorder');
-        Route::delete('/courses/{courseId}/lessons/{lessonId}', [AdminLmsController::class, 'destroyLesson'])->whereNumber(['courseId', 'lessonId'])->name('courses.lessons.destroy');
+        Route::post('/courses/{courseId}/lessons', [AdminLmsController::class, 'storeLesson'])->name('courses.lessons.store');
+        Route::put('/courses/{courseId}/lessons/{lessonId}', [AdminLmsController::class, 'updateLesson'])->name('courses.lessons.update');
+        Route::patch('/courses/{courseId}/lessons/{lessonId}/reorder', [AdminLmsController::class, 'reorderLesson'])->name('courses.lessons.reorder');
+        Route::delete('/courses/{courseId}/lessons/{lessonId}', [AdminLmsController::class, 'destroyLesson'])->name('courses.lessons.destroy');
 
         Route::get('/categories', [AdminLmsController::class, 'categories'])->name('categories');
         Route::post('/categories', [AdminLmsController::class, 'storeCategory'])->name('categories.store');
-        Route::put('/categories/{id}', [AdminLmsController::class, 'updateCategory'])->whereNumber('id')->name('categories.update');
-        Route::delete('/categories/{id}', [AdminLmsController::class, 'destroyCategory'])->whereNumber('id')->name('categories.destroy');
+        Route::put('/categories/{id}', [AdminLmsController::class, 'updateCategory'])->name('categories.update');
+        Route::delete('/categories/{id}', [AdminLmsController::class, 'destroyCategory'])->name('categories.destroy');
         Route::post('/course-meta-options', [AdminLmsController::class, 'storeCourseMetaOption'])->name('courseMetaOptions.store');
 
         Route::get('/materials', [AdminLmsController::class, 'materials'])->name('materials');

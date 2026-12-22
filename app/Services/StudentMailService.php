@@ -153,7 +153,7 @@ class StudentMailService
         }
     }
 
-    public function sendMobileLoginOtp(User $user, string $otpCode, int $expiryMinutes, string $ipAddress): bool
+    public function sendMobileLoginOtp(User $user, string $otpCode, int $expiryMinutes, string $ipAddress, string $otpMethod = 'mobile'): bool
     {
         $email = trim((string) ($user->email ?? ''));
         if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -163,12 +163,13 @@ class StudentMailService
         $this->applyDynamicMailerConfig();
 
         try {
-            Mail::to($email)->send(new MobileOtpMail($user, $otpCode, $expiryMinutes, $ipAddress, $this->brandContext()));
+            Mail::to($email)->send(new MobileOtpMail($user, $otpCode, $expiryMinutes, $ipAddress, $this->brandContext(), $otpMethod));
 
             return true;
         } catch (\Throwable $e) {
-            Log::warning('Mobile login OTP email dispatch failed.', [
+            Log::warning('Login OTP email dispatch failed.', [
                 'user_id' => $user->id,
+                'method' => $otpMethod,
                 'error' => $e->getMessage(),
             ]);
 

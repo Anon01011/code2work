@@ -308,6 +308,7 @@ export default function BlockRenderer({
     const liveSelectedCourse = pageProps.selectedCourse || null;
     const liveSectionSlug = pageProps.sectionSlug || null;
     const liveActiveTopic = pageProps.activeTopic || null;
+    const activeLegalPages = Array.isArray(pageProps.legalPages) ? pageProps.legalPages : [];
 
     // Keep track of expanded FAQ questions. Key format: `${blockId}-${itemIndex}`
     const [expandedFaqs, setExpandedFaqs] = useState({});
@@ -1244,10 +1245,14 @@ export default function BlockRenderer({
 
                         case 'footer_copyright': {
                             const { copyright, links } = block.data || {};
-                            const footerLinks = links || [
-                                { label: 'Privacy Policy', url: '/contact' },
-                                { label: 'Terms of Service', url: '/about' }
-                            ];
+                            const knownLegalSlugs = ['/terms-and-conditions', '/privacy-policy', '/refund-policy', '/refund-and-return-policy', '/cookie-policy'];
+                            const enabledLegalUrls = new Set(activeLegalPages.map((p) => p.url));
+                            const footerLinks = Array.isArray(links)
+                                ? links.filter((l) => {
+                                    const clean = String(l?.url || '').replace(/\/+$/, '').toLowerCase();
+                                    return !knownLegalSlugs.includes(clean) || enabledLegalUrls.has(clean);
+                                })
+                                : activeLegalPages.map((p) => ({ label: p.title, url: p.url }));
                             const textCol = block.data?.styles?.text_color || '#94a3b8';
                             const year = String(new Date().getFullYear());
                             const renderedCopyright = (copyright || `© {year} ${siteName}. All Rights Reserved.`)
@@ -4663,331 +4668,331 @@ export default function BlockRenderer({
                                                         <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.62, marginBottom: '1.15rem', flex: 1 }}>{course.description}</p>
 
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
-                                                                <div>
-                                                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                                                                        <BookOpen size={13} style={{ color: 'var(--accent-gold)' }} /> {course.total_lessons} Lessons
-                                                                    </span>
-                                                                    {Number(course.effective_price ?? 0) > 0 && (
-                                                                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--accent-gold)', marginTop: '0.15rem' }}>
-                                                                            {(() => {
-                                                                                const cur = settings?.payment_currency || 'INR';
-                                                                                try {
-                                                                                    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(course.effective_price));
-                                                                                } catch {
-                                                                                    return `${cur} ${course.effective_price}`;
-                                                                                }
-                                                                            })()}
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                                                    {(settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(course.effective_price ?? 0) > 0 ? (
-                                                                        <Link
-                                                                            href={`/checkout/course/${course.slug}`}
-                                                                            style={{
-                                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
-                                                                                color: 'var(--btn-primary-text, #ffffff)',
-                                                                                border: 'none',
-                                                                                borderRadius: '8px',
-                                                                                padding: '0.44rem 0.85rem',
-                                                                                fontSize: '0.78rem',
-                                                                                fontWeight: 800,
-                                                                                textDecoration: 'none',
-                                                                            }}
-                                                                        >
-                                                                            Enroll &amp; Pay
-                                                                        </Link>
-                                                                    ) : (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={(e) => {
-                                                                                if (!isPublic) return;
-                                                                                e.stopPropagation();
-                                                                                openEnrollModal(course);
-                                                                            }}
-                                                                            style={{
-                                                                                background: 'var(--btn-primary-bg, var(--accent-gold))',
-                                                                                color: 'var(--btn-primary-text, #ffffff)',
-                                                                                border: 'none',
-                                                                                borderRadius: '8px',
-                                                                                padding: '0.44rem 0.85rem',
-                                                                                fontSize: '0.78rem',
-                                                                                fontWeight: 800,
-                                                                                cursor: 'pointer',
-                                                                            }}
-                                                                        >
-                                                                            Enroll / Info
-                                                                        </button>
-                                                                    )}
-                                                                    {isPublic && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                router.post(`/cart/add/${course.id}`, { source: 'public_catalog' }, { preserveScroll: true });
-                                                                            }}
-                                                                            style={{
-                                                                                background: 'transparent',
-                                                                                color: 'var(--text-primary)',
-                                                                                border: `1px solid ${borderColor}`,
-                                                                                borderRadius: '8px',
-                                                                                padding: '0.42rem 0.72rem',
-                                                                                fontSize: '0.76rem',
-                                                                                fontWeight: 700,
-                                                                                cursor: 'pointer',
-                                                                                display: 'inline-flex',
-                                                                                alignItems: 'center',
-                                                                                gap: '0.3rem',
-                                                                            }}
-                                                                        >
-                                                                            <ShoppingCart size={12} /> Add to Cart
-                                                                        </button>
-                                                                    )}
-                                                                    <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 800, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
-                                                                        Syllabus <ArrowRight size={13} />
+                                                            <div>
+                                                                <span style={{ fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                                    <BookOpen size={13} style={{ color: 'var(--accent-gold)' }} /> {course.total_lessons} Lessons
+                                                                </span>
+                                                                {Number(course.effective_price ?? 0) > 0 && (
+                                                                    <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--accent-gold)', marginTop: '0.15rem' }}>
+                                                                        {(() => {
+                                                                            const cur = settings?.payment_currency || 'INR';
+                                                                            try {
+                                                                                return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(course.effective_price));
+                                                                            } catch {
+                                                                                return `${cur} ${course.effective_price}`;
+                                                                            }
+                                                                        })()}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                                {(settings?.razorpay_enabled === '1' || settings?.offline_payment_enabled !== '0') && Number(course.effective_price ?? 0) > 0 ? (
+                                                                    <Link
+                                                                        href={`/checkout/course/${course.slug}`}
+                                                                        style={{
+                                                                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                            color: 'var(--btn-primary-text, #ffffff)',
+                                                                            border: 'none',
+                                                                            borderRadius: '8px',
+                                                                            padding: '0.44rem 0.85rem',
+                                                                            fontSize: '0.78rem',
+                                                                            fontWeight: 800,
+                                                                            textDecoration: 'none',
+                                                                        }}
+                                                                    >
+                                                                        Enroll &amp; Pay
                                                                     </Link>
-                                                                </div>
+                                                                ) : (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={(e) => {
+                                                                            if (!isPublic) return;
+                                                                            e.stopPropagation();
+                                                                            openEnrollModal(course);
+                                                                        }}
+                                                                        style={{
+                                                                            background: 'var(--btn-primary-bg, var(--accent-gold))',
+                                                                            color: 'var(--btn-primary-text, #ffffff)',
+                                                                            border: 'none',
+                                                                            borderRadius: '8px',
+                                                                            padding: '0.44rem 0.85rem',
+                                                                            fontSize: '0.78rem',
+                                                                            fontWeight: 800,
+                                                                            cursor: 'pointer',
+                                                                        }}
+                                                                    >
+                                                                        Enroll / Info
+                                                                    </button>
+                                                                )}
+                                                                {isPublic && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            router.post(`/cart/add/${course.route_key || course.id}`, { source: 'public_catalog' }, { preserveScroll: true });
+                                                                        }}
+                                                                        style={{
+                                                                            background: 'transparent',
+                                                                            color: 'var(--text-primary)',
+                                                                            border: `1px solid ${borderColor}`,
+                                                                            borderRadius: '8px',
+                                                                            padding: '0.42rem 0.72rem',
+                                                                            fontSize: '0.76rem',
+                                                                            fontWeight: 700,
+                                                                            cursor: 'pointer',
+                                                                            display: 'inline-flex',
+                                                                            alignItems: 'center',
+                                                                            gap: '0.3rem',
+                                                                        }}
+                                                                    >
+                                                                        <ShoppingCart size={12} /> Add to Cart
+                                                                    </button>
+                                                                )}
+                                                                <Link href={(course.slug === 'full-stack-development' || course.slug === 'data-science') ? `/programs/${course.slug}` : '/programs'} style={{ color: 'var(--accent-gold)', fontWeight: 800, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
+                                                                    Syllabus <ArrowRight size={13} />
+                                                                </Link>
                                                             </div>
                                                         </div>
                                                     </div>
-                                            ))}
                                                 </div>
-                                            )}
-                                        </div>
-                                    );
-                        }
-
-                                    case 'lms_learning_tracks': {
-                            const d = block.data || { };
-                                    const tracks = d.tracks || [
-                                    {name: 'Python', slug: 'python', tag: 'Automation, FastAPI & ML', lessons: '18 Labs' },
-                                    {name: 'JavaScript', slug: 'javascript', tag: 'ES2024, Async & Node.js', lessons: '22 Labs' },
-                                    {name: 'React', slug: 'react', tag: 'Components, Hooks & UI', lessons: '20 Labs' },
-                                    {name: 'Java', slug: 'java', tag: 'OOP & Spring Boot 3', lessons: '16 Labs' },
-                                    {name: 'SQL', slug: 'sql', tag: 'CTEs, Indexes & Tuning', lessons: '14 Labs' },
-                                    {name: 'Data Science', slug: 'data-science', tag: 'Pandas, ML & MLOps', lessons: '24 Labs' },
-                                    ];
-
-                                    return (
-                                    <div className="container">
-                                        {(d.title || d.subtitle) && (
-                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
-                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
-                                            </div>
-                                        )}
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '1rem' }}>
-                                            {tracks.map((tr, ti) => (
-                                                <Link key={ti} href={safeUrl(tr.url, `/learning-resources/${tr.slug || 'python'}`)} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                        <Code2 size={20} style={{ color: 'var(--accent-gold)' }} />
-                                                        {tr.lessons && <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>{tr.lessons}</span>}
-                                                    </div>
-                                                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', marginTop: '0.25rem' }}>{tr.name}</div>
-                                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tr.tag}</div>
-                                                </Link>
                                             ))}
                                         </div>
-                                    </div>
-                                    );
+                                    )}
+                                </div>
+                            );
                         }
 
-                                    case 'mentor_team_grid': {
-                            const d = block.data || { };
+                        case 'lms_learning_tracks': {
+                            const d = block.data || {};
+                            const tracks = d.tracks || [
+                                { name: 'Python', slug: 'python', tag: 'Automation, FastAPI & ML', lessons: '18 Labs' },
+                                { name: 'JavaScript', slug: 'javascript', tag: 'ES2024, Async & Node.js', lessons: '22 Labs' },
+                                { name: 'React', slug: 'react', tag: 'Components, Hooks & UI', lessons: '20 Labs' },
+                                { name: 'Java', slug: 'java', tag: 'OOP & Spring Boot 3', lessons: '16 Labs' },
+                                { name: 'SQL', slug: 'sql', tag: 'CTEs, Indexes & Tuning', lessons: '14 Labs' },
+                                { name: 'Data Science', slug: 'data-science', tag: 'Pandas, ML & MLOps', lessons: '24 Labs' },
+                            ];
+
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '1rem' }}>
+                                        {tracks.map((tr, ti) => (
+                                            <Link key={ti} href={safeUrl(tr.url, `/learning-resources/${tr.slug || 'python'}`)} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.35rem', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.45rem', transition: 'transform 0.2s' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <Code2 size={20} style={{ color: 'var(--accent-gold)' }} />
+                                                    {tr.lessons && <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)' }}>{tr.lessons}</span>}
+                                                </div>
+                                                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', marginTop: '0.25rem' }}>{tr.name}</div>
+                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tr.tag}</div>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'mentor_team_grid': {
+                            const d = block.data || {};
                             const mappedDbInstructors = liveInstructors.map(inst => ({
-                                        name: inst.name,
-                                    role: inst.title,
-                                    company: inst.company,
-                                    specialties: inst.specialties,
-                                    bio: inst.bio,
-                                    avatar: inst.avatar_url,
-                                    linkedin_url: inst.linkedin_url,
-                                    github_url: inst.github_url,
+                                name: inst.name,
+                                role: inst.title,
+                                company: inst.company,
+                                specialties: inst.specialties,
+                                bio: inst.bio,
+                                avatar: inst.avatar_url,
+                                linkedin_url: inst.linkedin_url,
+                                github_url: inst.github_url,
                             }));
                             const mentors = (Array.isArray(d.mentors) && d.mentors.length > 0)
-                                    ? d.mentors
+                                ? d.mentors
                                 : (mappedDbInstructors.length > 0 ? mappedDbInstructors : [
-                                    {name: 'Rohan Kulkarni', role: 'Principal Full Stack Architect', company: 'Ex-Stripe • 11 Yrs Exp', specialties: 'React, Node.js, System Design', bio: 'Leads live architecture clinics and production code reviews for Full Stack cohorts.' },
-                                    {name: 'Dr. Maya Lin', role: 'Lead Data Scientist & AI Mentor', company: 'Ex-Spotify ML • PhD CS', specialties: 'Python, Scikit-Learn, LLMs', bio: 'Mentors predictive modeling capstones, feature pipelines, and ML inference serving.' },
-                                    {name: 'Daniel Okafor', role: 'Staff Backend & SQL Engineer', company: 'Ex-Shopify • Distributed Data', specialties: 'Java, SQL, PostgreSQL, Docker', bio: 'Coaches database modeling, indexing strategy, and high-throughput API engineering.' },
-                                    {name: 'Sofia Alvarez', role: 'Director of Career Outcomes', company: '10+ Yrs Tech Recruiting', specialties: 'ATS Resumes, Mock Interviews', bio: 'Guides portfolio storytelling, recruiter referrals, and offer negotiations.' },
-                                    ]);
+                                    { name: 'Rohan Kulkarni', role: 'Principal Full Stack Architect', company: 'Ex-Stripe • 11 Yrs Exp', specialties: 'React, Node.js, System Design', bio: 'Leads live architecture clinics and production code reviews for Full Stack cohorts.' },
+                                    { name: 'Dr. Maya Lin', role: 'Lead Data Scientist & AI Mentor', company: 'Ex-Spotify ML • PhD CS', specialties: 'Python, Scikit-Learn, LLMs', bio: 'Mentors predictive modeling capstones, feature pipelines, and ML inference serving.' },
+                                    { name: 'Daniel Okafor', role: 'Staff Backend & SQL Engineer', company: 'Ex-Shopify • Distributed Data', specialties: 'Java, SQL, PostgreSQL, Docker', bio: 'Coaches database modeling, indexing strategy, and high-throughput API engineering.' },
+                                    { name: 'Sofia Alvarez', role: 'Director of Career Outcomes', company: '10+ Yrs Tech Recruiting', specialties: 'ATS Resumes, Mock Interviews', bio: 'Guides portfolio storytelling, recruiter referrals, and offer negotiations.' },
+                                ]);
                             const safeHttpUrl = (val) => (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) ? val.trim() : null;
-                                    return (
-                                    <div className="container">
-                                        {(d.title || d.subtitle) && (
-                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
-                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
-                                            </div>
-                                        )}
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
-                                            {mentors.map((m, mi) => {
-                                                const initials = (m.name || 'M').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-                                                const lnUrl = safeHttpUrl(m.linkedin_url);
-                                                const ghUrl = safeHttpUrl(m.github_url);
-                                                return (
-                                                    <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', padding: '1.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                                                            {m.avatar ? (
-                                                                <img src={m.avatar} alt={m.name} style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-                                                            ) : (
-                                                                <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--brand-gradient)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', flexShrink: 0 }}>{initials}</div>
-                                                            )}
-                                                            <div>
-                                                                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{m.name}</div>
-                                                                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)' }}>{m.role}</div>
-                                                            </div>
-                                                        </div>
-                                                        {m.company && <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', padding: '0.25rem 0.65rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', alignSelf: 'flex-start' }}>{m.company}</div>}
-                                                        {m.bio && <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{m.bio}</p>}
-                                                        {m.specialties && <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', paddingTop: '0.75rem', borderTop: `1px solid ${borderColor}` }}>Focus: <span style={{ color: 'var(--accent-gold)' }}>{m.specialties}</span></div>}
-                                                        {(lnUrl || ghUrl) && (
-                                                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                                                {lnUrl && <a href={lnUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>LinkedIn ↗</a>}
-                                                                {ghUrl && <a href={ghUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub ↗</a>}
-                                                            </div>
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor, maxWidth: '640px', margin: (styles.align === 'left' ? '0' : '0 auto') }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
+                                        {mentors.map((m, mi) => {
+                                            const initials = (m.name || 'M').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+                                            const lnUrl = safeHttpUrl(m.linkedin_url);
+                                            const ghUrl = safeHttpUrl(m.github_url);
+                                            return (
+                                                <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '16px', padding: '1.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                                                        {m.avatar ? (
+                                                            <img src={m.avatar} alt={m.name} style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                                                        ) : (
+                                                            <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--brand-gradient)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', flexShrink: 0 }}>{initials}</div>
                                                         )}
+                                                        <div>
+                                                            <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{m.name}</div>
+                                                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)' }}>{m.role}</div>
+                                                        </div>
                                                     </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                    );
-                        }
-
-                                    case 'curriculum_modules': {
-                            const d = block.data || { };
-                                    const modules = d.modules || [
-                                    {week: 'Weeks 1–4', title: 'Foundations & Clean Problem Solving', topics: 'Git workflows, CLI tooling, clean JavaScript/Python syntax, data structures', deliverable: 'CLI Automation Utility & Unit Test Suite' },
-                                    {week: 'Weeks 5–10', title: 'Frontend Architecture with React & TypeScript', topics: 'Component patterns, hooks, form validation, accessibility, state machines', deliverable: 'Interactive Sprint & Analytics Dashboard' },
-                                    {week: 'Weeks 11–18', title: 'Backend APIs, SQL & Security Engineering', topics: 'REST API design, PostgreSQL/SQL indexing, auth guards, OWASP defense', deliverable: 'Multi-Tenant SaaS Backend API' },
-                                    {week: 'Weeks 19–24', title: 'Production Capstone, Cloud & Hiring Prep', topics: 'Docker deployment, CI/CD, mock system design interviews, Demo Day', deliverable: 'Deployed Team Capstone & Technical Defense' },
-                                    ];
-                                    return (
-                                    <div className="container" style={{ maxWidth: '1020px' }}>
-                                        {(d.title || d.subtitle) && (
-                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
-                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
-                                            </div>
-                                        )}
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                            {modules.map((mod, mi) => (
-                                                <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem 1.65rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'center' }}>
-                                                    <div>
-                                                        <span style={{ display: 'inline-block', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800, marginBottom: '0.45rem' }}>{mod.week}</span>
-                                                        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.35rem' }}>{mod.title}</h3>
-                                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>{mod.topics}</p>
-                                                    </div>
-                                                    {mod.deliverable && (
-                                                        <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
-                                                            <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-gold)', marginBottom: '0.25rem' }}>Capstone Deliverable</div>
-                                                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{mod.deliverable}</div>
+                                                    {m.company && <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', padding: '0.25rem 0.65rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', alignSelf: 'flex-start' }}>{m.company}</div>}
+                                                    {m.bio && <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{m.bio}</p>}
+                                                    {m.specialties && <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', paddingTop: '0.75rem', borderTop: `1px solid ${borderColor}` }}>Focus: <span style={{ color: 'var(--accent-gold)' }}>{m.specialties}</span></div>}
+                                                    {(lnUrl || ghUrl) && (
+                                                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                            {lnUrl && <a href={lnUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>LinkedIn ↗</a>}
+                                                            {ghUrl && <a href={ghUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textDecoration: 'none' }}>GitHub ↗</a>}
                                                         </div>
                                                     )}
                                                 </div>
-                                            ))}
-                                        </div>
+                                            );
+                                        })}
                                     </div>
-                                    );
+                                </div>
+                            );
                         }
 
-                                    case 'scholarship_plans': {
-                            const d = block.data || { };
-                                    const tiers = d.tiers || [
-                                    {name: 'Standard Tuition Plan', badge: 'Flexible Installments', price: '$3,900', period: 'or $650/mo for 6 months', highlighted: false, features: 'Full live curriculum + LMS portal, Weekly mentor code reviews, Portfolio & GitHub polish, Certificate of completion', cta_text: 'Apply Now', cta_url: '/contact' },
-                                    {name: 'Merit & Career-Switcher Scholarship', badge: 'Up to 40% Tuition Support', price: '$2,340', period: 'after 40% scholarship grant', highlighted: true, features: 'Everything in Standard Plan, Priority 1-on-1 career coaching, Dedicated hiring partner referrals, Mock system design & DSA rounds', cta_text: 'Check Eligibility', cta_url: '/contact' },
-                                    {name: 'Employer-Sponsored Seat', badge: 'Team Upskilling', price: 'Custom', period: 'company L&D invoice billing', highlighted: false, features: 'Progress reporting for managers, Custom team capstone tracks, Verified skill assessments, Multi-seat cohort discounts', cta_text: 'Request Team Quote', cta_url: '/contact' },
-                                    ];
-                                    return (
-                                    <div className="container">
-                                        {(d.title || d.subtitle) && (
-                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
-                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
-                                            </div>
-                                        )}
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                                            {tiers.map((tier, ti) => (
-                                                <div key={ti} style={{
-                                                    background: tier.highlighted ? 'var(--hero-surface)' : 'var(--bg-card)',
-                                                    color: tier.highlighted ? '#ffffff' : 'var(--text-primary)',
-                                                    border: tier.highlighted ? '2px solid var(--accent-gold)' : `1px solid ${borderColor}`,
-                                                    borderRadius: '18px', padding: '2rem', display: 'flex', flexDirection: 'column',
-                                                }}>
-                                                    {tier.badge && (
-                                                        <span style={{ alignSelf: 'flex-start', padding: '0.25rem 0.7rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, background: 'var(--accent-gold-subtle)', color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', marginBottom: '0.85rem' }}>
-                                                            {tier.badge}
-                                                        </span>
-                                                    )}
-                                                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: tier.highlighted ? '#ffffff' : 'var(--text-primary)', margin: '0 0 0.5rem' }}>{tier.name}</h3>
-                                                    <div style={{ fontSize: '2.25rem', fontWeight: 900, color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', lineHeight: 1.1 }}>{tier.price}</div>
-                                                    <div style={{ fontSize: '0.8rem', color: tier.highlighted ? '#cbd5e1' : 'var(--text-secondary)', marginBottom: '1.35rem' }}>{tier.period}</div>
-                                                    <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', flex: 1 }}>
-                                                        {String(tier.features || '').split(',').map(f => f.trim()).filter(Boolean).map((feat, fi) => (
-                                                            <li key={fi} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: tier.highlighted ? '#e2e8f0' : 'var(--text-secondary)' }}>
-                                                                <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0 }} /> {feat}
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                    <Link href={tier.cta_url || '/contact'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.8rem 1.2rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.86rem' }}>
-                                                        {tier.cta_text || 'Apply Now'} <ArrowRight size={14} />
-                                                    </Link>
-                                                </div>
-                                            ))}
+                        case 'curriculum_modules': {
+                            const d = block.data || {};
+                            const modules = d.modules || [
+                                { week: 'Weeks 1–4', title: 'Foundations & Clean Problem Solving', topics: 'Git workflows, CLI tooling, clean JavaScript/Python syntax, data structures', deliverable: 'CLI Automation Utility & Unit Test Suite' },
+                                { week: 'Weeks 5–10', title: 'Frontend Architecture with React & TypeScript', topics: 'Component patterns, hooks, form validation, accessibility, state machines', deliverable: 'Interactive Sprint & Analytics Dashboard' },
+                                { week: 'Weeks 11–18', title: 'Backend APIs, SQL & Security Engineering', topics: 'REST API design, PostgreSQL/SQL indexing, auth guards, OWASP defense', deliverable: 'Multi-Tenant SaaS Backend API' },
+                                { week: 'Weeks 19–24', title: 'Production Capstone, Cloud & Hiring Prep', topics: 'Docker deployment, CI/CD, mock system design interviews, Demo Day', deliverable: 'Deployed Team Capstone & Technical Defense' },
+                            ];
+                            return (
+                                <div className="container" style={{ maxWidth: '1020px' }}>
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
                                         </div>
-                                    </div>
-                                    );
-                        }
-
-                                    case 'blog_posts_feed': {
-                            const d = block.data || { };
-                                    const limit = parseInt(d.limit || 3, 10);
-                                    const catFilter = (d.category_filter || '').trim().toLowerCase();
-                                    const postsToShow = livePosts
-                                .filter(p => !catFilter || (p.category || '').toLowerCase().includes(catFilter))
-                                    .slice(0, limit);
-                                    return (
-                                    <div className="container">
-                                        {(d.title || d.subtitle) && (
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+                                    )}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                        {modules.map((mod, mi) => (
+                                            <div key={mi} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem 1.65rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'center' }}>
                                                 <div>
-                                                    {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.3rem' }}>{renderHTML(d.title)}</h2>}
-                                                    {d.subtitle && <p style={{ color: secondaryColor, margin: 0 }}>{renderHTML(d.subtitle)}</p>}
+                                                    <span style={{ display: 'inline-block', padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 800, marginBottom: '0.45rem' }}>{mod.week}</span>
+                                                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.35rem' }}>{mod.title}</h3>
+                                                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>{mod.topics}</p>
                                                 </div>
-                                                <Link href="/blog" style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                                                    All Articles <ArrowRight size={14} />
-                                                </Link>
-                                            </div>
-                                        )}
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                                            {postsToShow.map(post => (
-                                                <Link key={post.id} href={`/blog/${post.slug}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column' }}>
-                                                    {post.cover_image && <img src={post.cover_image} alt={post.title} style={{ width: '100%', height: '165px', objectFit: 'cover' }} />}
-                                                    <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.45rem' }}>
-                                                            <span>{post.category}</span>
-                                                            <span style={{ color: 'var(--text-secondary)' }}>{post.read_time} min read</span>
-                                                        </div>
-                                                        <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem', lineHeight: 1.35 }}>{post.title}</h3>
-                                                        <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>{post.excerpt}</p>
+                                                {mod.deliverable && (
+                                                    <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: `1px solid ${borderColor}` }}>
+                                                        <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-gold)', marginBottom: '0.25rem' }}>Capstone Deliverable</div>
+                                                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{mod.deliverable}</div>
                                                     </div>
-                                                </Link>
-                                            ))}
-                                        </div>
+                                                )}
+                                            </div>
+                                        ))}
                                     </div>
-                                    );
+                                </div>
+                            );
                         }
 
-                                    case 'program_spotlight': {
-                            const d = block.data || { };
-                                    const slugOverride = (d.course_slug || '').trim();
-                                    const resolvedCourse = slugOverride
-                                ? liveCourses.find(c => c.slug === slugOverride)
-                                    : liveSelectedCourse;
+                        case 'scholarship_plans': {
+                            const d = block.data || {};
+                            const tiers = d.tiers || [
+                                { name: 'Standard Tuition Plan', badge: 'Flexible Installments', price: '$3,900', period: 'or $650/mo for 6 months', highlighted: false, features: 'Full live curriculum + LMS portal, Weekly mentor code reviews, Portfolio & GitHub polish, Certificate of completion', cta_text: 'Apply Now', cta_url: '/contact' },
+                                { name: 'Merit & Career-Switcher Scholarship', badge: 'Up to 40% Tuition Support', price: '$2,340', period: 'after 40% scholarship grant', highlighted: true, features: 'Everything in Standard Plan, Priority 1-on-1 career coaching, Dedicated hiring partner referrals, Mock system design & DSA rounds', cta_text: 'Check Eligibility', cta_url: '/contact' },
+                                { name: 'Employer-Sponsored Seat', badge: 'Team Upskilling', price: 'Custom', period: 'company L&D invoice billing', highlighted: false, features: 'Progress reporting for managers, Custom team capstone tracks, Verified skill assessments, Multi-seat cohort discounts', cta_text: 'Request Team Quote', cta_url: '/contact' },
+                            ];
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.5rem' }}>
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                        {tiers.map((tier, ti) => (
+                                            <div key={ti} style={{
+                                                background: tier.highlighted ? 'var(--hero-surface)' : 'var(--bg-card)',
+                                                color: tier.highlighted ? '#ffffff' : 'var(--text-primary)',
+                                                border: tier.highlighted ? '2px solid var(--accent-gold)' : `1px solid ${borderColor}`,
+                                                borderRadius: '18px', padding: '2rem', display: 'flex', flexDirection: 'column',
+                                            }}>
+                                                {tier.badge && (
+                                                    <span style={{ alignSelf: 'flex-start', padding: '0.25rem 0.7rem', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, background: 'var(--accent-gold-subtle)', color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', marginBottom: '0.85rem' }}>
+                                                        {tier.badge}
+                                                    </span>
+                                                )}
+                                                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: tier.highlighted ? '#ffffff' : 'var(--text-primary)', margin: '0 0 0.5rem' }}>{tier.name}</h3>
+                                                <div style={{ fontSize: '2.25rem', fontWeight: 900, color: tier.highlighted ? 'var(--accent-gold-bright)' : 'var(--accent-gold)', lineHeight: 1.1 }}>{tier.price}</div>
+                                                <div style={{ fontSize: '0.8rem', color: tier.highlighted ? '#cbd5e1' : 'var(--text-secondary)', marginBottom: '1.35rem' }}>{tier.period}</div>
+                                                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', flex: 1 }}>
+                                                    {String(tier.features || '').split(',').map(f => f.trim()).filter(Boolean).map((feat, fi) => (
+                                                        <li key={fi} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: tier.highlighted ? '#e2e8f0' : 'var(--text-secondary)' }}>
+                                                            <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0 }} /> {feat}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                                <Link href={tier.cta_url || '/contact'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.8rem 1.2rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.86rem' }}>
+                                                    {tier.cta_text || 'Apply Now'} <ArrowRight size={14} />
+                                                </Link>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
 
-                                    if (resolvedCourse) {
+                        case 'blog_posts_feed': {
+                            const d = block.data || {};
+                            const limit = parseInt(d.limit || 3, 10);
+                            const catFilter = (d.category_filter || '').trim().toLowerCase();
+                            const postsToShow = livePosts
+                                .filter(p => !catFilter || (p.category || '').toLowerCase().includes(catFilter))
+                                .slice(0, limit);
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+                                            <div>
+                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.3rem' }}>{renderHTML(d.title)}</h2>}
+                                                {d.subtitle && <p style={{ color: secondaryColor, margin: 0 }}>{renderHTML(d.subtitle)}</p>}
+                                            </div>
+                                            <Link href="/blog" style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                All Articles <ArrowRight size={14} />
+                                            </Link>
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                                        {postsToShow.map(post => (
+                                            <Link key={post.id} href={`/blog/${post.slug}`} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', overflow: 'hidden', textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column' }}>
+                                                {post.cover_image && <img src={post.cover_image} alt={post.title} style={{ width: '100%', height: '165px', objectFit: 'cover' }} />}
+                                                <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.45rem' }}>
+                                                        <span>{post.category}</span>
+                                                        <span style={{ color: 'var(--text-secondary)' }}>{post.read_time} min read</span>
+                                                    </div>
+                                                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.45rem', lineHeight: 1.35 }}>{post.title}</h3>
+                                                    <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>{post.excerpt}</p>
+                                                </div>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        case 'program_spotlight': {
+                            const d = block.data || {};
+                            const slugOverride = (d.course_slug || '').trim();
+                            const resolvedCourse = slugOverride
+                                ? liveCourses.find(c => c.slug === slugOverride)
+                                : liveSelectedCourse;
+
+                            if (resolvedCourse) {
                                 return (
                                     <div className="container">
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '2rem', alignItems: 'start' }}>
@@ -5063,7 +5068,7 @@ export default function BlockRenderer({
                                                             type="button"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                router.post(`/cart/add/${resolvedCourse.id}`, { source: 'program_page', go_to_cart: true });
+                                                                router.post(`/cart/add/${resolvedCourse.route_key || resolvedCourse.id}`, { source: 'program_page', go_to_cart: true });
                                                             }}
                                                             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.82rem', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.22)', cursor: 'pointer', background: 'rgba(255,255,255,0.1)', color: '#ffffff', fontWeight: 700, fontSize: '0.88rem' }}
                                                         >
@@ -5088,225 +5093,225 @@ export default function BlockRenderer({
                                             </div>
                                         </div>
                                     </div>
-                                    );
+                                );
                             }
 
-                                    return (
-                                    <div className="container">
-                                        {(d.title || d.subtitle) && (
-                                            <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
-                                                {d.badge && <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>{d.badge}</span>}
-                                                {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
-                                                {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
-                                            </div>
-                                        )}
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '1.75rem' }}>
-                                            {liveCourses.map(course => (
-                                                <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 30px rgba(15,23,42,0.05)' }}>
-                                                    {course.thumbnail && <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '200px', objectFit: 'cover' }} />}
-                                                    <div style={{ padding: '1.65rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                                                        <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.duration} • {course.level}</div>
-                                                        <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.6rem' }}>{course.title}</h3>
-                                                        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '1.15rem' }}>{course.description}</p>
-                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '1.35rem', flex: 1 }}>
-                                                            {(course.modules || []).slice(0, 4).map((m, mi) => (
-                                                                <div key={mi} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
-                                                                    <CheckCircle2 size={14} color="#10b981" /> {m}
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                        <div style={{ display: 'flex', gap: '0.7rem', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
-                                                            <Link href={course.slug ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
-                                                                View Program <ArrowRight size={14} />
-                                                            </Link>
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    if (!isPublic) return;
-                                                                    e.stopPropagation();
-                                                                    openEnrollModal(course);
-                                                                }}
-                                                                style={{ padding: '0.72rem 1rem', borderRadius: '9px', border: `1px solid ${borderColor}`, background: 'transparent', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
-                                                            >
-                                                                Enroll / Inquire
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
+                            return (
+                                <div className="container">
+                                    {(d.title || d.subtitle) && (
+                                        <div style={{ textAlign: styles.align || 'center', marginBottom: '2.25rem' }}>
+                                            {d.badge && <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--accent-gold)', display: 'block', marginBottom: '0.4rem' }}>{d.badge}</span>}
+                                            {d.title && <h2 className="section-title" style={{ color: primaryColor, margin: '0 0 0.5rem' }}>{renderHTML(d.title)}</h2>}
+                                            {d.subtitle && <p className="section-subtitle" style={{ color: secondaryColor }}>{renderHTML(d.subtitle)}</p>}
                                         </div>
-                                    </div>
-                                    );
-                        }
-
-                                    case 'learning_resource_lab': {
-                            const d = block.data || { };
-                                    const topicDefaults = {
-                                        python: {name: 'Python', summary: 'Clean Python syntax, comprehensions, FastAPI services, and Pandas pipelines.', code: `def cohort_pass_rate(scores: list[int]) -> float:\n    passed = [s for s in scores if s >= 75]\n    return round(len(passed) / len(scores) * 100, 1)\n\nprint(cohort_pass_rate([88, 94, 79, 97]))` },
-                                    javascript: {name: 'JavaScript', summary: 'Modern ES2024 async/await, closures, array pipelines, and Node.js APIs.', code: `async function fetchCohortProjects(studentId) {\n  const res = await fetch(\`/api/students/\${studentId}/projects\`);\n  if (!res.ok) throw new Error('Failed to load projects');\n  return res.json();\n}` },
-                                    react: {name: 'React', summary: 'Hooks, state composition, accessible components, and Inertia forms.', code: `export function ProgressBadge({percent}) {\n  const color = percent >= 80 ? '#10b981' : 'var(--accent-gold)';\n  return (\n    <span style={{ color, fontWeight: 700 }}>\n      {percent}% Completed\n    </span>\n  );\n}` },
-                                    java: {name: 'Java', summary: 'Strong OOP, Streams API, concurrency, and Spring Boot controllers.', code: `@RestController\n@RequestMapping("/api/courses")\npublic class CourseController {\n    @GetMapping\n    public List<CourseDto> listPublished() {\n        return courseService.findAllPublished();\n    }\n}` },
-                                        sql: {name: 'SQL', summary: 'CTEs, window functions, composite indexing, and analytical data marts.', code: `WITH ranked_submissions AS (\n  SELECT user_id, assignment_id, score,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY score DESC) AS rn\n  FROM assignment_submissions\n)\nSELECT user_id, score FROM ranked_submissions WHERE rn = 1;` },
-                                        'data-science': {name: 'Data Science', summary: 'Feature engineering, cross-validation, XGBoost, and MLOps serving.', code: `from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=200, random_state=42)\nscores = cross_val_score(model, X_train, y_train, cv=5, scoring="roc_auc")\nprint(f"Mean ROC-AUC: {scores.mean():.3f}")` },
-                            };
-                                        const slugKey = (d.topic_slug || liveSectionSlug || 'python').trim().toLowerCase();
-                                        const meta = topicDefaults[slugKey] || topicDefaults.python;
-                                        const topicFilter = (d.topic_filter || liveActiveTopic || (d.topic_slug ? meta.name : '')).trim();
-                                        const visibleMaterials = topicFilter
-                                ? liveMaterials.filter(m => String(m.topic || '').toLowerCase() === topicFilter.toLowerCase())
-                                        : liveMaterials;
-
-                                        return (
-                                        <div className="container">
-                                            <div className="cta-banner-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '2rem', background: styles.bg_image ? 'rgba(11, 17, 32, 0.58)' : 'var(--hero-surface)', color: '#f8fafc', borderRadius: '18px', padding: '2rem', border: '1px solid var(--accent-soft-border)', marginBottom: '2.75rem' }}>
-                                                <div>
-                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--accent-gold-bright)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.7rem' }}>
-                                                        <FileCode2 size={15} /> {d.badge || `${meta.name} Track Spotlight`}
-                                                    </div>
-                                                    <h2 style={{ fontSize: '1.7rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.8rem' }}>
-                                                        {d.title || `Practical ${meta.name} Patterns`}
-                                                    </h2>
-                                                    <p style={{ color: '#cbd5e1', lineHeight: 1.75, marginBottom: '1.35rem' }}>
-                                                        {d.summary || meta.summary}
-                                                    </p>
-                                                    <Link href={d.cta_url || '/login'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.72rem 1.3rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.85rem' }}>
-                                                        {d.cta_text || 'Open Interactive Labs in Student Portal'} <ArrowRight size={14} />
-                                                    </Link>
-                                                </div>
-                                                <pre style={{ margin: 0, padding: '1.25rem', borderRadius: '12px', background: '#090e1a', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.82rem', lineHeight: 1.65, overflowX: 'auto' }}>
-                                                    <code>{d.code_snippet || meta.code}</code>
-                                                </pre>
-                                            </div>
-
-                                            {visibleMaterials.length > 0 && (
-                                                <>
-                                                    <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: primaryColor, marginBottom: '1.15rem' }}>
-                                                        {d.materials_heading || (topicFilter ? `${topicFilter} Study Guides & Labs` : 'Curated Guides, Cheat Sheets & Labs')}
-                                                    </h3>
-                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.35rem' }}>
-                                                        {visibleMaterials.map(mat => (
-                                                            <div key={mat.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                                    <span style={{ padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 700 }}>
-                                                                        {mat.topic} • {String(mat.type || 'guide').toUpperCase()}
-                                                                    </span>
-                                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                                                        <Clock size={13} /> {mat.duration_minutes} min
-                                                                    </span>
-                                                                </div>
-                                                                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{mat.title}</h4>
-                                                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{mat.description}</p>
-                                                                <Link href="/student/materials" style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginTop: '0.25rem' }}>
-                                                                    <BookOpen size={14} /> Track Progress in Portal →
-                                                                </Link>
+                                    )}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '1.75rem' }}>
+                                        {liveCourses.map(course => (
+                                            <div key={course.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '18px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 30px rgba(15,23,42,0.05)' }}>
+                                                {course.thumbnail && <img src={course.thumbnail} alt={course.title} style={{ width: '100%', height: '200px', objectFit: 'cover' }} />}
+                                                <div style={{ padding: '1.65rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>{course.duration} • {course.level}</div>
+                                                    <h3 style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.6rem' }}>{course.title}</h3>
+                                                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '1.15rem' }}>{course.description}</p>
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginBottom: '1.35rem', flex: 1 }}>
+                                                        {(course.modules || []).slice(0, 4).map((m, mi) => (
+                                                            <div key={mi} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
+                                                                <CheckCircle2 size={14} color="#10b981" /> {m}
                                                             </div>
                                                         ))}
                                                     </div>
-                                                </>
-                                            )}
-                                        </div>
-                                        );
+                                                    <div style={{ display: 'flex', gap: '0.7rem', paddingTop: '0.95rem', borderTop: `1px solid ${borderColor}` }}>
+                                                        <Link href={course.slug ? `/programs/${course.slug}` : '/programs'} style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.72rem 1rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.84rem', textDecoration: 'none' }}>
+                                                            View Program <ArrowRight size={14} />
+                                                        </Link>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                if (!isPublic) return;
+                                                                e.stopPropagation();
+                                                                openEnrollModal(course);
+                                                            }}
+                                                            style={{ padding: '0.72rem 1rem', borderRadius: '9px', border: `1px solid ${borderColor}`, background: 'transparent', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
+                                                        >
+                                                            Enroll / Inquire
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
                         }
 
-                                        default:
-                                        return null;
+                        case 'learning_resource_lab': {
+                            const d = block.data || {};
+                            const topicDefaults = {
+                                python: { name: 'Python', summary: 'Clean Python syntax, comprehensions, FastAPI services, and Pandas pipelines.', code: `def cohort_pass_rate(scores: list[int]) -> float:\n    passed = [s for s in scores if s >= 75]\n    return round(len(passed) / len(scores) * 100, 1)\n\nprint(cohort_pass_rate([88, 94, 79, 97]))` },
+                                javascript: { name: 'JavaScript', summary: 'Modern ES2024 async/await, closures, array pipelines, and Node.js APIs.', code: `async function fetchCohortProjects(studentId) {\n  const res = await fetch(\`/api/students/\${studentId}/projects\`);\n  if (!res.ok) throw new Error('Failed to load projects');\n  return res.json();\n}` },
+                                react: { name: 'React', summary: 'Hooks, state composition, accessible components, and Inertia forms.', code: `export function ProgressBadge({percent}) {\n  const color = percent >= 80 ? '#10b981' : 'var(--accent-gold)';\n  return (\n    <span style={{ color, fontWeight: 700 }}>\n      {percent}% Completed\n    </span>\n  );\n}` },
+                                java: { name: 'Java', summary: 'Strong OOP, Streams API, concurrency, and Spring Boot controllers.', code: `@RestController\n@RequestMapping("/api/courses")\npublic class CourseController {\n    @GetMapping\n    public List<CourseDto> listPublished() {\n        return courseService.findAllPublished();\n    }\n}` },
+                                sql: { name: 'SQL', summary: 'CTEs, window functions, composite indexing, and analytical data marts.', code: `WITH ranked_submissions AS (\n  SELECT user_id, assignment_id, score,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY score DESC) AS rn\n  FROM assignment_submissions\n)\nSELECT user_id, score FROM ranked_submissions WHERE rn = 1;` },
+                                'data-science': { name: 'Data Science', summary: 'Feature engineering, cross-validation, XGBoost, and MLOps serving.', code: `from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nmodel = RandomForestClassifier(n_estimators=200, random_state=42)\nscores = cross_val_score(model, X_train, y_train, cv=5, scoring="roc_auc")\nprint(f"Mean ROC-AUC: {scores.mean():.3f}")` },
+                            };
+                            const slugKey = (d.topic_slug || liveSectionSlug || 'python').trim().toLowerCase();
+                            const meta = topicDefaults[slugKey] || topicDefaults.python;
+                            const topicFilter = (d.topic_filter || liveActiveTopic || (d.topic_slug ? meta.name : '')).trim();
+                            const visibleMaterials = topicFilter
+                                ? liveMaterials.filter(m => String(m.topic || '').toLowerCase() === topicFilter.toLowerCase())
+                                : liveMaterials;
+
+                            return (
+                                <div className="container">
+                                    <div className="cta-banner-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '2rem', background: styles.bg_image ? 'rgba(11, 17, 32, 0.58)' : 'var(--hero-surface)', color: '#f8fafc', borderRadius: '18px', padding: '2rem', border: '1px solid var(--accent-soft-border)', marginBottom: '2.75rem' }}>
+                                        <div>
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--accent-gold-bright)', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.7rem' }}>
+                                                <FileCode2 size={15} /> {d.badge || `${meta.name} Track Spotlight`}
+                                            </div>
+                                            <h2 style={{ fontSize: '1.7rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.8rem' }}>
+                                                {d.title || `Practical ${meta.name} Patterns`}
+                                            </h2>
+                                            <p style={{ color: '#cbd5e1', lineHeight: 1.75, marginBottom: '1.35rem' }}>
+                                                {d.summary || meta.summary}
+                                            </p>
+                                            <Link href={d.cta_url || '/login'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.72rem 1.3rem', borderRadius: '9px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #ffffff)', textDecoration: 'none', fontWeight: 700, fontSize: '0.85rem' }}>
+                                                {d.cta_text || 'Open Interactive Labs in Student Portal'} <ArrowRight size={14} />
+                                            </Link>
+                                        </div>
+                                        <pre style={{ margin: 0, padding: '1.25rem', borderRadius: '12px', background: '#090e1a', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.82rem', lineHeight: 1.65, overflowX: 'auto' }}>
+                                            <code>{d.code_snippet || meta.code}</code>
+                                        </pre>
+                                    </div>
+
+                                    {visibleMaterials.length > 0 && (
+                                        <>
+                                            <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: primaryColor, marginBottom: '1.15rem' }}>
+                                                {d.materials_heading || (topicFilter ? `${topicFilter} Study Guides & Labs` : 'Curated Guides, Cheat Sheets & Labs')}
+                                            </h3>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.35rem' }}>
+                                                {visibleMaterials.map(mat => (
+                                                    <div key={mat.id} style={{ background: 'var(--bg-card)', border: `1px solid ${borderColor}`, borderRadius: '14px', padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                            <span style={{ padding: '0.2rem 0.65rem', borderRadius: '20px', background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', fontSize: '0.72rem', fontWeight: 700 }}>
+                                                                {mat.topic} • {String(mat.type || 'guide').toUpperCase()}
+                                                            </span>
+                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                                                <Clock size={13} /> {mat.duration_minutes} min
+                                                            </span>
+                                                        </div>
+                                                        <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{mat.title}</h4>
+                                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, flex: 1 }}>{mat.description}</p>
+                                                        <Link href="/student/materials" style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginTop: '0.25rem' }}>
+                                                            <BookOpen size={14} /> Track Progress in Portal →
+                                                        </Link>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            );
+                        }
+
+                        default:
+                            return null;
 
                     }
                 };
 
-                                        const bgVideo = styles.bg_video;
-                                        const isDirectVideo = bgVideo && (bgVideo.endsWith('.mp4') || bgVideo.endsWith('.webm') || bgVideo.includes('/uploads/'));
+                const bgVideo = styles.bg_video;
+                const isDirectVideo = bgVideo && (bgVideo.endsWith('.mp4') || bgVideo.endsWith('.webm') || bgVideo.includes('/uploads/'));
 
-                                        return (
-                                        <div
-                                            key={block.id}
-                                            id={advanced.css_id || undefined}
-                                            className={combinedClass || undefined}
-                                            style={wrapperStyle}
-                                            onClick={!isPublic && onSelectWidget ? (e) => {
-                                                e.stopPropagation();
-                                                onSelectWidget(block);
-                                            } : undefined}
-                                        >
-                                            {/* Dedicated Section Background Image Layer (isolated image opacity) */}
-                                            {safeSectionBgImage && !bgVideo && (
-                                                <div
-                                                    aria-hidden="true"
-                                                    style={{
-                                                        position: 'absolute',
-                                                        inset: 0,
-                                                        backgroundImage: `url(${safeSectionBgImage})`,
-                                                        backgroundSize: styles.bg_size || 'cover',
-                                                        backgroundPosition: resolvedBgPosition,
-                                                        backgroundRepeat: styles.bg_repeat || 'no-repeat',
-                                                        backgroundAttachment: styles.bg_attachment || 'scroll',
-                                                        opacity: resolvedBgImgOpacity,
-                                                        zIndex: 0,
-                                                        pointerEvents: 'none',
-                                                    }}
-                                                />
-                                            )}
-                                            {/* Dedicated Section Background Overlay Layer (color / gradient / overlay image / blend mode / opacity) */}
-                                            {hasBgOverlayLayer && !bgVideo && (
-                                                <div
-                                                    aria-hidden="true"
-                                                    style={{
-                                                        position: 'absolute',
-                                                        inset: 0,
-                                                        backgroundColor: resolvedOverlayColor,
-                                                        backgroundImage: resolvedOverlayBgImage,
-                                                        backgroundSize: styles.bg_overlay_size || 'cover',
-                                                        backgroundPosition: 'center',
-                                                        backgroundRepeat: styles.bg_overlay_repeat || 'no-repeat',
-                                                        mixBlendMode: styles.bg_overlay_blend || 'normal',
-                                                        opacity: resolvedOverlayOpacity,
-                                                        zIndex: 0,
-                                                        pointerEvents: 'none',
-                                                    }}
-                                                />
-                                            )}
-                                            {/* Video Background Layer */}
-                                            {bgVideo && (
-                                                <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}>
-                                                    {isDirectVideo ? (
-                                                        <video
-                                                            autoPlay
-                                                            loop
-                                                            muted
-                                                            playsInline
-                                                            src={bgVideo}
-                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                        />
-                                                    ) : (
-                                                        <iframe
-                                                            src={`${getEmbedUrl(bgVideo)}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0`}
-                                                            title="Background Video"
-                                                            style={{ width: '100vw', height: '100vh', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) scale(1.4)', border: 'none', pointerEvents: 'none' }}
-                                                        />
-                                                    )}
-                                                    <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
-                                                </div>
-                                            )}
-                                            <div style={{ position: 'relative', zIndex: 1 }}>
-                                                {renderInner()}
-                                            </div>
-                                        </div>
-                                        );
+                return (
+                    <div
+                        key={block.id}
+                        id={advanced.css_id || undefined}
+                        className={combinedClass || undefined}
+                        style={wrapperStyle}
+                        onClick={!isPublic && onSelectWidget ? (e) => {
+                            e.stopPropagation();
+                            onSelectWidget(block);
+                        } : undefined}
+                    >
+                        {/* Dedicated Section Background Image Layer (isolated image opacity) */}
+                        {safeSectionBgImage && !bgVideo && (
+                            <div
+                                aria-hidden="true"
+                                style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    backgroundImage: `url(${safeSectionBgImage})`,
+                                    backgroundSize: styles.bg_size || 'cover',
+                                    backgroundPosition: resolvedBgPosition,
+                                    backgroundRepeat: styles.bg_repeat || 'no-repeat',
+                                    backgroundAttachment: styles.bg_attachment || 'scroll',
+                                    opacity: resolvedBgImgOpacity,
+                                    zIndex: 0,
+                                    pointerEvents: 'none',
+                                }}
+                            />
+                        )}
+                        {/* Dedicated Section Background Overlay Layer (color / gradient / overlay image / blend mode / opacity) */}
+                        {hasBgOverlayLayer && !bgVideo && (
+                            <div
+                                aria-hidden="true"
+                                style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    backgroundColor: resolvedOverlayColor,
+                                    backgroundImage: resolvedOverlayBgImage,
+                                    backgroundSize: styles.bg_overlay_size || 'cover',
+                                    backgroundPosition: 'center',
+                                    backgroundRepeat: styles.bg_overlay_repeat || 'no-repeat',
+                                    mixBlendMode: styles.bg_overlay_blend || 'normal',
+                                    opacity: resolvedOverlayOpacity,
+                                    zIndex: 0,
+                                    pointerEvents: 'none',
+                                }}
+                            />
+                        )}
+                        {/* Video Background Layer */}
+                        {bgVideo && (
+                            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}>
+                                {isDirectVideo ? (
+                                    <video
+                                        autoPlay
+                                        loop
+                                        muted
+                                        playsInline
+                                        src={bgVideo}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    />
+                                ) : (
+                                    <iframe
+                                        src={`${getEmbedUrl(bgVideo)}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0`}
+                                        title="Background Video"
+                                        style={{ width: '100vw', height: '100vh', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%) scale(1.4)', border: 'none', pointerEvents: 'none' }}
+                                    />
+                                )}
+                                <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
+                            </div>
+                        )}
+                        <div style={{ position: 'relative', zIndex: 1 }}>
+                            {renderInner()}
+                        </div>
+                    </div>
+                );
 
             })}
 
-                                        {isPublic && (
-                                            <CourseEnrollModal
-                                                open={enrollModal.open}
-                                                onClose={() => setEnrollModal(prev => ({ ...prev, open: false }))}
-                                                courses={liveCourses}
-                                                initialCourse={enrollModal.course}
-                                                modalTitle={enrollModal.modalTitle}
-                                                modalSubtitle={enrollModal.modalSubtitle}
-                                                contactPhone={enrollModal.phone || settings?.contact_phone || '+1 (800) 555-0248'}
-                                                contactEmail={brandEmail}
-                                            />
-                                        )}
-                                    </>
-                                    );
+            {isPublic && (
+                <CourseEnrollModal
+                    open={enrollModal.open}
+                    onClose={() => setEnrollModal(prev => ({ ...prev, open: false }))}
+                    courses={liveCourses}
+                    initialCourse={enrollModal.course}
+                    modalTitle={enrollModal.modalTitle}
+                    modalSubtitle={enrollModal.modalSubtitle}
+                    contactPhone={enrollModal.phone || settings?.contact_phone || '+1 (800) 555-0248'}
+                    contactEmail={brandEmail}
+                />
+            )}
+        </>
+    );
 }

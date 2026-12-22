@@ -50,9 +50,9 @@ export default function Projects({ projects = [], courses = [] }) {
         });
     };
 
-    const handleUpdate = (e, id) => {
+    const handleUpdate = (e, projectKey) => {
         e.preventDefault();
-        editForm.put(`/student/projects/${id}`, {
+        editForm.put(`/student/projects/${projectKey}`, {
             onSuccess: () => setEditingId(null),
         });
     };
@@ -164,7 +164,7 @@ export default function Projects({ projects = [], courses = [] }) {
                         )}
 
                         {editingId === p.id ? (
-                            <form onSubmit={(e) => handleUpdate(e, p.id)} style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                            <form onSubmit={(e) => handleUpdate(e, p.route_key)} style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
                                 <input type="text" required className="form-control" value={editForm.data.title} onChange={e => editForm.setData('title', e.target.value)} />
                                 <input type="url" className="form-control" value={editForm.data.repo_url} onChange={e => editForm.setData('repo_url', e.target.value)} placeholder="GitHub Repo URL" />
                                 <input type="url" className="form-control" value={editForm.data.live_url} onChange={e => editForm.setData('live_url', e.target.value)} placeholder="Live URL" />

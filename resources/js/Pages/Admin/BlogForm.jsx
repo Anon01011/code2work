@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import { getSiteName, pageTitle } from '@/lib/branding';
 import {
@@ -32,6 +33,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
     const [filePreviewUrl, setFilePreviewUrl] = useState(null);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState({});
+    const [isDirty, setIsDirty] = useState(false);
 
     const initialCategory = categories.find(
         c => (post?.blog_category_id && c.id === post.blog_category_id)
@@ -67,6 +69,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
     }, [filePreviewUrl]);
 
     const updateField = (key, value) => {
+        setIsDirty(true);
         setForm(prev => {
             const next = { ...prev, [key]: value };
             if (key === 'title' && !slugEditedManually) {
@@ -191,7 +194,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
             payload.cover_image_file = form.cover_image_file;
         }
 
-        const targetUrl = isEdit ? `/admin/blog/${post.id}` : '/admin/blog';
+        const targetUrl = isEdit ? `/admin/blog/${post.route_key}` : '/admin/blog';
         if (isEdit) {
             payload._method = 'put';
         }
@@ -217,9 +220,7 @@ export default function BlogForm({ post = null, isEdit = false, categories = [] 
 
             <div className="admin-header">
                 <div style={{ flex: '1 1 360px', minWidth: 0 }}>
-                    <Link href="/admin/blog" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent-gold)', fontSize: '0.82rem', fontWeight: 700, textDecoration: 'none', marginBottom: '0.4rem' }}>
-                        <ArrowLeft size={14} /> Back to Blog Posts
-                    </Link>
+                    <AdminBackButton href="/admin/blog" label="Back to Blog Posts" isDirty={isDirty} />
                     <h2 style={{ margin: 0, fontSize: 'clamp(1.35rem, 2.2vw, 1.75rem)', lineHeight: 1.25 }}>
                         {isEdit ? `Edit Post: ${post.title}` : 'Create Blog Post'}
                     </h2>

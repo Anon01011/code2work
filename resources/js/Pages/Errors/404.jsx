@@ -1,6 +1,19 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Home, Search, Calendar, Compass, ArrowRight, Mail, Sparkles, Ticket, Music, Star, PartyPopper } from 'lucide-react';
+import {
+    ArrowRight,
+    BookOpen,
+    Code2,
+    Compass,
+    Cpu,
+    GraduationCap,
+    Home,
+    Layers,
+    Mail,
+    Search,
+    Sparkles,
+    Terminal,
+} from 'lucide-react';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { getSiteName, pageTitle } from '@/lib/branding';
 
@@ -14,36 +27,35 @@ export default function Error404({ status, message }) {
     const handleSearch = (e) => {
         e.preventDefault();
         if (searchQuery.trim()) {
-            router.get('/blog', { search: searchQuery });
+            router.get('/programs', { search: searchQuery });
         }
     };
 
     const formattedMessage = (!message || message.includes('No query results') || message.includes('NotFound'))
-        ? `The ${siteName} page, guide, or program you requested could not be located.`
+        ? `The ${siteName} course, learning guide, or page you requested could not be located. Jump back into your curriculum or explore tracks below.`
         : message;
 
     return (
         <PublicLayout>
-            <Head title={pageTitle('404 - Page Not Found', settings)} />
+            <Head title={pageTitle('404 - Route Not Found', settings)} />
 
-            {/* Keyframe Animation & Mobile Responsiveness Styles */}
             <style>{`
                 @keyframes floatSlow {
                     0%, 100% { transform: translateY(0px) rotate(0deg); }
-                    50% { transform: translateY(-18px) rotate(6deg); }
+                    50% { transform: translateY(-16px) rotate(5deg); }
                 }
                 @keyframes floatReverse {
                     0%, 100% { transform: translateY(0px) rotate(0deg); }
-                    50% { transform: translateY(16px) rotate(-8deg); }
+                    50% { transform: translateY(15px) rotate(-6deg); }
                 }
                 @keyframes pulseSpotlight {
-                    0%, 100% { opacity: 0.18; transform: translateX(-50%) scale(1); }
-                    50% { opacity: 0.35; transform: translateX(-50%) scale(1.1); }
+                    0%, 100% { opacity: 0.22; transform: translateX(-50%) scale(1); }
+                    50% { opacity: 0.4; transform: translateX(-50%) scale(1.08); }
                 }
                 @keyframes particleRise {
-                    0% { transform: translateY(100vh) scale(0.6); opacity: 0; }
-                    50% { opacity: 0.8; }
-                    100% { transform: translateY(-10vh) scale(1.2); opacity: 0; }
+                    0% { transform: translateY(60vh) scale(0.6); opacity: 0; }
+                    50% { opacity: 0.75; }
+                    100% { transform: translateY(-10vh) scale(1.15); opacity: 0; }
                 }
                 .floating-particle {
                     position: absolute;
@@ -53,43 +65,20 @@ export default function Error404({ status, message }) {
                     animation: particleRise linear infinite;
                 }
                 @media (max-width: 768px) {
-                    .floating-bg-icon {
-                        display: none !important;
-                    }
-                    .error-hero-container {
-                        padding: 3rem 1.25rem !important;
-                        min-height: 60vh !important;
-                    }
-                    .error-search-form {
-                        flex-direction: column !important;
-                        border-radius: 16px !important;
-                        padding: 0.75rem !important;
-                        gap: 0.6rem !important;
-                    }
-                    .error-search-form input {
-                        width: 100% !important;
-                        text-align: center !important;
-                        padding: 0.5rem 0 !important;
-                    }
-                    .error-search-form button {
-                        width: 100% !important;
-                        justify-content: center !important;
-                        padding: 0.75rem !important;
-                    }
-                    .error-grid-shortcuts {
-                        grid-template-columns: 1fr 1fr !important;
-                        gap: 0.75rem !important;
-                    }
+                    .floating-bg-icon { display: none !important; }
+                    .error-hero-container { padding: 3rem 1.25rem !important; min-height: 60vh !important; }
+                    .error-search-form { flex-direction: column !important; border-radius: 16px !important; padding: 0.75rem !important; gap: 0.6rem !important; }
+                    .error-search-form input { width: 100% !important; text-align: center !important; padding: 0.5rem 0 !important; }
+                    .error-search-form button { width: 100% !important; justify-content: center !important; padding: 0.75rem !important; }
+                    .error-grid-shortcuts { grid-template-columns: 1fr 1fr !important; gap: 0.75rem !important; }
                 }
                 @media (max-width: 480px) {
-                    .error-grid-shortcuts {
-                        grid-template-columns: 1fr !important;
-                    }
+                    .error-grid-shortcuts { grid-template-columns: 1fr !important; }
                 }
             `}</style>
 
             <div className="error-hero-container" style={{
-                minHeight: '75vh',
+                minHeight: '78vh',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -98,124 +87,133 @@ export default function Error404({ status, message }) {
                 textAlign: 'center',
                 position: 'relative',
                 overflow: 'hidden',
-                boxSizing: 'border-box'
+                boxSizing: 'border-box',
             }}>
-                {/* Ambient Animated Spotlight Beams */}
+                {/* Theme-Colored Spotlight Grid */}
+                <div style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundImage: 'linear-gradient(to right, var(--accent-gold-subtle) 1px, transparent 1px), linear-gradient(to bottom, var(--accent-gold-subtle) 1px, transparent 1px)',
+                    backgroundSize: '48px 48px',
+                    maskImage: 'radial-gradient(circle at 50% 38%, black 22%, transparent 78%)',
+                    WebkitMaskImage: 'radial-gradient(circle at 50% 38%, black 22%, transparent 78%)',
+                    opacity: 0.45,
+                    pointerEvents: 'none',
+                }} />
+
                 <div style={{
                     position: 'absolute',
                     top: '-15%',
                     left: '50%',
                     transform: 'translateX(-50%)',
                     width: '100%',
-                    maxWidth: '1100px',
-                    height: '750px',
-                    background: `radial-gradient(circle at 50% 30%, var(--accent-gold-subtle) 0%, transparent 80%)`,
+                    maxWidth: '1050px',
+                    height: '680px',
+                    background: 'radial-gradient(circle at 50% 30%, var(--accent-gold-subtle) 0%, transparent 75%)',
                     pointerEvents: 'none',
-                    animation: 'pulseSpotlight 8s ease-in-out infinite'
+                    animation: 'pulseSpotlight 8s ease-in-out infinite',
                 }} />
 
-                {/* Event-Themed Floating Background Icons */}
-                <div className="floating-bg-icon" style={{ position: 'absolute', top: '12%', left: '8%', animation: 'floatSlow 7s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
-                    <Ticket size={72} color={accentColor} />
+                {/* LMS & Engineering Academy Floating Icons */}
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '14%', left: '8%', animation: 'floatSlow 7s ease-in-out infinite', opacity: 0.16, pointerEvents: 'none' }}>
+                    <Terminal size={68} color={accentColor} />
                 </div>
-                <div className="floating-bg-icon" style={{ position: 'absolute', top: '18%', right: '10%', animation: 'floatReverse 9s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
-                    <Calendar size={68} color={accentColor} />
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '18%', right: '10%', animation: 'floatReverse 9s ease-in-out infinite', opacity: 0.16, pointerEvents: 'none' }}>
+                    <GraduationCap size={66} color={accentColor} />
                 </div>
-                <div className="floating-bg-icon" style={{ position: 'absolute', bottom: '15%', left: '12%', animation: 'floatReverse 8s ease-in-out infinite', opacity: 0.12, pointerEvents: 'none' }}>
-                    <Music size={60} color={accentColor} />
+                <div className="floating-bg-icon" style={{ position: 'absolute', bottom: '16%', left: '11%', animation: 'floatReverse 8s ease-in-out infinite', opacity: 0.14, pointerEvents: 'none' }}>
+                    <Code2 size={60} color={accentColor} />
                 </div>
-                <div className="floating-bg-icon" style={{ position: 'absolute', bottom: '20%', right: '12%', animation: 'floatSlow 10s ease-in-out infinite', opacity: 0.15, pointerEvents: 'none' }}>
-                    <PartyPopper size={64} color={accentColor} />
+                <div className="floating-bg-icon" style={{ position: 'absolute', bottom: '18%', right: '11%', animation: 'floatSlow 10s ease-in-out infinite', opacity: 0.16, pointerEvents: 'none' }}>
+                    <BookOpen size={62} color={accentColor} />
                 </div>
-                <div className="floating-bg-icon" style={{ position: 'absolute', top: '45%', left: '5%', animation: 'floatSlow 6s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
-                    <Star size={44} color={accentColor} />
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '44%', left: '5%', animation: 'floatSlow 6.5s ease-in-out infinite', opacity: 0.11, pointerEvents: 'none' }}>
+                    <Cpu size={44} color={accentColor} />
                 </div>
-                <div className="floating-bg-icon" style={{ position: 'absolute', top: '40%', right: '6%', animation: 'floatReverse 7s ease-in-out infinite', opacity: 0.1, pointerEvents: 'none' }}>
-                    <Sparkles size={48} color={accentColor} />
+                <div className="floating-bg-icon" style={{ position: 'absolute', top: '40%', right: '6%', animation: 'floatReverse 7.5s ease-in-out infinite', opacity: 0.11, pointerEvents: 'none' }}>
+                    <Layers size={46} color={accentColor} />
                 </div>
 
-                {/* Rising Particle Stars */}
-                <div className="floating-particle" style={{ left: '15%', width: '12px', height: '12px', animationDuration: '12s', animationDelay: '0s' }} />
-                <div className="floating-particle" style={{ left: '35%', width: '8px', height: '8px', animationDuration: '16s', animationDelay: '3s' }} />
-                <div className="floating-particle" style={{ left: '65%', width: '10px', height: '10px', animationDuration: '14s', animationDelay: '1s' }} />
-                <div className="floating-particle" style={{ left: '85%', width: '14px', height: '14px', animationDuration: '18s', animationDelay: '5s' }} />
+                {/* Rising Theme Particles */}
+                <div className="floating-particle" style={{ left: '16%', width: '10px', height: '10px', animationDuration: '12s', animationDelay: '0s' }} />
+                <div className="floating-particle" style={{ left: '38%', width: '8px', height: '8px', animationDuration: '15s', animationDelay: '3s' }} />
+                <div className="floating-particle" style={{ left: '66%', width: '11px', height: '11px', animationDuration: '13s', animationDelay: '1s' }} />
+                <div className="floating-particle" style={{ left: '84%', width: '9px', height: '9px', animationDuration: '16s', animationDelay: '4s' }} />
 
-                {/* Status Pill Badge */}
+                {/* Terminal Status Pill */}
                 <div style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.5rem',
-                    padding: '0.45rem 1.1rem',
+                    padding: '0.42rem 1.05rem',
                     borderRadius: '50px',
                     background: 'var(--accent-gold-subtle)',
                     border: '1px solid var(--accent-soft-border)',
                     color: accentColor,
-                    fontSize: '0.78rem',
+                    fontSize: '0.76rem',
                     fontWeight: 700,
-                    letterSpacing: '0.12em',
+                    letterSpacing: '0.1em',
                     textTransform: 'uppercase',
-                    marginBottom: '1.5rem',
-                    boxShadow: '0 4px 12px var(--accent-gold-subtle)'
+                    marginBottom: '1.2rem',
+                    fontFamily: 'monospace',
                 }}>
-                    <Sparkles size={14} color={accentColor} />
-                    <span>Error Code 404 • Page Not Found</span>
+                    <Terminal size={14} color={accentColor} />
+                    <span>HTTP 404 • Route Not Found</span>
                 </div>
 
-                {/* Massive 404 Header with Event Light Glow */}
                 <h1 style={{
-                    fontSize: 'clamp(5rem, 15vw, 11rem)',
+                    fontSize: 'clamp(4.5rem, 14vw, 9.5rem)',
                     fontWeight: 900,
-                    lineHeight: 0.85,
-                    margin: '0 0 1.25rem 0',
-                    fontFamily: 'var(--font-title, "Cormorant Garamond", serif)',
-                    background: `linear-gradient(180deg, var(--text-primary, #ffffff) 20%, ${accentColor} 100%)`,
+                    lineHeight: 0.88,
+                    margin: '0 0 1rem 0',
+                    fontFamily: 'var(--font-title, sans-serif)',
+                    background: `linear-gradient(180deg, var(--text-primary, #0f172a) 22%, ${accentColor} 100%)`,
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
-                    letterSpacing: '-0.03em',
-                    filter: 'drop-shadow(0 15px 35px var(--accent-soft-border))'
+                    letterSpacing: '-0.04em',
+                    filter: 'drop-shadow(0 14px 28px var(--accent-soft-border))',
                 }}>
                     404
                 </h1>
 
-                {/* Main Headline */}
                 <h2 style={{
-                    fontSize: 'clamp(1.4rem, 4vw, 2.5rem)',
-                    fontWeight: 700,
-                    margin: '0 0 1rem 0',
-                    letterSpacing: '-0.01em'
+                    fontSize: 'clamp(1.35rem, 3.6vw, 2.2rem)',
+                    fontWeight: 800,
+                    margin: '0 0 0.75rem 0',
+                    letterSpacing: '-0.015em',
+                    color: 'var(--text-primary)',
                 }}>
-                    Route Not Found (404)
+                    Looks Like This Module Moved
                 </h2>
 
                 <p style={{
-                    color: 'var(--text-secondary, #9e9e96)',
-                    fontSize: 'clamp(0.88rem, 2vw, 1.05rem)',
+                    color: 'var(--text-secondary)',
+                    fontSize: 'clamp(0.88rem, 2vw, 1.02rem)',
                     lineHeight: 1.65,
                     maxWidth: '580px',
-                    margin: '0 auto 2.25rem auto'
+                    margin: '0 auto 2rem auto',
                 }}>
                     {formattedMessage}
                 </p>
 
-                {/* Quick Search Form */}
+                {/* Curriculum Search Form */}
                 <form className="error-search-form" onSubmit={handleSearch} style={{
                     display: 'flex',
                     alignItems: 'center',
-                    maxWidth: '500px',
+                    maxWidth: '510px',
                     width: '100%',
-                    background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid var(--border-color, rgba(255, 255, 255, 0.15))',
+                    background: 'var(--bg-card, #ffffff)',
+                    border: '1px solid var(--border-color, #e2e8f0)',
                     borderRadius: '50px',
-                    padding: '0.35rem 0.5rem 0.35rem 1.25rem',
-                    marginBottom: '2.5rem',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
-                    backdropFilter: 'blur(8px)',
-                    boxSizing: 'border-box'
+                    padding: '0.35rem 0.45rem 0.35rem 1.2rem',
+                    marginBottom: '2.25rem',
+                    boxShadow: '0 12px 32px rgba(15, 23, 42, 0.12)',
+                    boxSizing: 'border-box',
                 }}>
-                    <Search size={18} color="#888" style={{ flexShrink: 0, marginRight: '0.5rem' }} />
+                    <Search size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0, marginRight: '0.5rem' }} />
                     <input
                         type="text"
-                        placeholder="Search events, activities, or pages..."
+                        placeholder="Search programs, tech tracks, or topics..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         style={{
@@ -223,12 +221,12 @@ export default function Error404({ status, message }) {
                             background: 'transparent',
                             border: 'none',
                             outline: 'none',
-                            color: 'inherit',
-                            fontSize: '0.9rem'
+                            color: 'var(--text-primary)',
+                            fontSize: '0.9rem',
                         }}
                     />
                     <button type="submit" style={{
-                        padding: '0.65rem 1.35rem',
+                        padding: '0.62rem 1.25rem',
                         background: 'var(--btn-primary-bg, var(--accent-gold))',
                         color: 'var(--btn-primary-text, #ffffff)',
                         border: 'none',
@@ -239,26 +237,26 @@ export default function Error404({ status, message }) {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '0.35rem',
-                        boxShadow: '0 4px 12px var(--accent-soft-border)',
-                        flexShrink: 0
+                        flexShrink: 0,
                     }}>
-                        Search <ArrowRight size={14} />
+                        Explore <ArrowRight size={14} />
                     </button>
                 </form>
 
-                {/* 4 Feature Shortcut Cards Grid */}
+                {/* Tech Academy Quick Navigation Cards */}
                 <div className="error-grid-shortcuts" style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
                     gap: '1rem',
                     width: '100%',
-                    maxWidth: '820px'
+                    maxWidth: '860px',
                 }}>
                     {[
-                        { title: 'Return Home', desc: `Back to ${siteName} home`, icon: Home, link: '/' },
-                        { title: 'Programs', desc: 'Full Stack & Data Science', icon: Calendar, link: '/programs' },
-                        { title: 'Contact Support', desc: 'Talk with an advisor', icon: Mail, link: '/contact' },
-                        { title: 'Learning Resources', desc: 'Python, React, SQL & more', icon: Compass, link: '/learning-resources' },
+                        { title: 'Return Home', desc: `Back to ${siteName} landing`, icon: Home, link: '/' },
+                        { title: 'All Programs', desc: 'Full Stack, Data & Cloud tracks', icon: GraduationCap, link: '/programs' },
+                        { title: 'Learning Resources', desc: 'Interactive labs & coding guides', icon: Compass, link: '/learning-resources' },
+                        { title: 'Student Portal', desc: 'Resume courses & certificates', icon: Sparkles, link: '/student' },
+                        { title: 'Admissions Support', desc: 'Talk with a mentor or advisor', icon: Mail, link: '/contact' },
                     ].map((item, idx) => (
                         <Link
                             key={idx}
@@ -267,33 +265,33 @@ export default function Error404({ status, message }) {
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'flex-start',
-                                padding: '1.25rem 1rem',
-                                background: 'rgba(255, 255, 255, 0.025)',
-                                border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+                                padding: '1.15rem 1rem',
+                                background: 'var(--bg-card, #ffffff)',
+                                border: '1px solid var(--border-color, #e2e8f0)',
                                 borderRadius: '14px',
                                 textDecoration: 'none',
                                 textAlign: 'left',
-                                backdropFilter: 'blur(10px)',
-                                transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                                color: 'var(--text-primary)',
+                                transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
                             }}
                             onMouseEnter={e => {
                                 e.currentTarget.style.background = 'var(--accent-gold-subtle)';
                                 e.currentTarget.style.borderColor = accentColor;
                                 e.currentTarget.style.transform = 'translateY(-4px)';
-                                e.currentTarget.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.3)';
+                                e.currentTarget.style.boxShadow = '0 12px 26px rgba(15, 23, 42, 0.14)';
                             }}
                             onMouseLeave={e => {
-                                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.025)';
-                                e.currentTarget.style.borderColor = 'var(--border-color, rgba(255, 255, 255, 0.08))';
+                                e.currentTarget.style.background = 'var(--bg-card, #ffffff)';
+                                e.currentTarget.style.borderColor = 'var(--border-color, #e2e8f0)';
                                 e.currentTarget.style.transform = 'translateY(0)';
                                 e.currentTarget.style.boxShadow = 'none';
                             }}
                         >
-                            <item.icon size={22} color={accentColor} style={{ marginBottom: '0.75rem' }} />
-                            <span style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.25rem' }}>
+                            <item.icon size={21} color={accentColor} style={{ marginBottom: '0.65rem' }} />
+                            <span style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.2rem' }}>
                                 {item.title}
                             </span>
-                            <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                                 {item.desc}
                             </span>
                         </Link>

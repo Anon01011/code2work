@@ -2,145 +2,455 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
+use App\Models\AssignmentSubmission;
+use App\Models\BlockedIp;
+use App\Models\BlogPost;
+use App\Models\Certificate;
 use App\Models\ContactInquiry;
 use App\Models\Course;
+use App\Models\CourseCartItem;
+use App\Models\Enrollment;
 use App\Models\Event;
 use App\Models\Instructor;
-use App\Models\Page;
-use App\Models\Setting;
 use App\Models\LoginAttempt;
-use App\Models\BlockedIp;
-use App\Models\AssignmentSubmission;
+use App\Models\Page;
+use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\User;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class AdminController extends Controller
 {
-    /**
-     * Display the admin dashboard with comprehensive WordPress-like stats and security metrics.
-     */
-    public function dashboard()
+    public function dashboard(Request $request)
     {
-        // Core counts (cached for 60s for speed optimization)
-        $stats = Cache::remember('admin_dashboard_stats', 60, function () {
-            $totalEvents      = Event::count();
-            $totalPages       = Page::withTrashed()->whereNull('deleted_at')->count();
-            $publishedEvents  = Event::where('status', 'published')->count();
-            $totalInquiries   = ContactInquiry::count();
-            $unreadInquiries  = ContactInquiry::where('status', 'unread')->count();
-            $upcomingEvents   = Event::where('event_date', '>=', now())->count();
-            $totalPublishedPages = Page::whereNull('deleted_at')->count();
+        [$rangeKey, $startDate, $endDate, $prevStart, $prevEnd] = $this->resolveDateWindow($request);
+        $today = now()->toDateString();
 
-            // Security metrics
-            $failedLoginsToday = LoginAttempt::whereIn('status', ['failed', 'locked', 'bot'])
-                ->where('created_at', '>=', now()->startOfDay())
-                ->count();
-            $blockedIps = BlockedIp::count();
+        // Students
+        $totalStudents = User::where('is_admin', false)->count();
+        $activeStudents = (int) Enrollment::where('status', 'active')
+            ->whereHas('user', fn ($q) => $q->where('is_admin', false))
+            ->distinct('user_id')
+            ->count('user_id');
+        $inactiveStudents = max(0, $totalStudents - $activeStudents);
+        $newStudentsPeriod = User::where('is_admin', false)
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->count();
+        $newStudentsPrev = User::where('is_admin', false)
+            ->whereBetween('created_at', [$prevStart, $prevEnd])
+            ->count();
 
-            // SEO health: pages missing meta
-            $pagesMissingMeta = Page::whereNull('deleted_at')
-                ->where(function ($q) {
-                    $q->whereNull('meta_title')
-                      ->orWhere('meta_title', '')
-                      ->orWhereNull('meta_description')
-                      ->orWhere('meta_description', '');
-                })->count();
+        // Courses
+        $totalCourses = Course::count();
+        $publishedCourses = Course::where('status', 'published')->count();
+        $draftCourses = Course::where('status', '!=', 'published')->count();
+        $totalInstructors = Instructor::count();
+        $pendingSubmissions = AssignmentSubmission::whereNull('graded_at')->count();
 
-            return [
-                'totalEvents'         => $totalEvents,
-                'totalPages'          => $totalPages,
-                'publishedEvents'     => $publishedEvents,
-                'upcomingEvents'      => $upcomingEvents,
-                'totalInquiries'      => $totalInquiries,
-                'unreadInquiries'     => $unreadInquiries,
-                'pagesMissingMeta'    => $pagesMissingMeta,
-                'totalPublishedPages' => $totalPublishedPages,
-                'failedLoginsToday'   => $failedLoginsToday,
-                'blockedIps'          => $blockedIps,
-            ];
-        });
+        // Enrollments & Certificates
+        $totalEnrollments = Enrollment::count();
+        $activeEnrollments = Enrollment::where('status', 'active')->count();
+        $completedCoursesCount = Enrollment::where('status', 'completed')->count();
+        $newEnrollmentsPeriod = Enrollment::whereBetween('created_at', [$startDate, $endDate])->count();
+        $newEnrollmentsPrev = Enrollment::whereBetween('created_at', [$prevStart, $prevEnd])->count();
+        $avgCompletion = round((float) (Enrollment::avg('progress_percent') ?? 0), 1);
 
-        // Live LMS summary metrics (kept uncached so admin edits reflect immediately)
-        $stats['totalCourses']       = Course::count();
-        $stats['publishedCourses']   = Course::where('status', 'published')->count();
-        $stats['totalInstructors']   = Instructor::count();
-        $stats['activeInstructors']  = Instructor::where('is_active', true)->count();
-        $stats['totalStudents']      = User::where('is_admin', false)->count();
-        $stats['pendingSubmissions'] = AssignmentSubmission::whereNull('graded_at')->count();
+        $issuedCertificates = Certificate::count();
+        $issuedCertKeys = Certificate::select('user_id', 'course_id')
+            ->get()
+            ->mapWithKeys(fn ($c) => [$c->user_id . '-' . $c->course_id => true]);
+        $pendingCertificates = Enrollment::where('status', 'completed')
+            ->get(['user_id', 'course_id'])
+            ->filter(fn ($e) => ! isset($issuedCertKeys[$e->user_id . '-' . $e->course_id]))
+            ->count();
 
-        // Recent inquiries (last 5)
-        $recentInquiries = ContactInquiry::orderBy('created_at', 'desc')
-            ->take(5)
-            ->get(['id', 'name', 'email', 'subject', 'message', 'status', 'created_at']);
+        // Revenue & Payments
+        $paymentCurrency = Setting::getValue('payment_currency', 'INR');
+        $totalRevenue = round((float) Payment::where('status', 'paid')->sum('amount'), 2);
+        $periodRevenue = round((float) Payment::where('status', 'paid')
+            ->whereBetween(DB::raw('COALESCE(paid_at, created_at)'), [$startDate, $endDate])
+            ->sum('amount'), 2);
+        $prevPeriodRevenue = round((float) Payment::where('status', 'paid')
+            ->whereBetween(DB::raw('COALESCE(paid_at, created_at)'), [$prevStart, $prevEnd])
+            ->sum('amount'), 2);
+        $successfulPayments = Payment::where('status', 'paid')->count();
+        $pendingPayments = Payment::whereIn('status', ['pending_verification', 'created'])->count();
 
-        // Upcoming events (next 5)
-        $upcomingEventsList = Event::orderBy('event_date', 'asc')
-            ->where('event_date', '>=', now())
-            ->take(5)
-            ->get(['id', 'title', 'event_date', 'status', 'location']);
+        // Inquiries, Events & Content
+        $totalInquiries = ContactInquiry::count();
+        $pendingInquiries = ContactInquiry::where('status', 'unread')->count();
+        $newInquiriesPeriod = ContactInquiry::whereBetween('created_at', [$startDate, $endDate])->count();
+        $newInquiriesPrev = ContactInquiry::whereBetween('created_at', [$prevStart, $prevEnd])->count();
 
-        // Site health checks
-        $settings       = Setting::pluck('value', 'key')->all();
-        $smtpConfigured = (!empty($settings['smtp_host'] ?? '') && !empty($settings['smtp_username'] ?? ''))
-            || (!empty($settings['mail_host'] ?? '') && !empty($settings['mail_username'] ?? ''));
-        $siteUrl        = url('/');
-        $sslEnabled     = str_starts_with($siteUrl, 'https://');
+        $upcomingEventsCount = Event::where('status', 'published')->where('event_date', '>=', $today)->count();
+        $totalEventsCount = Event::count();
+        $workshopRsvpTotal = ContactInquiry::where('subject', 'like', '[Workshop RSVP]%')->count();
+        $abandonedCartCount = CourseCartItem::where('status', 'in_cart')->count();
 
-        $dbDriver = strtoupper(config('database.default', 'sqlite'));
-        $dbHealthy = true;
-        $dbDetail = "{$dbDriver} connection healthy";
-        try {
-            DB::connection()->getPdo();
-        } catch (\Throwable $e) {
-            $dbHealthy = false;
-            $dbDetail = "{$dbDriver} connection failed";
-        }
+        $stats = [
+            'totalStudents' => $totalStudents,
+            'activeStudents' => $activeStudents,
+            'inactiveStudents' => $inactiveStudents,
+            'newStudentsPeriod' => $newStudentsPeriod,
+            'studentsTrend' => $this->trendPercent($newStudentsPeriod, $newStudentsPrev),
 
-        $siteHealth = [
-            ['label' => 'SSL / HTTPS',          'status' => $sslEnabled     ? 'good' : 'warning', 'detail' => $sslEnabled     ? 'HTTPS is active'          : 'Site is served over HTTP'],
-            ['label' => 'SMTP Email',            'status' => $smtpConfigured ? 'good' : 'warning', 'detail' => $smtpConfigured ? 'SMTP is configured'        : 'SMTP not configured yet'],
-            ['label' => 'PHP Version',           'status' => version_compare(PHP_VERSION, '8.1', '>=') ? 'good' : 'error', 'detail' => 'PHP ' . PHP_VERSION],
-            ['label' => 'Database Connection',   'status' => $dbHealthy ? 'good' : 'error', 'detail' => $dbDetail],
-            ['label' => 'Page SEO Coverage',     'status' => $stats['pagesMissingMeta'] === 0 ? 'good' : 'warning', 'detail' => $stats['pagesMissingMeta'] === 0 ? 'All pages have meta tags' : "{$stats['pagesMissingMeta']} page(s) missing meta"],
-            ['label' => 'Login Brute Force',     'status' => $stats['failedLoginsToday'] > 10 ? 'warning' : 'good', 'detail' => "{$stats['failedLoginsToday']} failed attempt(s) today"],
-            ['label' => 'IP Firewall',           'status' => 'good',    'detail' => "{$stats['blockedIps']} IP(s) currently blocked"],
-            ['label' => 'App Environment',       'status' => app()->environment('production') ? 'good' : 'warning', 'detail' => 'ENV: ' . app()->environment()],
-            ['label' => 'Cache Driver',          'status' => 'good',    'detail' => 'Driver: ' . config('cache.default')],
-            ['label' => 'Scheduled Maintenance', 'status' => ($settings['maintenance_mode'] ?? '0') === '1' ? 'error' : 'good', 'detail' => ($settings['maintenance_mode'] ?? '0') === '1' ? 'Site is in maintenance mode' : 'Site is live'],
-            ['label' => 'Debug Mode',            'status' => config('app.debug') ? 'error' : 'good', 'detail' => config('app.debug') ? 'APP_DEBUG=true — disable in production!' : 'Debug mode is off'],
-            ['label' => 'Session Encryption',   'status' => config('session.encrypt') ? 'good' : 'warning', 'detail' => config('session.encrypt') ? 'Sessions are encrypted' : 'SESSION_ENCRYPT=false — enable in production'],
+            'totalCourses' => $totalCourses,
+            'publishedCourses' => $publishedCourses,
+            'draftCourses' => $draftCourses,
+            'totalInstructors' => $totalInstructors,
+            'pendingSubmissions' => $pendingSubmissions,
+
+            'totalEnrollments' => $totalEnrollments,
+            'activeEnrollments' => $activeEnrollments,
+            'completedCourses' => $completedCoursesCount,
+            'newEnrollmentsPeriod' => $newEnrollmentsPeriod,
+            'enrollmentsTrend' => $this->trendPercent($newEnrollmentsPeriod, $newEnrollmentsPrev),
+            'avgCompletion' => $avgCompletion,
+
+            'issuedCertificates' => $issuedCertificates,
+            'pendingCertificates' => $pendingCertificates,
+
+            'paymentCurrency' => $paymentCurrency,
+            'totalRevenue' => $totalRevenue,
+            'periodRevenue' => $periodRevenue,
+            'revenueTrend' => $this->trendPercent($periodRevenue, $prevPeriodRevenue),
+            'successfulPayments' => $successfulPayments,
+            'pendingPayments' => $pendingPayments,
+            'abandonedCartCount' => $abandonedCartCount,
+
+            'totalInquiries' => $totalInquiries,
+            'pendingInquiries' => $pendingInquiries,
+            'newInquiriesPeriod' => $newInquiriesPeriod,
+            'inquiriesTrend' => $this->trendPercent($newInquiriesPeriod, $newInquiriesPrev),
+
+            'upcomingEvents' => $upcomingEventsCount,
+            'totalEvents' => $totalEventsCount,
+            'workshopRsvpTotal' => $workshopRsvpTotal,
+
+            'pagesCount' => Page::whereNull('deleted_at')->where('status', 'published')->count(),
+            'postsCount' => BlogPost::where('status', 'published')->count(),
+            'failedLogins' => LoginAttempt::whereIn('status', ['failed', 'locked'])
+                ->whereBetween('created_at', [$startDate, $endDate])
+                ->count(),
+            'blockedIpsCount' => BlockedIp::count(),
         ];
 
-        // Health score calculation
-        $goodCount   = collect($siteHealth)->where('status', 'good')->count();
-        $totalChecks = count($siteHealth);
-        $healthScore = round(($goodCount / $totalChecks) * 100);
-        $stats['healthScore'] = $healthScore;
+        // Time-series trend buckets (daily for <= 92 days, monthly beyond)
+        $timeSeries = $this->buildTimeSeries($startDate, $endDate);
 
-        // Recent activity (last 5 updated events + pages combined)
-        $recentActivity = collect();
+        // Payment Status Distribution (real DB aggregate)
+        $paymentDistribution = Payment::selectRaw('status, COUNT(*) as count, COALESCE(SUM(amount), 0) as total_amount')
+            ->groupBy('status')
+            ->get()
+            ->map(fn ($row) => [
+                'status' => $row->status,
+                'count' => (int) $row->count,
+                'amount' => round((float) $row->total_amount, 2),
+            ])
+            ->values();
 
-        $recentEvents = Event::orderBy('updated_at', 'desc')->take(3)->get(['id', 'title', 'updated_at', 'status']);
-        foreach ($recentEvents as $e) {
-            $recentActivity->push(['type' => 'event', 'title' => $e->title, 'time' => $e->updated_at, 'status' => $e->status, 'link' => '/admin/events/' . $e->id . '/edit']);
-        }
+        // Course Popularity & Completion Rates
+        $coursePopularity = Course::withCount([
+            'enrollments',
+            'enrollments as completed_enrollments_count' => fn ($q) => $q->where('status', 'completed'),
+        ])
+            ->withAvg('enrollments as avg_progress', 'progress_percent')
+            ->orderByDesc('enrollments_count')
+            ->orderBy('title')
+            ->take(6)
+            ->get(['id', 'title', 'category', 'status'])
+            ->map(fn ($c) => [
+                'route_key' => $c->route_key,
+                'title' => $c->title,
+                'category' => $c->category ?: 'General',
+                'status' => $c->status,
+                'enrollments' => (int) $c->enrollments_count,
+                'completed' => (int) $c->completed_enrollments_count,
+                'avg_progress' => round((float) ($c->avg_progress ?? 0), 1),
+            ])
+            ->values();
 
-        $recentPages = Page::whereNull('deleted_at')->orderBy('updated_at', 'desc')->take(3)->get(['id', 'title', 'updated_at', 'slug']);
-        foreach ($recentPages as $p) {
-            $recentActivity->push(['type' => 'page', 'title' => $p->title, 'time' => $p->updated_at, 'status' => 'published', 'link' => '/admin/pages/' . $p->id . '/edit']);
-        }
+        // Event Registration Stats
+        $rsvpCounts = ContactInquiry::where('subject', 'like', '[Workshop RSVP]%')
+            ->pluck('subject')
+            ->countBy(fn ($sub) => trim(Str::after((string) $sub, '[Workshop RSVP]')))
+            ->all();
 
-        $recentActivity = $recentActivity->sortByDesc('time')->take(5)->values();
+        $siteName = Setting::siteName();
+        $upcomingEventsList = Event::where('status', 'published')
+            ->where('event_date', '>=', $today)
+            ->orderBy('event_date')
+            ->take(5)
+            ->get(['id', 'title', 'event_type', 'mode', 'event_date', 'event_time', 'capacity', 'is_featured'])
+            ->map(fn ($e) => [
+                'route_key' => $e->route_key,
+                'title' => str_ireplace('{site_name}', $siteName, (string) $e->title),
+                'event_type' => $e->event_type,
+                'mode' => $e->mode,
+                'event_date' => $e->event_date instanceof \DateTimeInterface ? $e->event_date->format('Y-m-d') : (string) $e->event_date,
+                'event_time' => $e->event_time,
+                'capacity' => $e->capacity,
+                'rsvps' => (int) ($rsvpCounts[$e->title] ?? 0),
+                'is_featured' => (bool) $e->is_featured,
+                'link' => '/admin/events/' . $e->route_key . '/edit',
+            ])
+            ->values();
+
+        // Recent Activity Feeds (all with safe route_key links)
+        $recentStudents = User::where('is_admin', false)
+            ->orderByDesc('created_at')
+            ->take(6)
+            ->get(['id', 'name', 'email', 'cohort', 'created_at', 'email_verified_at'])
+            ->map(fn ($u) => [
+                'route_key' => $u->route_key,
+                'name' => $u->name,
+                'email' => $u->email,
+                'cohort' => $u->cohort ?: 'Unassigned',
+                'verified' => $u->email_verified_at !== null,
+                'time' => $u->created_at,
+                'link' => '/admin/lms/students/' . $u->route_key,
+            ])
+            ->values();
+
+        $recentEnrollments = Enrollment::with(['user:id,name,email', 'course:id,title'])
+            ->orderByDesc('created_at')
+            ->take(6)
+            ->get()
+            ->map(fn ($en) => [
+                'route_key' => $en->route_key,
+                'student_name' => $en->user?->name ?? 'Student',
+                'student_link' => $en->user ? '/admin/lms/students/' . $en->user->route_key : '/admin/lms/students',
+                'course_title' => $en->course?->title ?? 'Course',
+                'progress_percent' => (int) $en->progress_percent,
+                'status' => $en->status,
+                'time' => $en->created_at,
+            ])
+            ->values();
+
+        $recentPayments = Payment::with(['user:id,name,email', 'course:id,title'])
+            ->orderByDesc('created_at')
+            ->take(6)
+            ->get()
+            ->map(fn ($p) => [
+                'route_key' => $p->route_key,
+                'receipt_number' => $p->receipt_number,
+                'student_name' => $p->user?->name ?? 'Student',
+                'course_title' => $p->course?->title ?? 'Course',
+                'amount' => (float) $p->amount,
+                'currency' => $p->currency,
+                'gateway' => $p->gateway,
+                'status' => $p->status,
+                'time' => $p->paid_at ?? $p->created_at,
+                'link' => '/admin/lms/payments',
+            ])
+            ->values();
+
+        $recentInquiries = ContactInquiry::orderByDesc('created_at')
+            ->take(6)
+            ->get(['id', 'name', 'email', 'subject', 'status', 'created_at'])
+            ->map(fn ($i) => [
+                'route_key' => $i->route_key,
+                'name' => $i->name,
+                'email' => $i->email,
+                'subject' => $i->subject,
+                'status' => $i->status,
+                'time' => $i->created_at,
+                'link' => '/admin/inquiries',
+            ])
+            ->values();
+
+        $recentAdminLogs = AdminAuditLog::orderByDesc('created_at')
+            ->take(6)
+            ->get(['id', 'action', 'admin_name', 'summary', 'ip_address', 'created_at'])
+            ->map(fn ($log) => [
+                'id' => $log->id,
+                'action' => $log->action,
+                'admin_name' => $log->admin_name ?: 'System',
+                'summary' => $log->summary,
+                'ip_address' => $log->ip_address,
+                'time' => $log->created_at,
+            ])
+            ->values();
 
         return Inertia::render('Admin/Dashboard', [
-            'stats'          => $stats,
-            'siteHealth'     => $siteHealth,
+            'stats' => $stats,
+            'filters' => [
+                'range' => $rangeKey,
+                'start_date' => $startDate->toDateString(),
+                'end_date' => $endDate->toDateString(),
+            ],
+            'analytics' => [
+                'timeSeries' => $timeSeries,
+                'paymentDistribution' => $paymentDistribution,
+                'coursePopularity' => $coursePopularity,
+            ],
+            'recentStudents' => $recentStudents,
+            'recentEnrollments' => $recentEnrollments,
+            'recentPayments' => $recentPayments,
             'recentInquiries' => $recentInquiries,
-            'upcomingEvents'  => $upcomingEventsList,
-            'recentActivity'  => $recentActivity,
-            'smtpConfigured'  => $smtpConfigured,
+            'upcomingEventsList' => $upcomingEventsList,
+            'recentAdminLogs' => $recentAdminLogs,
         ]);
+    }
+
+    /**
+     * Resolve and validate dashboard date window & comparison period.
+     *
+     * @return array{0: string, 1: Carbon, 2: Carbon, 3: Carbon, 4: Carbon}
+     */
+    private function resolveDateWindow(Request $request): array
+    {
+        $range = trim((string) $request->input('range', '30d'));
+        $now = now()->endOfDay();
+
+        if ($range === 'custom') {
+            try {
+                $rawStart = $request->input('start_date');
+                $rawEnd = $request->input('end_date');
+                if ($rawStart && $rawEnd) {
+                    $start = Carbon::parse($rawStart)->startOfDay();
+                    $end = Carbon::parse($rawEnd)->endOfDay();
+                    if ($start->gt($end)) {
+                        [$start, $end] = [$end->copy()->startOfDay(), $start->copy()->endOfDay()];
+                    }
+                    $days = max(1, (int) $start->diffInDays($end) + 1);
+                    if ($days > 366) {
+                        $start = $end->copy()->subDays(365)->startOfDay();
+                        $days = 366;
+                    }
+                    $prevEnd = $start->copy()->subSecond();
+                    $prevStart = $prevEnd->copy()->subDays($days - 1)->startOfDay();
+
+                    return ['custom', $start, $end, $prevStart, $prevEnd];
+                }
+            } catch (\Throwable) {
+                // Fall back to 30d cleanly on malformed dates
+            }
+            $range = '30d';
+        }
+
+        return match ($range) {
+            'today' => [
+                'today',
+                now()->startOfDay(),
+                $now,
+                now()->subDay()->startOfDay(),
+                now()->subDay()->endOfDay(),
+            ],
+            '7d' => [
+                '7d',
+                now()->subDays(6)->startOfDay(),
+                $now,
+                now()->subDays(13)->startOfDay(),
+                now()->subDays(7)->endOfDay(),
+            ],
+            '90d' => [
+                '90d',
+                now()->subDays(89)->startOfDay(),
+                $now,
+                now()->subDays(179)->startOfDay(),
+                now()->subDays(90)->endOfDay(),
+            ],
+            'year' => [
+                'year',
+                now()->startOfYear(),
+                $now,
+                now()->subYear()->startOfYear(),
+                now()->subYear()->endOfDay(),
+            ],
+            default => [
+                '30d',
+                now()->subDays(29)->startOfDay(),
+                $now,
+                now()->subDays(59)->startOfDay(),
+                now()->subDays(30)->endOfDay(),
+            ],
+        };
+    }
+
+    private function trendPercent(float|int $current, float|int $previous): ?float
+    {
+        if ((float) $previous <= 0.0) {
+            return (float) $current > 0.0 ? 100.0 : 0.0;
+        }
+
+        return round((($current - $previous) / $previous) * 100, 1);
+    }
+
+    /**
+     * Build database-agnostic daily/monthly time series using bounded range queries.
+     */
+    private function buildTimeSeries(Carbon $startDate, Carbon $endDate): array
+    {
+        $totalDays = max(1, (int) $startDate->diffInDays($endDate) + 1);
+        $useMonthly = $totalDays > 95;
+        $bucketFormat = $useMonthly ? 'Y-m' : 'Y-m-d';
+        $labelFormat = $useMonthly ? 'M Y' : ($totalDays > 35 ? 'M j' : 'M j');
+
+        $buckets = [];
+        $period = CarbonPeriod::create(
+            $useMonthly ? $startDate->copy()->startOfMonth() : $startDate->copy()->startOfDay(),
+            $useMonthly ? '1 month' : '1 day',
+            $useMonthly ? $endDate->copy()->startOfMonth() : $endDate->copy()->startOfDay()
+        );
+
+        foreach ($period as $dt) {
+            $key = $dt->format($bucketFormat);
+            $buckets[$key] = [
+                'key' => $key,
+                'label' => $dt->format($labelFormat),
+                'registrations' => 0,
+                'enrollments' => 0,
+                'inquiries' => 0,
+                'revenue' => 0.0,
+            ];
+        }
+
+        User::where('is_admin', false)
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->get(['created_at'])
+            ->each(function ($row) use (&$buckets, $bucketFormat) {
+                $k = $row->created_at?->format($bucketFormat);
+                if ($k && isset($buckets[$k])) {
+                    $buckets[$k]['registrations']++;
+                }
+            });
+
+        Enrollment::whereBetween('created_at', [$startDate, $endDate])
+            ->get(['created_at'])
+            ->each(function ($row) use (&$buckets, $bucketFormat) {
+                $k = $row->created_at?->format($bucketFormat);
+                if ($k && isset($buckets[$k])) {
+                    $buckets[$k]['enrollments']++;
+                }
+            });
+
+        ContactInquiry::whereBetween('created_at', [$startDate, $endDate])
+            ->get(['created_at'])
+            ->each(function ($row) use (&$buckets, $bucketFormat) {
+                $k = $row->created_at?->format($bucketFormat);
+                if ($k && isset($buckets[$k])) {
+                    $buckets[$k]['inquiries']++;
+                }
+            });
+
+        Payment::where('status', 'paid')
+            ->whereBetween(DB::raw('COALESCE(paid_at, created_at)'), [$startDate, $endDate])
+            ->get(['amount', 'paid_at', 'created_at'])
+            ->each(function ($row) use (&$buckets, $bucketFormat) {
+                $ts = $row->paid_at ?? $row->created_at;
+                $k = $ts?->format($bucketFormat);
+                if ($k && isset($buckets[$k])) {
+                    $buckets[$k]['revenue'] = round($buckets[$k]['revenue'] + (float) $row->amount, 2);
+                }
+            });
+
+        return array_values($buckets);
     }
 }

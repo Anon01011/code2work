@@ -45,4 +45,39 @@ class MobileOtpAuthController extends Controller
 
         return redirect()->intended(route('student.dashboard', absolute: false));
     }
+
+    public function requestEmailOtp(Request $request, MobileOtpService $otpService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'website' => ['nullable', 'string'],
+        ]);
+
+        $otpService->requestEmailOtp($request, $validated['email']);
+
+        return back()->with('status', 'If a student account is registered with that email address, a 6-digit login OTP has been sent.');
+    }
+
+    public function verifyEmailOtp(
+        Request $request,
+        MobileOtpService $otpService,
+        CartTrackingService $cartService
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'otp' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'remember' => ['nullable', 'boolean'],
+            'website' => ['nullable', 'string'],
+        ], [
+            'otp.regex' => 'Enter the 6-digit numeric verification code.',
+        ]);
+
+        $student = $otpService->verifyEmailOtp($request, $validated['email'], $validated['otp']);
+
+        Auth::login($student, $request->boolean('remember'));
+        $request->session()->regenerate();
+        $cartService->flushPendingGuestCart($request, $student);
+
+        return redirect()->intended(route('student.dashboard', absolute: false));
+    }
 }

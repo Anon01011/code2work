@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Setting;
+use App\Services\AdminAuditService;
 use App\Services\CartTrackingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,8 +59,21 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $wasAdmin = (bool) $request->user()?->is_admin;
+        $actor = $request->user();
+        $wasAdmin = (bool) $actor?->is_admin;
         $sessionSecretToken = $request->hasSession() ? (string) $request->session()->get('c2w_admin_secret_auth', '') : '';
+
+        if ($wasAdmin && $actor) {
+            AdminAuditService::log(
+                'auth.logout',
+                'Administrator signed out of portal.',
+                'user',
+                $actor->route_key,
+                $actor->email,
+                [],
+                $actor
+            );
+        }
 
         Auth::guard('web')->logout();
 

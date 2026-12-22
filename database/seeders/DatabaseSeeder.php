@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Menu;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\LegalPages;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -139,6 +140,13 @@ class DatabaseSeeder extends Seeder
             'max_login_attempts' => '5',
             'lockout_duration_minutes' => '15',
             'enable_honeypot_bot_trap' => '1',
+            'enable_mobile_otp_login' => '0',
+            'enable_email_otp_login' => '0',
+            'require_email_verification' => '0',
+            'enable_terms_page' => '1',
+            'enable_privacy_page' => '1',
+            'enable_refund_page' => '1',
+            'enable_cookie_page' => '1',
             // SMTP Settings (consistent smtp_* keys)
             'smtp_host' => 'sandbox.smtp.mailtrap.io',
             'smtp_port' => '2525',
@@ -156,7 +164,7 @@ class DatabaseSeeder extends Seeder
             'razorpay_webhook_secret' => '',
             'offline_payment_enabled' => '1',
             'offline_payment_title' => 'Offline Bank Transfer / UPI Verification',
-            'offline_payment_instructions' => "Transfer your cohort tuition via NEFT/IMPS or UPI:\n• Bank: HDFC Bank — CODE2WORK Education Pvt Ltd\n• Account No: 50200084719201 | IFSC: HDFC0000498\n• UPI ID: admissions@code2work.io\nEnter the UTR/Reference number below and upload a screenshot so our admissions team can verify and activate your course.",
+            'offline_payment_instructions' => "Transfer your cohort tuition via NEFT/IMPS or UPI:\n• Bank: HDFC Bank — {site_name} Education Pvt Ltd\n• Account No: 50200084719201 | IFSC: HDFC0000498\n• UPI ID: admissions@code2work.io\nEnter the UTR/Reference number below and upload a screenshot so our admissions team can verify and activate your course.",
             'offline_require_proof' => '0',
         ];
 
@@ -170,6 +178,7 @@ class DatabaseSeeder extends Seeder
         cache()->forget('global_menus');
         cache()->forget('maintenance_mode_flag');
         cache()->forget('security_auth_settings');
+        LegalPages::forgetCache();
 
         // ─── 4. Seed All CODE2WORK Pages, Courses, Materials, Blog & Student Data ──
         $this->call([

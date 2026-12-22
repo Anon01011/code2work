@@ -18,16 +18,18 @@ class MobileOtpMail extends Mailable
         public string $otpCode,
         public int $expiryMinutes,
         public string $ipAddress,
-        public array $brand = []
+        public array $brand = [],
+        public string $otpMethod = 'mobile'
     ) {
     }
 
     public function envelope(): Envelope
     {
         $brandName = $this->brand['brandName'] ?? \App\Models\Setting::siteName();
+        $modeLabel = $this->otpMethod === 'email' ? 'Email Login' : 'Login Verification';
 
         return new Envelope(
-            subject: "{$brandName} Login Verification Code (OTP)",
+            subject: "{$brandName} {$modeLabel} Code (OTP)",
         );
     }
 

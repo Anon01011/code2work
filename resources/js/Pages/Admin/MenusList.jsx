@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import { GripVertical, ChevronDown, ArrowUp, ArrowDown, Plus, Trash2 } from 'lucide-react';
 
@@ -14,7 +15,7 @@ export default function MenusList({ menus }) {
 
     const activeMenu = menus[selectedMenuIndex];
 
-    const { data, setData, put, processing, errors } = useForm({
+    const { data, setData, put, processing, errors, isDirty } = useForm({
         items: activeMenu?.items || [],
     });
 
@@ -118,12 +119,14 @@ export default function MenusList({ menus }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        put(`/admin/menus/${activeMenu.id}`);
+        put(`/admin/menus/${activeMenu.route_key}`);
     };
 
     return (
         <AdminLayout>
             <Head title={pageTitle('Menu Manager', settings)} />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" isDirty={isDirty} />
 
             <div className="admin-header">
                 <div>

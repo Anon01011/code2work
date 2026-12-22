@@ -124,7 +124,7 @@ export default function Courses({
 
                                 <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
                                     <Link
-                                        href={`/student/courses/${en.course_id}`}
+                                        href={`/student/courses/${en.course_route_key || en.course?.route_key}`}
                                         style={{
                                             flex: 1, padding: '0.68rem 1rem', borderRadius: '8px', border: 'none',
                                             background: 'var(--btn-primary-bg, var(--accent-gold))',
@@ -141,7 +141,7 @@ export default function Courses({
                                     </Link>
                                     {en.certificate_id && (
                                         <Link
-                                            href={`/student/certificates/${en.certificate_id}`}
+                                            href={`/student/certificates/${en.certificate_route_key}`}
                                             style={{
                                                 padding: '0.68rem 0.9rem', borderRadius: '8px',
                                                 border: '1px solid rgba(16,185,129,0.35)', background: 'rgba(16,185,129,0.12)',
@@ -199,7 +199,7 @@ export default function Courses({
                                     ) : effectivePrice > 0 && gatewayCheckoutEnabled ? (
                                         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                                             <Link
-                                                href={`/student/courses/${c.id}/checkout`}
+                                                href={`/student/courses/${c.route_key}/checkout`}
                                                 style={{
                                                     flex: 1, padding: '0.68rem 1rem', borderRadius: '8px', border: 'none',
                                                     background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)',
@@ -211,7 +211,7 @@ export default function Courses({
                                             </Link>
                                             <button
                                                 type="button"
-                                                onClick={() => handleAddToCart(c.id)}
+                                                onClick={() => handleAddToCart(c.route_key)}
                                                 style={{
                                                     padding: '0.68rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)',
                                                     background: 'var(--bg-secondary)', color: 'var(--text-primary)',
@@ -226,7 +226,7 @@ export default function Courses({
                                         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                                             <button
                                                 type="button"
-                                                onClick={() => handleEnroll(c.id)}
+                                                onClick={() => handleEnroll(c.route_key)}
                                                 style={{
                                                     flex: 1, padding: '0.65rem 1rem', borderRadius: '8px', border: 'none',
                                                     background: 'var(--btn-primary-bg, var(--accent-gold))', color: 'var(--btn-primary-text, #fff)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
@@ -237,7 +237,7 @@ export default function Courses({
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => handleAddToCart(c.id)}
+                                                onClick={() => handleAddToCart(c.route_key)}
                                                 style={{
                                                     padding: '0.65rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-color)',
                                                     background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
@@ -250,7 +250,7 @@ export default function Courses({
                                     ) : (
                                         <button
                                             type="button"
-                                            onClick={() => handleAddToCart(c.id)}
+                                            onClick={() => handleAddToCart(c.route_key)}
                                             style={{
                                                 marginTop: '0.5rem', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)',
                                                 background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',

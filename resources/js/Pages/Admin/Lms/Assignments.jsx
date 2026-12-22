@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import { safeHttpUrl } from '@/utils/safeUrl';
 import { BookOpen, ClipboardCheck, Download, Edit3, ExternalLink, FolderGit2, Link2, Plus, Trash2, Upload } from 'lucide-react';
@@ -11,7 +12,7 @@ const ASSIGNMENT_MODES = [
     { key: 'downloadable', label: 'Downloadable Brief', icon: Download },
 ];
 
-export default function Assignments({ assignments = [], submissions = [], projects = [], courses = [], selectedCourseId = null }) {
+export default function Assignments({ assignments = [], submissions = [], projects = [], courses = [], selectedCourseId = null, selectedCourseKey = null }) {
     const { settings } = usePage().props;
     const [tab, setTab] = useState('assignments'); // assignments | submissions | projects
     const [editingId, setEditingId] = useState(null);
@@ -20,8 +21,10 @@ export default function Assignments({ assignments = [], submissions = [], projec
     const [errors, setErrors] = useState({});
     const [gradeDrafts, setGradeDrafts] = useState({});
     const [projectDrafts, setProjectDrafts] = useState({});
+    const [isDirty, setIsDirty] = useState(false);
 
     const defaultCourseId = selectedCourseId || courses[0]?.id || '';
+    const resolvedCourseKey = selectedCourseKey || courses.find(c => c.id === selectedCourseId)?.route_key || '';
 
     const [formData, setFormData] = useState({
         course_id: defaultCourseId,
@@ -36,12 +39,16 @@ export default function Assignments({ assignments = [], submissions = [], projec
         max_score: 100,
     });
 
-    const setField = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
+    const setField = (key, val) => {
+        setIsDirty(true);
+        setFormData(prev => ({ ...prev, [key]: val }));
+    };
 
     const startEdit = (a) => {
-        setEditingId(a.id);
+        setEditingId(a.route_key);
+        setIsDirty(false);
         setErrors({});
-        setExistingFileInfo(a.has_file ? { id: a.id, name: a.file_name, size: a.file_size } : null);
+        setExistingFileInfo(a.has_file ? { route_key: a.route_key, name: a.file_name, size: a.file_size } : null);
         setFormData({
             course_id: a.course_id || defaultCourseId,
             title: a.title || '',
@@ -58,6 +65,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
 
     const resetForm = () => {
         setEditingId(null);
+        setIsDirty(false);
         setExistingFileInfo(null);
         setErrors({});
         setFormData({
@@ -96,7 +104,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
 
     const handleGradeSubmission = (sub) => {
         const draft = gradeDrafts[sub.id] || {};
-        router.patch(`/admin/lms/submissions/${sub.id}/grade`, {
+        router.patch(`/admin/lms/submissions/${sub.route_key}/grade`, {
             score: draft.score ?? sub.score ?? sub.assignment?.max_score ?? 100,
             feedback: draft.feedback ?? sub.feedback ?? '',
         }, { preserveScroll: true });
@@ -104,7 +112,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
 
     const handleReviewProject = (proj) => {
         const draft = projectDrafts[proj.id] || {};
-        router.patch(`/admin/lms/projects/${proj.id}/review`, {
+        router.patch(`/admin/lms/projects/${proj.route_key}/review`, {
             status: draft.status ?? proj.status,
             progress_percent: draft.progress_percent ?? proj.progress_percent,
             mentor_feedback: draft.mentor_feedback ?? proj.mentor_feedback ?? '',
@@ -122,6 +130,12 @@ export default function Assignments({ assignments = [], submissions = [], projec
         <AdminLayout>
             <Head title={pageTitle('Assignments & Grading — Admin', settings)} />
 
+            <AdminBackButton
+                href={resolvedCourseKey ? `/admin/lms/courses/${resolvedCourseKey}` : '/admin'}
+                label={resolvedCourseKey ? 'Back to Course Hub' : 'Back to Dashboard'}
+                isDirty={isDirty || Object.keys(gradeDrafts).length > 0 || Object.keys(projectDrafts).length > 0}
+            />
+
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
                     <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: 0 }}>Assignments, Submissions &amp; Projects</h1>
@@ -130,8 +144,10 @@ export default function Assignments({ assignments = [], submissions = [], projec
                     </p>
                     {selectedCourseId && (
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.65rem', padding: '0.45rem 0.85rem', borderRadius: '8px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', fontSize: '0.8rem', fontWeight: 700 }}>
-                            <span>Showing assignments for: {courses.find(c => c.id === selectedCourseId)?.title || `Course #${selectedCourseId}`}</span>
-                            <Link href={`/admin/lms/courses/${selectedCourseId}`} style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Course Hub</Link>
+                            <span>Showing assignments for: {courses.find(c => c.id === selectedCourseId)?.title || `Course`}</span>
+                            {resolvedCourseKey && (
+                                <Link href={`/admin/lms/courses/${resolvedCourseKey}`} style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Course Hub</Link>
+                            )}
                             <Link href="/admin/lms/assignments" style={{ color: 'var(--text-secondary)', textDecoration: 'underline' }}>Show All</Link>
                         </div>
                     )}
@@ -252,7 +268,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                     {existingFileInfo && (
                                         <div style={{ marginTop: '0.45rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--accent-gold)' }}>
                                             <span>Current: <strong>{existingFileInfo.name}</strong> {existingFileInfo.size ? `(${formatBytes(existingFileInfo.size)})` : ''}</span>
-                                            <a href={`/admin/lms/assignments/${existingFileInfo.id}/download`} style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>Download</a>
+                                            <a href={`/admin/lms/assignments/${existingFileInfo.route_key}/download`} style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>Download</a>
                                         </div>
                                     )}
                                     {errors.file && <div style={{ color: 'var(--error)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.file}</div>}
@@ -303,13 +319,13 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                     </div>
                                     <div style={{ display: 'flex', gap: '0.4rem' }}>
                                         <button type="button" onClick={() => startEdit(a)} className="btn btn-secondary btn-small"><Edit3 size={13} /> Edit</button>
-                                        <button type="button" onClick={() => confirm(`Delete "${a.title}"?`) && router.delete(`/admin/lms/assignments/${a.id}`, { preserveScroll: true })} className="btn btn-danger btn-small"><Trash2 size={13} /></button>
+                                        <button type="button" onClick={() => confirm(`Delete "${a.title}"?`) && router.delete(`/admin/lms/assignments/${a.route_key}`, { preserveScroll: true })} className="btn btn-danger btn-small"><Trash2 size={13} /></button>
                                     </div>
                                 </div>
                                 <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.65rem 0 0' }}>{a.description}</p>
                                 {a.delivery_mode === 'downloadable' && a.has_file && (
                                     <div style={{ marginTop: '0.65rem' }}>
-                                        <a href={`/admin/lms/assignments/${a.id}/download`} style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}>
+                                        <a href={`/admin/lms/assignments/${a.route_key}/download`} style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}>
                                             <Download size={13} /> {a.file_name} {a.file_size ? `(${formatBytes(a.file_size)})` : ''}
                                         </a>
                                     </div>
@@ -350,7 +366,7 @@ export default function Assignments({ assignments = [], submissions = [], projec
                                             </a>
                                         )}
                                         {sub.has_file && (
-                                            <a href={`/admin/lms/submissions/${sub.id}/download`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                            <a href={`/admin/lms/submissions/${sub.route_key}/download`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                                 <Download size={13} /> {sub.submission_file_name}
                                             </a>
                                         )}

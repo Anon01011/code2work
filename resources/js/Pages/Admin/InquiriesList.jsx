@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { Mail, Trash2, Inbox, Search, User, Clock, ArrowLeft, Phone, GraduationCap, ArrowRight } from 'lucide-react';
 
 export default function InquiriesList({ inquiries = [], existingStudentsByEmail = {} }) {
@@ -25,7 +26,7 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
         const inquiry = inquiries.find(i => i.id === id);
 
         if (inquiry && inquiry.status === 'unread') {
-            router.patch(`/admin/inquiries/${id}/read`, {}, { preserveScroll: true });
+            router.patch(`/admin/inquiries/${inquiry.route_key}/read`, {}, { preserveScroll: true });
         }
 
         setShowMobileDetails(true);
@@ -33,8 +34,10 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
 
     const handleDelete = (id, e) => {
         e.stopPropagation();
+        const inquiry = inquiries.find(i => i.id === id);
+        if (!inquiry) return;
         if (confirm('Are you sure you want to delete this inquiry?')) {
-            router.delete(`/admin/inquiries/${id}`, {
+            router.delete(`/admin/inquiries/${inquiry.route_key}`, {
                 onSuccess: () => {
                     if (selectedId === id) {
                         setSelectedId(null);
@@ -50,6 +53,8 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
     return (
         <AdminLayout>
             <Head title="Contact Inquiries Inbox" />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" />
 
             <div className="admin-header" style={{ marginBottom: '1.25rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -240,7 +245,7 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
                                             if (activeInquiry.converted_user_id) {
                                                 return (
                                                     <Link
-                                                        href={`/admin/lms/students/${activeInquiry.converted_user_id}`}
+                                                        href={`/admin/lms/students/${activeInquiry.converted_user_route_key}`}
                                                         className="btn btn-primary btn-small"
                                                         style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
                                                     >
@@ -252,8 +257,8 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
                                             return (
                                                 <Link
                                                     href={existingStudent
-                                                        ? `/admin/lms/students/${existingStudent.id}?inquiry_id=${activeInquiry.id}`
-                                                        : `/admin/lms/students/create?inquiry_id=${activeInquiry.id}`}
+                                                        ? `/admin/lms/students/${existingStudent.route_key}?inquiry_id=${activeInquiry.route_key}`
+                                                        : `/admin/lms/students/create?inquiry_id=${activeInquiry.route_key}`}
                                                     className="btn btn-primary btn-small"
                                                     style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
                                                 >
@@ -390,7 +395,7 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
                             <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                                 {activeInquiry.converted_user_id ? (
                                     <Link
-                                        href={`/admin/lms/students/${activeInquiry.converted_user_id}`}
+                                        href={`/admin/lms/students/${activeInquiry.converted_user_route_key}`}
                                         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.7rem', borderRadius: '8px', background: '#10b981', color: '#fff', fontSize: '0.85rem', fontWeight: 700, textDecoration: 'none' }}
                                     >
                                         <GraduationCap size={15} /> View Enrolled Student &rarr;
@@ -398,8 +403,8 @@ export default function InquiriesList({ inquiries = [], existingStudentsByEmail 
                                 ) : (
                                     <Link
                                         href={existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()]
-                                            ? `/admin/lms/students/${existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()].id}?inquiry_id=${activeInquiry.id}`
-                                            : `/admin/lms/students/create?inquiry_id=${activeInquiry.id}`}
+                                            ? `/admin/lms/students/${existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()].route_key}?inquiry_id=${activeInquiry.route_key}`
+                                            : `/admin/lms/students/create?inquiry_id=${activeInquiry.route_key}`}
                                         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', padding: '0.7rem', borderRadius: '8px', background: 'var(--btn-primary-bg, var(--accent-gold))', color: '#fff', fontSize: '0.85rem', fontWeight: 700, textDecoration: 'none' }}
                                     >
                                         <GraduationCap size={15} /> {existingStudentsByEmail[(activeInquiry.email || '').toLowerCase()] ? 'Assign Enrollment' : 'Proceed to Enroll Student'} &rarr;

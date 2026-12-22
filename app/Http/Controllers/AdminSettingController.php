@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Services\AdminAuditService;
+use App\Support\LegalPages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Config;
@@ -18,7 +20,7 @@ class AdminSettingController extends Controller
         $settings = Setting::pluck('value', 'key')->all();
         // Mask secrets before returning to Settings UI while preserving a configured indicator
         $masked = $settings;
-        foreach (['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret', 'otp_webhook_secret'] as $secretKey) {
+        foreach (['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret', 'otp_webhook_secret', 'admin_login_key'] as $secretKey) {
             if (! empty($settings[$secretKey])) {
                 $masked[$secretKey . '_configured'] = '1';
                 $masked[$secretKey] = '';
@@ -27,6 +29,7 @@ class AdminSettingController extends Controller
 
         return Inertia::render('Admin/Settings', [
             'settingsData' => $masked,
+            'legalPagesSummary' => LegalPages::adminSummary(),
         ]);
     }
 
@@ -113,6 +116,10 @@ class AdminSettingController extends Controller
             'maintenance_mode'          => 'nullable|in:0,1',
             'registration_open'         => 'nullable|in:0,1',
             'allow_student_self_enroll' => 'nullable|in:0,1',
+            'enable_terms_page'         => 'nullable|in:0,1',
+            'enable_privacy_page'       => 'nullable|in:0,1',
+            'enable_refund_page'        => 'nullable|in:0,1',
+            'enable_cookie_page'        => 'nullable|in:0,1',
             'footer_text'               => 'nullable|string|max:500',
             'max_login_attempts'        => 'nullable|integer|between:1,20',
             'lockout_duration_minutes' => 'nullable|integer|between:1,1440',
@@ -130,9 +137,11 @@ class AdminSettingController extends Controller
                     }
                 },
             ],
-            'admin_login_key'           => 'nullable|string|max:100|alpha_dash',
-            'enable_mobile_otp_login'   => 'nullable|in:0,1',
-            'otp_delivery_channel'      => 'nullable|in:email,sms_webhook,email_and_webhook',
+            'admin_login_key'            => 'nullable|string|max:100|alpha_dash',
+            'enable_mobile_otp_login'    => 'nullable|in:0,1',
+            'enable_email_otp_login'     => 'nullable|in:0,1',
+            'require_email_verification' => 'nullable|in:0,1',
+            'otp_delivery_channel'       => 'nullable|in:email,sms_webhook,email_and_webhook',
             'otp_expiry_minutes'        => 'nullable|integer|between:3,30',
             'otp_webhook_url'           => ['nullable', 'url', 'max:500', 'regex:/^https:\/\/[^\s]+$/i'],
             'otp_webhook_secret'        => 'nullable|string|max:255',
@@ -148,6 +157,13 @@ class AdminSettingController extends Controller
             'offline_payment_title'         => 'nullable|string|max:120',
             'offline_payment_instructions'  => 'nullable|string|max:2000',
             'offline_require_proof'         => 'nullable|in:0,1',
+
+            // Explicit secret clear actions
+            'clear_smtp_password'           => 'nullable|in:0,1',
+            'clear_razorpay_key_secret'     => 'nullable|in:0,1',
+            'clear_razorpay_webhook_secret' => 'nullable|in:0,1',
+            'clear_otp_webhook_secret'      => 'nullable|in:0,1',
+            'clear_admin_login_key'         => 'nullable|in:0,1',
         ]);
 
         if (($validated['enable_mobile_otp_login'] ?? '0') === '1') {
@@ -178,11 +194,32 @@ class AdminSettingController extends Controller
         }
 
 
-        $textSettings = collect($validated)->except(['header_logo', 'footer_logo', 'site_favicon'])->all();
+        $clearFlags = [
+            'clear_smtp_password' => 'smtp_password',
+            'clear_razorpay_key_secret' => 'razorpay_key_secret',
+            'clear_razorpay_webhook_secret' => 'razorpay_webhook_secret',
+            'clear_otp_webhook_secret' => 'otp_webhook_secret',
+            'clear_admin_login_key' => 'admin_login_key',
+        ];
+
+        $textSettings = collect($validated)->except(array_merge(
+            ['header_logo', 'footer_logo', 'site_favicon'],
+            array_keys($clearFlags)
+        ))->all();
+
+        $secretKeys = array_values($clearFlags);
+        $clearedSecrets = [];
+
+        foreach ($clearFlags as $flag => $secretKey) {
+            if (($validated[$flag] ?? '0') === '1' && ($textSettings[$secretKey] ?? '') === '') {
+                Setting::updateOrCreate(['key' => $secretKey], ['value' => '']);
+                $clearedSecrets[] = $secretKey;
+            }
+        }
 
         foreach ($textSettings as $key => $value) {
-            // Never save a blank secret/password over an existing one
-            if (in_array($key, ['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret', 'otp_webhook_secret'], true) && ($value === null || $value === '')) {
+            // Never save a blank secret/password over an existing one unless explicitly cleared above
+            if (in_array($key, $secretKeys, true) && ($value === null || $value === '')) {
                 continue;
             }
             if ($key === 'custom_admin_slug') {
@@ -195,8 +232,8 @@ class AdminSettingController extends Controller
         }
 
         // Keep this authenticated admin's browser authorized for post-logout secret-key portal visits
-        if (array_key_exists('admin_login_key', $textSettings)) {
-            $newLoginKey = trim((string) ($textSettings['admin_login_key'] ?? ''));
+        if (array_key_exists('admin_login_key', $textSettings) || in_array('admin_login_key', $clearedSecrets, true)) {
+            $newLoginKey = trim((string) Setting::getValue('admin_login_key', ''));
             if ($newLoginKey !== '') {
                 $hmac = hash_hmac('sha256', $newLoginKey, (string) config('app.key'));
                 cookie()->queue('c2w_admin_secret_auth', $hmac, 60 * 24 * 7, null, null, $request->isSecure(), true, false, 'lax');
@@ -245,6 +282,24 @@ class AdminSettingController extends Controller
         cache()->forget('global_settings');
         cache()->forget('maintenance_mode_flag');
         cache()->forget('security_auth_settings');
+        cache()->forget('admin_dashboard_stats');
+        LegalPages::forgetCache();
+
+        $changedKeys = array_keys($textSettings);
+        foreach (['header_logo', 'footer_logo', 'site_favicon'] as $logoField) {
+            if ($request->hasFile($logoField) || $request->filled($logoField . '_url') || $request->filled($logoField)) {
+                $changedKeys[] = $logoField;
+            }
+        }
+
+        AdminAuditService::log(
+            'settings.updated',
+            'Updated platform configuration settings (' . count($changedKeys) . ' keys).',
+            'setting',
+            null,
+            'Platform Settings',
+            ['updated_keys' => array_values(array_unique($changedKeys)), 'payload' => $textSettings]
+        );
 
         return back()->with('success', 'Settings saved successfully.');
     }

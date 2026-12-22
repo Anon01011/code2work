@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import { pageTitle } from '@/lib/branding';
 import { Award, CheckCircle2, Copy, Edit3, Eye, Plus, Search, Star, Trash2 } from 'lucide-react';
@@ -35,7 +36,7 @@ export default function Certificates({
         if (!confirm(`Delete certificate template "${tpl.name}"? Courses or certificates using it will fall back to the default template.`)) {
             return;
         }
-        router.delete(`/admin/lms/certificates/templates/${tpl.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/certificates/templates/${tpl.route_key}`, { preserveScroll: true });
     };
 
     const templateList = templates?.data || [];
@@ -44,6 +45,8 @@ export default function Certificates({
     return (
         <AdminLayout>
             <Head title={pageTitle('Certificate Templates & Issued Credentials — Admin', settings)} />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
@@ -191,14 +194,14 @@ export default function Certificates({
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)' }}>
-                                    <Link href={`/admin/lms/certificates/templates/${tpl.id}/edit`} className="btn btn-primary btn-small" style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}>
+                                    <Link href={`/admin/lms/certificates/templates/${tpl.route_key}/edit`} className="btn btn-primary btn-small" style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}>
                                         <Edit3 size={13} /> Customize
                                     </Link>
-                                    <Link href={`/admin/lms/certificates/create?clone_id=${tpl.id}`} className="btn btn-secondary btn-small" title="Duplicate Template" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                    <Link href={`/admin/lms/certificates/create?clone_id=${tpl.route_key}`} className="btn btn-secondary btn-small" title="Duplicate Template" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                         <Copy size={13} /> Clone
                                     </Link>
                                     {!tpl.is_default && (
-                                        <button type="button" onClick={() => handleSetDefault(tpl.id)} className="btn btn-secondary btn-small" title="Set as Default" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                        <button type="button" onClick={() => handleSetDefault(tpl.route_key)} className="btn btn-secondary btn-small" title="Set as Default" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                                             <CheckCircle2 size={13} /> Default
                                         </button>
                                     )}
@@ -261,7 +264,7 @@ export default function Certificates({
                                     {issuedCertificates.map(cert => (
                                         <tr key={cert.id}>
                                             <td>
-                                                <Link href={`/admin/lms/students/${cert.user_id}`} style={{ fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none' }}>
+                                                <Link href={`/admin/lms/students/${cert.user_route_key || cert.user?.route_key}`} style={{ fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none' }}>
                                                     {cert.user?.name || 'Student'}
                                                 </Link>
                                                 <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>{cert.user?.email}</div>
@@ -285,14 +288,14 @@ export default function Certificates({
                                             </td>
                                             <td>
                                                 <div className="table-actions">
-                                                    <Link href={`/admin/lms/certificates/${cert.id}/view`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                    <Link href={`/admin/lms/certificates/${cert.route_key}/view`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                                         <Eye size={13} /> View / Print
                                                     </Link>
                                                     <button
                                                         type="button"
                                                         onClick={() => {
                                                             if (confirm(`Revoke certificate ${cert.certificate_code}?`)) {
-                                                                router.delete(`/admin/lms/certificates/${cert.id}`, { preserveScroll: true });
+                                                                router.delete(`/admin/lms/certificates/${cert.route_key}`, { preserveScroll: true });
                                                             }
                                                         }}
                                                         className="btn btn-danger btn-small"

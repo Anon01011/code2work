@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import {
     AlertTriangle, CheckCircle2, Clock, CreditCard, GraduationCap,
@@ -93,7 +94,7 @@ export default function CartCheckouts({
     const handleSaveFollowUp = (e) => {
         e.preventDefault();
         if (!editingItem) return;
-        router.patch(`/admin/lms/cart-checkouts/${editingItem.id}`, {
+        router.patch(`/admin/lms/cart-checkouts/${editingItem.route_key}`, {
             follow_up_status: followUpStatus,
             admin_notes: adminNotes,
         }, {
@@ -104,18 +105,18 @@ export default function CartCheckouts({
 
     const handleConvertEnroll = (item) => {
         if (!confirm(`Enroll ${item.user?.name} into "${item.course?.title}" and mark this cart checkout as Converted?`)) return;
-        router.post(`/admin/lms/cart-checkouts/${item.id}/enroll`, {}, { preserveScroll: true });
+        router.post(`/admin/lms/cart-checkouts/${item.route_key}/enroll`, {}, { preserveScroll: true });
     };
 
     const handleDelete = (item) => {
         if (!confirm(`Delete cart tracking record for ${item.user?.name} — "${item.course?.title}"?`)) return;
-        router.delete(`/admin/lms/cart-checkouts/${item.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/cart-checkouts/${item.route_key}`, { preserveScroll: true });
     };
 
     const handleSendReminderSubmit = (e) => {
         e.preventDefault();
         if (!reminderItem) return;
-        router.post(`/admin/lms/cart-checkouts/${reminderItem.id}/send-reminder`, {
+        router.post(`/admin/lms/cart-checkouts/${reminderItem.route_key}/send-reminder`, {
             custom_note: reminderNote.trim() || null,
         }, {
             preserveScroll: true,
@@ -129,6 +130,12 @@ export default function CartCheckouts({
     return (
         <AdminLayout>
             <Head title={pageTitle('Cart & Abandoned Checkouts — Admin', settings)} />
+
+            <AdminBackButton
+                href="/admin"
+                label="Back to Dashboard"
+                isDirty={Boolean(editingItem || (reminderItem && reminderNote.trim() !== ''))}
+            />
 
             <div className="admin-title-row">
                 <div>
@@ -254,7 +261,7 @@ export default function CartCheckouts({
                                         <td>
                                             <div style={{ fontWeight: 700 }}>
                                                 {item.user ? (
-                                                    <Link href={`/admin/lms/students/${item.user.id}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>
+                                                    <Link href={`/admin/lms/students/${item.user.route_key}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>
                                                         {item.user.name}
                                                     </Link>
                                                 ) : 'Deleted Student'}

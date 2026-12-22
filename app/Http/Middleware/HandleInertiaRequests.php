@@ -6,6 +6,8 @@ use App\Models\CourseCartItem;
 use App\Models\Menu;
 use App\Models\Page;
 use App\Models\Setting;
+use App\Support\LegalPages;
+use App\Support\OpaqueId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
@@ -41,7 +43,8 @@ class HandleInertiaRequests extends Middleware
         'show_youtube_footer', 'show_youtube_contact',
         'show_twitter_footer', 'show_twitter_contact',
         'items_per_page', 'maintenance_mode', 'registration_open', 'allow_student_self_enroll',
-        'enable_mobile_otp_login', 'otp_expiry_minutes',
+        'enable_mobile_otp_login', 'enable_email_otp_login', 'require_email_verification', 'otp_expiry_minutes',
+        'enable_terms_page', 'enable_privacy_page', 'enable_refund_page', 'enable_cookie_page',
         'payment_currency', 'razorpay_enabled', 'razorpay_mode', 'razorpay_key_id',
         'offline_payment_enabled', 'offline_payment_title', 'offline_payment_instructions', 'offline_require_proof',
     ];
@@ -77,6 +80,23 @@ class HandleInertiaRequests extends Middleware
             ->all();
         $publicSettings['site_name'] = trim((string) ($publicSettings['site_name'] ?? '')) ?: 'Application';
 
+        $brandTokens = [
+            '{site_name}',
+            '{contact_email}',
+            '{year}',
+        ];
+        $brandValues = [
+            $publicSettings['site_name'],
+            trim((string) ($publicSettings['contact_email'] ?? '')) ?: 'admissions@example.com',
+            date('Y'),
+        ];
+
+        foreach ($publicSettings as $sKey => $sVal) {
+            if (is_string($sVal) && $sVal !== '') {
+                $publicSettings[$sKey] = str_ireplace($brandTokens, $brandValues, $sVal);
+            }
+        }
+
         $menus = cache()->rememberForever('global_menus', function () {
             if (! Schema::hasTable('menus')) {
                 return [];
@@ -84,6 +104,12 @@ class HandleInertiaRequests extends Middleware
 
             return Menu::pluck('items', 'location')->all();
         });
+
+        foreach ($menus as $loc => $menuItems) {
+            if (is_array($menuItems)) {
+                $menus[$loc] = LegalPages::filterMenuItems($menuItems);
+            }
+        }
 
         $hasPagesTable = Schema::hasTable('pages');
         $user = $request->user();
@@ -105,16 +131,6 @@ class HandleInertiaRequests extends Middleware
             return $p ? ($p->blocks ?: []) : [];
         }) : [];
 
-        $brandTokens = [
-            '{site_name}',
-            '{contact_email}',
-            '{year}',
-        ];
-        $brandValues = [
-            $publicSettings['site_name'],
-            trim((string) ($publicSettings['contact_email'] ?? '')) ?: 'admissions@example.com',
-            date('Y'),
-        ];
         $localizeBlocks = static function (mixed $val) use (&$localizeBlocks, $brandTokens, $brandValues): mixed {
             if (is_string($val)) {
                 return str_ireplace($brandTokens, $brandValues, $val);
@@ -136,7 +152,8 @@ class HandleInertiaRequests extends Middleware
             'cartCount' => $cartCount,
             'settings' => $publicSettings,
             'menus' => $menus,
-            'headerPageId' => $hasPagesTable ? cache()->remember('header_page_id', 3600, function () {
+            'legalPages' => $localizeBlocks(LegalPages::enabledPublicList()),
+            'headerPageId' => $hasPagesTable ? cache()->remember('header_page_route_key', 3600, function () {
                 $p = Page::firstOrCreate(
                     ['slug' => 'header'],
                     [
@@ -146,9 +163,9 @@ class HandleInertiaRequests extends Middleware
                     ]
                 );
 
-                return $p->id;
+                return $p->route_key;
             }) : null,
-            'footerPageId' => $hasPagesTable ? cache()->remember('footer_page_id', 3600, function () {
+            'footerPageId' => $hasPagesTable ? cache()->remember('footer_page_route_key', 3600, function () {
                 $p = Page::firstOrCreate(
                     ['slug' => 'footer'],
                     [
@@ -158,7 +175,7 @@ class HandleInertiaRequests extends Middleware
                     ]
                 );
 
-                return $p->id;
+                return $p->route_key;
             }) : null,
             'headerBlocks' => $localizeBlocks($headerBlocks),
             'headerWrapperStyles' => $hasPagesTable ? cache()->remember('header_wrapper_styles', 300, function () {
@@ -172,6 +189,80 @@ class HandleInertiaRequests extends Middleware
 
                 return $p ? ($p->wrapper_styles ?: []) : [];
             }) : [],
+            'authThemes' => $hasPagesTable ? $localizeBlocks(cache()->remember('auth_themes_config', 300, function () {
+                $loginPage = Page::firstOrCreate(
+                    ['slug' => 'auth-login'],
+                    [
+                        'title' => 'Student Login UI',
+                        'blocks' => [
+                            [
+                                'id' => 'auth-login-hero',
+                                'type' => 'auth_appearance',
+                                'data' => [
+                                    'badge' => 'Student Portal',
+                                    'headline' => 'Student Portal Login',
+                                    'subtitle' => 'Access your courses, assignments, live projects, and certificates.',
+                                    'portal_label' => 'Student Learning Portal',
+                                ],
+                            ],
+                        ],
+                        'wrapper_styles' => [
+                            'bg_color' => '#f8fafc',
+                            'bg_gradient' => 'radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--accent-gold) 10%, transparent) 0%, transparent 45%), linear-gradient(135deg, #ffffff 0%, #f8fafc 54%, #f1f5f9 100%)',
+                            'bg_image' => '',
+                            'bg_image_opacity' => 28,
+                            'bg_overlay_color' => '#ffffff',
+                            'bg_overlay_opacity' => 84,
+                            'animation_preset' => 'floating_orbs',
+                            'card_style' => 'elevated',
+                        ],
+                        'status' => 'published',
+                    ]
+                );
+
+                $registerPage = Page::firstOrCreate(
+                    ['slug' => 'auth-register'],
+                    [
+                        'title' => 'Student Registration UI',
+                        'blocks' => [
+                            [
+                                'id' => 'auth-register-hero',
+                                'type' => 'auth_appearance',
+                                'data' => [
+                                    'badge' => 'New Student Enrollment',
+                                    'headline' => 'Join {site_name}',
+                                    'subtitle' => 'Create your student account to access courses, labs, and career prep.',
+                                    'portal_label' => 'Student & Academy Portal',
+                                ],
+                            ],
+                        ],
+                        'wrapper_styles' => [
+                            'bg_color' => '#f8fafc',
+                            'bg_gradient' => 'radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--accent-gold) 10%, transparent) 0%, transparent 45%), linear-gradient(135deg, #ffffff 0%, #f8fafc 54%, #f1f5f9 100%)',
+                            'bg_image' => '',
+                            'bg_image_opacity' => 28,
+                            'bg_overlay_color' => '#ffffff',
+                            'bg_overlay_opacity' => 84,
+                            'animation_preset' => 'floating_orbs',
+                            'card_style' => 'elevated',
+                        ],
+                        'status' => 'published',
+                    ]
+                );
+
+                return [
+                    'login' => [
+                        'route_key' => OpaqueId::encode('page', (int) $loginPage->id),
+                        'wrapper_styles' => $loginPage->wrapper_styles ?: [],
+                        'content' => data_get($loginPage->blocks, '0.data', []),
+                    ],
+                    'register' => [
+                        'route_key' => OpaqueId::encode('page', (int) $registerPage->id),
+                        'wrapper_styles' => $registerPage->wrapper_styles ?: [],
+                        'content' => data_get($registerPage->blocks, '0.data', []),
+                    ],
+                ];
+            })) : [],
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

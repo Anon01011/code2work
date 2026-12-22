@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import { BookOpen, Clock, Download, Edit3, ExternalLink, FileText, Link2, Plus, Trash2, Upload } from 'lucide-react';
 
@@ -12,14 +13,16 @@ const DELIVERY_MODES = [
     { key: 'reading', label: 'Reading Guide', icon: BookOpen },
 ];
 
-export default function Materials({ materials = [], courses = [], selectedCourseId = null }) {
+export default function Materials({ materials = [], courses = [], selectedCourseId = null, selectedCourseKey = null }) {
     const { settings } = usePage().props;
     const [editingId, setEditingId] = useState(null);
     const [existingFileInfo, setExistingFileInfo] = useState(null);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState({});
+    const [isDirty, setIsDirty] = useState(false);
 
     const defaultCourseId = selectedCourseId || courses[0]?.id || '';
+    const resolvedCourseKey = selectedCourseKey || courses.find(c => c.id === selectedCourseId)?.route_key || '';
 
     const [formData, setFormData] = useState({
         course_id: defaultCourseId,
@@ -34,12 +37,16 @@ export default function Materials({ materials = [], courses = [], selectedCourse
         description: '',
     });
 
-    const setField = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
+    const setField = (key, val) => {
+        setIsDirty(true);
+        setFormData(prev => ({ ...prev, [key]: val }));
+    };
 
     const startEdit = (mat) => {
-        setEditingId(mat.id);
+        setEditingId(mat.route_key);
+        setIsDirty(false);
         setErrors({});
-        setExistingFileInfo(mat.has_file ? { id: mat.id, name: mat.file_name, size: mat.file_size } : null);
+        setExistingFileInfo(mat.has_file ? { route_key: mat.route_key, name: mat.file_name, size: mat.file_size } : null);
         setFormData({
             course_id: mat.course_id || defaultCourseId,
             title: mat.title || '',
@@ -56,6 +63,7 @@ export default function Materials({ materials = [], courses = [], selectedCourse
 
     const resetForm = () => {
         setEditingId(null);
+        setIsDirty(false);
         setExistingFileInfo(null);
         setErrors({});
         setFormData({
@@ -103,6 +111,12 @@ export default function Materials({ materials = [], courses = [], selectedCourse
         <AdminLayout>
             <Head title={pageTitle('Course Materials Manager — Admin', settings)} />
 
+            <AdminBackButton
+                href={resolvedCourseKey ? `/admin/lms/courses/${resolvedCourseKey}` : '/admin'}
+                label={resolvedCourseKey ? 'Back to Course Hub' : 'Back to Dashboard'}
+                isDirty={isDirty}
+            />
+
             <div className="admin-page-header" style={{ marginBottom: '1.75rem' }}>
                 <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: 0 }}>Course Learning Materials</h1>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0.25rem 0 0' }}>
@@ -110,8 +124,10 @@ export default function Materials({ materials = [], courses = [], selectedCourse
                 </p>
                 {selectedCourseId && (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.65rem', padding: '0.45rem 0.85rem', borderRadius: '8px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', fontSize: '0.8rem', fontWeight: 700 }}>
-                        <span>Showing materials for: {courses.find(c => c.id === selectedCourseId)?.title || `Course #${selectedCourseId}`}</span>
-                        <Link href={`/admin/lms/courses/${selectedCourseId}`} style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Course Hub</Link>
+                        <span>Showing materials for: {courses.find(c => c.id === selectedCourseId)?.title || `Course`}</span>
+                        {resolvedCourseKey && (
+                            <Link href={`/admin/lms/courses/${resolvedCourseKey}`} style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Course Hub</Link>
+                        )}
                         <Link href="/admin/lms/materials" style={{ color: 'var(--text-secondary)', textDecoration: 'underline' }}>Show All</Link>
                     </div>
                 )}
@@ -225,7 +241,7 @@ export default function Materials({ materials = [], courses = [], selectedCourse
                                 {existingFileInfo && (
                                     <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--accent-gold)' }}>
                                         <span>Attached: <strong>{existingFileInfo.name}</strong> {existingFileInfo.size ? `(${formatBytes(existingFileInfo.size)})` : ''}</span>
-                                        <a href={`/admin/lms/materials/${existingFileInfo.id}/download`} style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>Download</a>
+                                        <a href={`/admin/lms/materials/${existingFileInfo.route_key}/download`} style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>Download</a>
                                     </div>
                                 )}
                                 {errors.file && <div style={{ color: 'var(--error)', fontSize: '0.75rem', marginTop: '0.25rem' }}>{errors.file}</div>}
@@ -284,7 +300,7 @@ export default function Materials({ materials = [], courses = [], selectedCourse
                             <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, flex: 1 }}>{mat.description}</p>
 
                             {mat.delivery_mode === 'downloadable' && mat.has_file && (
-                                <a href={`/admin/lms/materials/${mat.id}/download`} style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}>
+                                <a href={`/admin/lms/materials/${mat.route_key}/download`} style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', textDecoration: 'none' }}>
                                     <Download size={13} /> {mat.file_name} {mat.file_size ? `(${formatBytes(mat.file_size)})` : ''}
                                 </a>
                             )}
@@ -301,7 +317,7 @@ export default function Materials({ materials = [], courses = [], selectedCourse
 
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem', paddingTop: '0.65rem', borderTop: '1px solid var(--border-color)' }}>
                                 <button type="button" onClick={() => startEdit(mat)} className="btn btn-secondary btn-small"><Edit3 size={13} /> Edit</button>
-                                <button type="button" onClick={() => confirm(`Delete "${mat.title}"?`) && router.delete(`/admin/lms/materials/${mat.id}`, { preserveScroll: true })} className="btn btn-danger btn-small"><Trash2 size={13} /></button>
+                                <button type="button" onClick={() => confirm(`Delete "${mat.title}"?`) && router.delete(`/admin/lms/materials/${mat.route_key}`, { preserveScroll: true })} className="btn btn-danger btn-small"><Trash2 size={13} /></button>
                             </div>
                         </div>
                     ))}

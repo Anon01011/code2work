@@ -7,11 +7,14 @@ use App\Models\AssignmentSubmission;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\Course;
+use App\Models\CourseCartItem;
 use App\Models\CourseLesson;
 use App\Models\Enrollment;
+use App\Models\Event;
 use App\Models\LearningMaterial;
 use App\Models\LessonProgress;
 use App\Models\MaterialProgress;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
@@ -19,6 +22,7 @@ use App\Rules\StrongPasswordNotEmail;
 use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
+use App\Support\OpaqueId;
 use App\Support\PhoneHelper;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
@@ -37,34 +41,52 @@ class StudentController extends Controller
     {
         $user = $request->user();
 
-        $enrollments = Enrollment::with('course')
+        $enrollments = Enrollment::with([
+            'course' => function ($q) {
+                $q->with('instructor:id,name,title,company')
+                    ->withCount(['lessons as published_lessons_count' => fn ($lq) => $lq->where('is_published', true)]);
+            },
+            'currentLesson:id,title,module_title',
+        ])
             ->where('user_id', $user->id)
+            ->orderByDesc('last_accessed_at')
             ->orderByDesc('updated_at')
             ->get();
 
         $enrolledCourseIds = $enrollments->pluck('course_id')->all();
 
-        $upcomingAssignments = Assignment::with('course')
-            ->whereIn('course_id', $enrolledCourseIds)
-            ->orderBy('due_date')
-            ->take(4)
-            ->get()
-            ->map(function ($assignment) use ($user) {
-                $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
-                    ->where('user_id', $user->id)
-                    ->first();
-                $assignment->submission = $submission;
+        $submissionsByAssignment = empty($enrolledCourseIds)
+            ? collect()
+            : AssignmentSubmission::where('user_id', $user->id)
+                ->get()
+                ->keyBy('assignment_id');
 
-                return $assignment;
-            });
+        $allAssignments = empty($enrolledCourseIds)
+            ? collect()
+            : Assignment::with('course:id,title')
+                ->whereIn('course_id', $enrolledCourseIds)
+                ->orderBy('due_date')
+                ->get()
+                ->map(function ($assignment) use ($submissionsByAssignment) {
+                    $assignment->submission = $submissionsByAssignment->get($assignment->id);
 
-        $projects = StudentProject::with('course')
+                    return $assignment;
+                });
+
+        $upcomingAssignments = $allAssignments->take(5)->values();
+        $pendingAssignmentsCount = $allAssignments->filter(fn ($a) => $a->submission === null)->count();
+
+        $projects = StudentProject::with('course:id,title')
             ->where('user_id', $user->id)
             ->orderByDesc('updated_at')
             ->take(3)
             ->get();
 
-        $certificatesCount = Certificate::where('user_id', $user->id)->count();
+        $certificates = Certificate::with('course:id,title')
+            ->where('user_id', $user->id)
+            ->orderByDesc('issued_at')
+            ->get();
+
         $completedMaterialsCount = empty($enrolledCourseIds)
             ? 0
             : MaterialProgress::where('user_id', $user->id)
@@ -72,19 +94,88 @@ class StudentController extends Controller
                 ->whereHas('learningMaterial', fn ($q) => $q->whereIn('course_id', $enrolledCourseIds))
                 ->count();
 
+        $totalMaterialsCount = empty($enrolledCourseIds)
+            ? 0
+            : LearningMaterial::whereIn('course_id', $enrolledCourseIds)->count();
+
+        $totalLessonsAcrossEnrolled = (int) $enrollments->sum(fn ($e) => (int) ($e->course?->published_lessons_count ?? $e->course?->total_lessons ?? 0));
+        $completedLessonsTotal = (int) $enrollments->sum(fn ($e) => (int) $e->completed_lessons);
+
+        $pendingVerifications = Payment::where('user_id', $user->id)
+            ->where('status', 'pending_verification')
+            ->with('course:id,title,slug')
+            ->get(['id', 'course_id', 'receipt_number', 'amount', 'currency', 'created_at']);
+
+        $pendingCartCourseIds = CourseCartItem::where('user_id', $user->id)
+            ->where('status', 'in_cart')
+            ->whereNotIn('course_id', $enrolledCourseIds)
+            ->pluck('course_id')
+            ->unique();
+
+        $pendingCoursesCount = $pendingVerifications->pluck('course_id')
+            ->merge($pendingCartCourseIds)
+            ->unique()
+            ->count();
+
+        $recentLessons = empty($enrolledCourseIds)
+            ? collect()
+            : LessonProgress::with(['lesson:id,course_id,title,module_title', 'lesson.course:id,title'])
+                ->where('user_id', $user->id)
+                ->whereHas('lesson', fn ($q) => $q->whereIn('course_id', $enrolledCourseIds))
+                ->orderByDesc('completed_at')
+                ->orderByDesc('last_viewed_at')
+                ->take(6)
+                ->get()
+                ->map(fn ($lp) => [
+                    'id' => $lp->id,
+                    'lesson_title' => $lp->lesson?->title ?? 'Lesson',
+                    'module_title' => $lp->lesson?->module_title,
+                    'course_title' => $lp->lesson?->course?->title ?? 'Course',
+                    'course_route_key' => $lp->lesson?->course?->route_key,
+                    'is_completed' => (bool) $lp->is_completed,
+                    'activity_at' => $lp->completed_at ?? $lp->last_viewed_at,
+                ])
+                ->values();
+
+        $siteName = Setting::siteName();
+        $upcomingEvents = Event::where('status', 'published')
+            ->where('event_date', '>=', now()->toDateString())
+            ->orderBy('event_date')
+            ->take(4)
+            ->get(['id', 'title', 'slug', 'event_type', 'mode', 'event_date', 'event_time', 'location'])
+            ->map(function ($ev) use ($siteName) {
+                $ev->title = str_ireplace('{site_name}', $siteName, (string) $ev->title);
+
+                return $ev;
+            });
+
         $avgProgress = $enrollments->count() > 0
             ? (int) round($enrollments->avg('progress_percent'))
             : 0;
+
+        $activeCoursesCount = $enrollments->where('status', 'active')->count();
+        $completedCoursesCount = $enrollments->where('status', 'completed')->count();
 
         return Inertia::render('Student/Dashboard', [
             'enrollments' => $enrollments,
             'upcomingAssignments' => $upcomingAssignments,
             'projects' => $projects,
+            'certificates' => $certificates->take(4)->values(),
+            'recentLessons' => $recentLessons,
+            'pendingVerifications' => $pendingVerifications,
+            'upcomingEvents' => $upcomingEvents,
             'stats' => [
                 'enrolledCourses' => $enrollments->count(),
+                'activeCourses' => $activeCoursesCount,
+                'completedCourses' => $completedCoursesCount,
+                'pendingCourses' => $pendingCoursesCount,
                 'avgProgress' => $avgProgress,
+                'completedLessons' => $completedLessonsTotal,
+                'totalLessons' => $totalLessonsAcrossEnrolled,
                 'completedMaterials' => $completedMaterialsCount,
-                'certificatesCount' => $certificatesCount,
+                'totalMaterials' => $totalMaterialsCount,
+                'pendingAssignments' => $pendingAssignmentsCount,
+                'certificatesCount' => $certificates->count(),
                 'activeProjects' => StudentProject::where('user_id', $user->id)->count(),
             ],
         ]);
@@ -112,6 +203,9 @@ class StudentController extends Controller
 
         $enrollments->each(function ($en) use ($certificatesByCourse) {
             $en->certificate_id = $certificatesByCourse[$en->course_id] ?? null;
+            $en->certificate_route_key = isset($certificatesByCourse[$en->course_id])
+                ? OpaqueId::encode('certificate', (int) $certificatesByCourse[$en->course_id])
+                : null;
         });
 
         $enrolledIds = $enrollments->pluck('course_id')->all();
@@ -150,17 +244,18 @@ class StudentController extends Controller
     /**
      * Student Interactive Course Classroom & Lesson Player (IDOR protected: requires enrollment).
      */
-    public function showCourse(Request $request, int $courseId)
+    public function showCourse(Request $request, string $courseId)
     {
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
         $user = $request->user();
 
         $enrollment = Enrollment::where('user_id', $user->id)
-            ->where('course_id', $courseId)
+            ->where('course_id', $resolvedCourseId)
             ->firstOrFail();
 
         $course = Course::with([
             'instructor:id,name,title,company,bio,avatar_url,linkedin_url,github_url',
-        ])->findOrFail($courseId);
+        ])->findOrFail($resolvedCourseId);
 
         $lessons = CourseLesson::with('learningMaterial')
             ->where('course_id', $course->id)
@@ -179,7 +274,8 @@ class StudentController extends Controller
             $lesson->is_completed = in_array($lesson->id, $completedLessonIds, true);
         });
 
-        $requestedLessonId = $request->integer('lesson');
+        $rawLesson = (string) $request->input('lesson', '');
+        $requestedLessonId = OpaqueId::decode($rawLesson, 'lesson') ?: ($request->integer('lesson') ?: null);
         $activeLesson = $requestedLessonId
             ? $lessons->firstWhere('id', $requestedLessonId)
             : null;
@@ -244,17 +340,19 @@ class StudentController extends Controller
     /**
      * Mark or unmark a specific course lesson as completed and recalculate real progress.
      */
-    public function toggleLesson(Request $request, int $courseId, int $lessonId, LmsProgressService $progressService)
+    public function toggleLesson(Request $request, string $courseId, string $lessonId, LmsProgressService $progressService)
     {
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
+        $resolvedLessonId = CourseLesson::resolveOpaqueId($lessonId);
         $user = $request->user();
 
         $enrollment = Enrollment::where('user_id', $user->id)
-            ->where('course_id', $courseId)
+            ->where('course_id', $resolvedCourseId)
             ->firstOrFail();
 
-        $lesson = CourseLesson::where('course_id', $courseId)
+        $lesson = CourseLesson::where('course_id', $resolvedCourseId)
             ->where('is_published', true)
-            ->findOrFail($lessonId);
+            ->findOrFail($resolvedLessonId);
 
         $progress = LessonProgress::firstOrNew([
             'user_id' => $user->id,
@@ -273,7 +371,7 @@ class StudentController extends Controller
         $updatedEnrollment = $progressService->syncEnrollment($enrollment);
 
         if ($markComplete && $request->boolean('advance')) {
-            $ordered = CourseLesson::where('course_id', $courseId)
+            $ordered = CourseLesson::where('course_id', $resolvedCourseId)
                 ->where('is_published', true)
                 ->orderBy('sort_order')
                 ->orderBy('id')
@@ -285,7 +383,7 @@ class StudentController extends Controller
                 : $lesson->id;
 
             return redirect()
-                ->route('student.courses.show', ['courseId' => $courseId, 'lesson' => $nextId])
+                ->route('student.courses.show', ['courseId' => OpaqueId::encode('course', $resolvedCourseId), 'lesson' => OpaqueId::encode('lesson', (int) $nextId)])
                 ->with('success', $updatedEnrollment->progress_percent >= 100
                     ? 'Congratulations! Course completed and verified certificate unlocked!'
                     : 'Lesson completed! Moving to the next lesson.');
@@ -302,7 +400,7 @@ class StudentController extends Controller
      * Enroll authenticated student in a free published course (when self-enrollment is enabled).
      * Paid courses must go through Razorpay or verified Offline checkout.
      */
-    public function enroll(Request $request, int $courseId)
+    public function enroll(Request $request, string $courseId)
     {
         if ($request->user()->is_admin) {
             abort(403, 'Administrator accounts cannot self-enroll in student courses.');
@@ -313,9 +411,10 @@ class StudentController extends Controller
             abort(403, "Course enrollment is managed by your {$siteName} advisor.");
         }
 
-        $course = Course::where('status', 'published')->findOrFail($courseId);
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
+        $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
         if ($course->effective_price > 0) {
-            return redirect()->route('student.courses.checkout', $course->id);
+            return redirect()->route('student.courses.checkout', $course->route_key);
         }
 
         $firstLessonId = CourseLesson::where('course_id', $course->id)
@@ -344,10 +443,11 @@ class StudentController extends Controller
      * Recompute course progress strictly from verified LessonProgress records
      * (blocks arbitrary client self-inflation of completion & certificates).
      */
-    public function updateCourseProgress(Request $request, int $enrollmentId, LmsProgressService $progressService)
+    public function updateCourseProgress(Request $request, string $enrollmentId, LmsProgressService $progressService)
     {
+        $resolvedEnrollmentId = Enrollment::resolveOpaqueId($enrollmentId);
         $enrollment = Enrollment::with('course')
-            ->where('id', $enrollmentId)
+            ->where('id', $resolvedEnrollmentId)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
@@ -410,10 +510,10 @@ class StudentController extends Controller
     /**
      * Submit or update an assignment solution (strictly scoped to enrolled courses & authenticated user).
      */
-    public function submitAssignment(Request $request, int $assignmentId, LmsFileService $fileService)
+    public function submitAssignment(Request $request, string $assignmentId, LmsFileService $fileService)
     {
         $user = $request->user();
-        $assignment = Assignment::findOrFail($assignmentId);
+        $assignment = Assignment::findByRouteKeyOrFail($assignmentId);
 
         $isEnrolled = Enrollment::where('user_id', $user->id)
             ->where('course_id', $assignment->course_id)
@@ -472,9 +572,9 @@ class StudentController extends Controller
     /**
      * Download assignment brief/starter pack securely (only for enrolled students or admins).
      */
-    public function downloadAssignment(Request $request, int $id, LmsFileService $fileService)
+    public function downloadAssignment(Request $request, string $id, LmsFileService $fileService)
     {
-        $assignment = Assignment::findOrFail($id);
+        $assignment = Assignment::findByRouteKeyOrFail($id);
         $user = $request->user();
 
         $isEnrolled = Enrollment::where('user_id', $user->id)
@@ -491,9 +591,9 @@ class StudentController extends Controller
     /**
      * Download student's own assignment submission file (IDOR protected).
      */
-    public function downloadSubmission(Request $request, int $submissionId, LmsFileService $fileService)
+    public function downloadSubmission(Request $request, string $submissionId, LmsFileService $fileService)
     {
-        $submission = AssignmentSubmission::findOrFail($submissionId);
+        $submission = AssignmentSubmission::findByRouteKeyOrFail($submissionId);
         $user = $request->user();
 
         if ((int) $submission->user_id !== (int) $user->id && ! $user->is_admin) {
@@ -584,9 +684,10 @@ class StudentController extends Controller
     /**
      * Update an existing student project (IDOR protected).
      */
-    public function updateProject(Request $request, int $id)
+    public function updateProject(Request $request, string $id)
     {
-        $project = StudentProject::where('id', $id)
+        $resolvedProjectId = StudentProject::resolveOpaqueId($id);
+        $project = StudentProject::where('id', $resolvedProjectId)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
@@ -660,9 +761,9 @@ class StudentController extends Controller
     /**
      * Download a course learning material file securely (only for enrolled students or admins).
      */
-    public function downloadMaterial(Request $request, int $id, LmsFileService $fileService)
+    public function downloadMaterial(Request $request, string $id, LmsFileService $fileService)
     {
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::findByRouteKeyOrFail($id);
         $user = $request->user();
 
         $isEnrolled = $material->course_id
@@ -684,9 +785,9 @@ class StudentController extends Controller
     /**
      * Toggle learning material completion state (only for enrolled courses).
      */
-    public function toggleMaterial(Request $request, int $id)
+    public function toggleMaterial(Request $request, string $id)
     {
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::findByRouteKeyOrFail($id);
         $user = $request->user();
 
         $isEnrolled = $material->course_id
@@ -805,14 +906,15 @@ class StudentController extends Controller
     /**
      * Full printable certificate detail view (strictly ownership-checked).
      */
-    public function showCertificate(Request $request, int $id)
+    public function showCertificate(Request $request, string $id)
     {
+        $resolvedCertId = Certificate::resolveOpaqueId($id);
         $certificate = Certificate::with([
             'user:id,name,email,cohort',
             'course:id,title,category,duration,instructor_name,certificate_template_id',
             'course.certificateTemplate',
             'template',
-        ])->findOrFail($id);
+        ])->findOrFail($resolvedCertId);
 
         if ((int) $certificate->user_id !== (int) $request->user()->id && ! $request->user()->is_admin) {
             abort(403, 'You are not authorized to view this certificate.');

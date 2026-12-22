@@ -62,7 +62,7 @@ export default function Certificates({ certificates = [] }) {
                                     Style: <strong>{cert.resolved_template?.name || 'Verified Template'}</strong>
                                 </span>
                                 <Link
-                                    href={`/student/certificates/${cert.id}`}
+                                    href={`/student/certificates/${cert.route_key}`}
                                     style={{
                                         padding: '0.5rem 0.95rem',
                                         borderRadius: '8px',

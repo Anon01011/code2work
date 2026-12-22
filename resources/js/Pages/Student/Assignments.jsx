@@ -34,12 +34,12 @@ export default function Assignments({ assignments = [] }) {
         });
     };
 
-    const handleSubmit = (e, assignmentId) => {
+    const handleSubmit = (e, assignmentKey) => {
         e.preventDefault();
         setProcessing(true);
         setErrors({});
 
-        router.post(`/student/assignments/${assignmentId}/submit`, formData, {
+        router.post(`/student/assignments/${assignmentKey}/submit`, formData, {
             forceFormData: true,
             preserveScroll: true,
             onError: (errs) => setErrors(errs),
@@ -106,7 +106,7 @@ export default function Assignments({ assignments = [] }) {
                                     <div style={{ marginTop: '0.9rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
                                         {briefMode === 'downloadable' && a.has_file && (
                                             <a
-                                                href={`/student/assignments/${a.id}/download`}
+                                                href={`/student/assignments/${a.route_key}/download`}
                                                 className="btn btn-secondary btn-small"
                                                 style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                                             >
@@ -156,7 +156,7 @@ export default function Assignments({ assignments = [] }) {
                                         {sub.has_file && (
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                                 <strong>Uploaded File:</strong>
-                                                <a href={`/student/submissions/${sub.id}/download`} style={{ color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700, textDecoration: 'none' }}>
+                                                <a href={`/student/submissions/${sub.route_key}/download`} style={{ color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700, textDecoration: 'none' }}>
                                                     <Download size={13} /> {sub.submission_file_name} {sub.submission_file_size ? `(${formatBytes(sub.submission_file_size)})` : ''}
                                                 </a>
                                             </div>
@@ -170,7 +170,7 @@ export default function Assignments({ assignments = [] }) {
                                 )}
 
                                 {isEditing ? (
-                                    <form onSubmit={(e) => handleSubmit(e, a.id)} style={{ marginTop: '1.15rem', paddingTop: '1.15rem', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                                    <form onSubmit={(e) => handleSubmit(e, a.route_key)} style={{ marginTop: '1.15rem', paddingTop: '1.15rem', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                                         <div>
                                             <label className="form-label">GitHub Repository / PR / Demo URL (Optional if uploading file)</label>
                                             <input

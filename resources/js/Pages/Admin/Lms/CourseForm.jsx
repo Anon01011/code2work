@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowDown, ArrowLeft, ArrowUp, FolderKanban, Image, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
@@ -169,7 +170,7 @@ export default function CourseForm({
     const handleSubmit = (e) => {
         e.preventDefault();
         if (isEdit) {
-            form.put(`/admin/lms/courses/${course.id}`, { preserveScroll: true });
+            form.put(`/admin/lms/courses/${course.route_key}`, { preserveScroll: true });
         } else {
             form.post('/admin/lms/courses', { preserveScroll: true });
         }
@@ -190,9 +191,12 @@ export default function CourseForm({
             <Head title={pageTitle(isEdit ? `Edit ${course.title} — Admin` : 'Create Course — Admin', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <Link href={isEdit ? `/admin/lms/courses/${course.id}` : '/admin/lms/courses'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>
-                    <ArrowLeft size={15} /> {isEdit ? 'Back to Course Hub' : 'Back to Courses Directory'}
-                </Link>
+                <AdminBackButton
+                    href={isEdit ? `/admin/lms/courses/${course.route_key}` : '/admin/lms/courses'}
+                    label={isEdit ? 'Back to Course Hub' : 'Back to Courses Directory'}
+                    isDirty={form.isDirty}
+                    style={{ marginBottom: 0 }}
+                />
                 <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'center' }}>
                     <Link href="/admin/lms/categories" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textDecoration: 'none' }}>
                         <FolderKanban size={14} /> Manage Categories

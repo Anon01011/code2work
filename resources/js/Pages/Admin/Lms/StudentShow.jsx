@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import { pageTitle } from '@/lib/branding';
 import {
@@ -84,7 +85,7 @@ export default function StudentShow({
     const handleAssignCourse = (e) => {
         e.preventDefault();
         if (!assignCourseId) return;
-        router.post(`/admin/lms/students/${student.id}/enroll`, {
+        router.post(`/admin/lms/students/${student.route_key}/enroll`, {
             course_id: assignCourseId,
             inquiry_id: pendingInquiry?.id || undefined,
         }, { preserveScroll: true });
@@ -92,29 +93,29 @@ export default function StudentShow({
 
     const handleQuickApproveInquiry = () => {
         if (!pendingInquiry?.course_id) return;
-        router.post(`/admin/lms/students/${student.id}/enroll`, {
+        router.post(`/admin/lms/students/${student.route_key}/enroll`, {
             course_id: pendingInquiry.course_id,
             inquiry_id: pendingInquiry.id,
         }, { preserveScroll: true });
     };
 
-    const handleSaveEnrollmentProgress = (enrollmentId) => {
+    const handleSaveEnrollmentProgress = (enrollmentId, enrollmentKey) => {
         const edit = progressEdits[enrollmentId];
         if (!edit) return;
-        router.patch(`/admin/lms/enrollments/${enrollmentId}`, edit, { preserveScroll: true });
+        router.patch(`/admin/lms/enrollments/${enrollmentKey}`, edit, { preserveScroll: true });
     };
 
-    const handleUnenroll = (enrollmentId, title) => {
+    const handleUnenroll = (enrollmentKey, title) => {
         if (!confirm(`Unenroll ${student.name} from "${title}"? Their access to materials and assignments in that course will stop immediately.`)) {
             return;
         }
-        router.delete(`/admin/lms/enrollments/${enrollmentId}`, { preserveScroll: true });
+        router.delete(`/admin/lms/enrollments/${enrollmentKey}`, { preserveScroll: true });
     };
 
     const handleIssueCertificate = (e) => {
         e.preventDefault();
         if (!certCourseId) return;
-        router.post(`/admin/lms/students/${student.id}/certificate`, {
+        router.post(`/admin/lms/students/${student.route_key}/certificate`, {
             course_id: certCourseId,
             certificate_template_id: certTemplateId || undefined,
             title: certTitle,
@@ -131,7 +132,7 @@ export default function StudentShow({
 
     const handleDeleteStudent = () => {
         if (!confirm(`Delete student account "${student.name}"? This cannot be undone.`)) return;
-        router.delete(`/admin/lms/students/${student.id}`);
+        router.delete(`/admin/lms/students/${student.route_key}`);
     };
 
     const { settings } = usePage().props;
@@ -157,11 +158,14 @@ export default function StudentShow({
                     </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-                    <Link href="/admin/lms/students" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <ArrowLeft size={14} /> All Students
-                    </Link>
-                    <Link href={`/admin/lms/students/${student.id}/edit`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <AdminBackButton
+                        href="/admin/lms/students"
+                        label="All Students"
+                        isDirty={Boolean(certModalOpen && (certTitle.trim() !== '' || Object.values(certCustomData).some(Boolean)))}
+                        style={{ marginBottom: 0 }}
+                    />
+                    <Link href={`/admin/lms/students/${student.route_key}/edit`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <Edit3 size={14} /> Edit Student
                     </Link>
                     <button type="button" onClick={() => setCertModalOpen(true)} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -298,7 +302,7 @@ export default function StudentShow({
                                     <span key={cert.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.76rem', padding: '0.32rem 0.7rem', borderRadius: '99px', background: 'rgba(16,185,129,0.12)', color: '#10b981', fontWeight: 700 }}>
                                         <Award size={12} /> {cert.course?.title}: {cert.certificate_code}
                                         <Link
-                                            href={`/admin/lms/certificates/${cert.id}/view`}
+                                            href={`/admin/lms/certificates/${cert.route_key}/view`}
                                             title="View & Print Certificate"
                                             style={{ color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none', marginLeft: '0.25rem' }}
                                         >
@@ -307,7 +311,7 @@ export default function StudentShow({
                                         <button
                                             type="button"
                                             title="Revoke Certificate"
-                                            onClick={() => router.delete(`/admin/lms/certificates/${cert.id}`, { preserveScroll: true })}
+                                            onClick={() => router.delete(`/admin/lms/certificates/${cert.route_key}`, { preserveScroll: true })}
                                             style={{ background: 'none', border: 'none', color: 'var(--error)', cursor: 'pointer', display: 'flex', padding: 0 }}
                                         >
                                             <X size={13} />
@@ -385,10 +389,10 @@ export default function StudentShow({
                                             <option value="completed">Completed</option>
                                             <option value="paused">Paused</option>
                                         </select>
-                                        <button type="button" onClick={() => handleSaveEnrollmentProgress(en.id)} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                        <button type="button" onClick={() => handleSaveEnrollmentProgress(en.id, en.route_key)} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                             <Save size={13} /> Save
                                         </button>
-                                        <button type="button" onClick={() => handleUnenroll(en.id, en.course?.title)} className="btn btn-danger btn-small" title="Unenroll">
+                                        <button type="button" onClick={() => handleUnenroll(en.route_key, en.course?.title)} className="btn btn-danger btn-small" title="Unenroll">
                                             Unenroll
                                         </button>
                                     </div>
@@ -464,7 +468,7 @@ export default function StudentShow({
                                                 </a>
                                             )}
                                             {sub.has_file && (
-                                                <a href={`/admin/lms/submissions/${sub.id}/download`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.73rem' }}>
+                                                <a href={`/admin/lms/submissions/${sub.route_key}/download`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.73rem' }}>
                                                     <Download size={12} /> {sub.submission_file_name || 'Download File'}
                                                 </a>
                                             )}
@@ -583,8 +587,8 @@ export default function StudentShow({
                                     <div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
                                             <label className="form-label" style={{ margin: 0 }}>Certificate Template</label>
-                                            {selectedTemplateObj?.id && (
-                                                <Link href={`/admin/lms/certificates/templates/${selectedTemplateObj.id}/edit`} style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--accent-gold)' }}>
+                                            {selectedTemplateObj?.route_key && (
+                                                <Link href={`/admin/lms/certificates/templates/${selectedTemplateObj.route_key}/edit`} style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--accent-gold)' }}>
                                                     Edit Template Settings &rarr;
                                                 </Link>
                                             )}

@@ -32,6 +32,7 @@ export default function PasswordField({
                     className="block w-full"
                     autoComplete={autoComplete}
                     isFocused={isFocused}
+                    hasError={Boolean(error)}
                     placeholder={placeholder}
                     onChange={onChange}
                     required={required}

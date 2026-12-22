@@ -25,7 +25,7 @@ class AdminMenuController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $menu = Menu::findOrFail($id);
+        $menu = Menu::findByRouteKeyOrFail((string) $id);
 
         $validated = $request->validate([
             'items' => 'required|array',

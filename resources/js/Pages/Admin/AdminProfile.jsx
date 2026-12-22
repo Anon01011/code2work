@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import {
     User, Lock, ShieldCheck, KeyRound, Eye, EyeOff,
     UserPlus, Trash2, CheckCircle2, ShieldAlert, AlertTriangle,
@@ -10,11 +11,15 @@ import {
 const ACCENT = 'var(--accent-gold, #ff0000)';
 
 // ── Tab 1: Profile Info Form ───────────────────────────────────────────────────
-function ProfileInfoForm({ user }) {
-    const { data, setData, patch, processing, errors } = useForm({
+function ProfileInfoForm({ user, onDirtyChange }) {
+    const { data, setData, patch, processing, errors, isDirty } = useForm({
         name:  user.name  ?? '',
         email: user.email ?? '',
     });
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -66,16 +71,20 @@ function ProfileInfoForm({ user }) {
 }
 
 // ── Tab 2: Password & Security Form ────────────────────────────────────────────
-function PasswordSecurityForm({ securitySettings }) {
+function PasswordSecurityForm({ securitySettings, onDirtyChange }) {
     const [showCurrent, setShowCurrent] = useState(false);
     const [showNew, setShowNew]         = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
 
-    const { data, setData, put, processing, errors, reset } = useForm({
+    const { data, setData, put, processing, errors, reset, isDirty } = useForm({
         current_password:      '',
         password:              '',
         password_confirmation: '',
     });
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -229,7 +238,7 @@ function PasswordSecurityForm({ securitySettings }) {
 }
 
 // ── Tab 3: Admin Accounts Management ─────────────────────────────────────────
-function AdminAccountsTab({ adminUsers, currentUser }) {
+function AdminAccountsTab({ adminUsers, currentUser, onDirtyChange }) {
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [resetUser, setResetUser]             = useState(null);
 
@@ -247,6 +256,10 @@ function AdminAccountsTab({ adminUsers, currentUser }) {
         password_confirmation: '',
     });
 
+    useEffect(() => {
+        onDirtyChange?.(Boolean(createForm.isDirty || resetForm.isDirty));
+    }, [createForm.isDirty, resetForm.isDirty]);
+
     const handleCreateAdmin = (e) => {
         e.preventDefault();
         createForm.post('/admin/profile/users', {
@@ -260,7 +273,7 @@ function AdminAccountsTab({ adminUsers, currentUser }) {
     const handleResetPassword = (e) => {
         e.preventDefault();
         if (!resetUser) return;
-        resetForm.put(`/admin/profile/users/${resetUser.id}/password`, {
+        resetForm.put(`/admin/profile/users/${resetUser.route_key}/password`, {
             onSuccess: () => {
                 resetForm.reset();
                 setResetUser(null);
@@ -270,7 +283,7 @@ function AdminAccountsTab({ adminUsers, currentUser }) {
 
     const handleDeleteUser = (user) => {
         if (confirm(`Are you sure you want to remove admin account "${user.name}"?`)) {
-            router.delete(`/admin/profile/users/${user.id}`);
+            router.delete(`/admin/profile/users/${user.route_key}`);
         }
     };
 
@@ -456,10 +469,13 @@ const TABS = [
 
 export default function AdminProfile({ user, adminUsers, securitySettings }) {
     const [activeTab, setActiveTab] = useState('profile');
+    const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
     return (
         <AdminLayout>
             <Head title="Admin Profile & Security Settings" />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" isDirty={hasUnsavedChanges} />
 
             <div className="admin-title-row">
                 <div>
@@ -490,13 +506,13 @@ export default function AdminProfile({ user, adminUsers, securitySettings }) {
 
             {/* Tab Content */}
             {activeTab === 'profile' && (
-                <ProfileInfoForm user={user} />
+                <ProfileInfoForm user={user} onDirtyChange={setHasUnsavedChanges} />
             )}
             {activeTab === 'security' && (
-                <PasswordSecurityForm securitySettings={securitySettings} />
+                <PasswordSecurityForm securitySettings={securitySettings} onDirtyChange={setHasUnsavedChanges} />
             )}
             {activeTab === 'accounts' && (
-                <AdminAccountsTab adminUsers={adminUsers} currentUser={user} />
+                <AdminAccountsTab adminUsers={adminUsers} currentUser={user} onDirtyChange={setHasUnsavedChanges} />
             )}
         </AdminLayout>
     );

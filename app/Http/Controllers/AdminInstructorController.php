@@ -67,19 +67,20 @@ class AdminInstructorController extends Controller
             ->with('success', "Instructor {$instructor->name} added successfully.");
     }
 
-    public function edit(int $id)
+    public function edit(string $id)
     {
+        $resolvedId = Instructor::resolveOpaqueId($id);
         $instructor = Instructor::with(['courses:id,instructor_id,title,slug,status,category,level'])
-            ->findOrFail($id);
+            ->findOrFail($resolvedId);
 
         return Inertia::render('Admin/Lms/InstructorForm', [
             'instructor' => $instructor,
         ]);
     }
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, string $id)
     {
-        $instructor = Instructor::findOrFail($id);
+        $instructor = Instructor::findByRouteKeyOrFail($id);
         $validated = $this->validateInstructor($request, $instructor->id);
 
         $instructor->update($validated);
@@ -93,9 +94,9 @@ class AdminInstructorController extends Controller
             ->with('success', "Instructor {$instructor->name} updated successfully.");
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
-        $instructor = Instructor::findOrFail($id);
+        $instructor = Instructor::findByRouteKeyOrFail($id);
         $name = $instructor->name;
 
         Course::where('instructor_id', $instructor->id)

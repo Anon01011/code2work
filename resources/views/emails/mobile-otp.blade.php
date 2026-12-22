@@ -13,7 +13,11 @@
     One-Time Login Verification Code
 </h1>
 <p style="margin:0 0 18px; font-size:15px; line-height:1.65; color:#334155;">
-    Hello <strong>{{ $user->name }}</strong>, use the 6-digit One-Time Password (OTP) below to sign in to your Student Portal using your registered mobile number (<strong>{{ $user->phone ?: 'Registered Mobile' }}</strong>).
+    @if(($otpMethod ?? 'mobile') === 'email')
+        Hello <strong>{{ $user->name }}</strong>, use the 6-digit One-Time Password (OTP) below to sign in to your Student Portal using your registered email address (<strong>{{ $user->email }}</strong>).
+    @else
+        Hello <strong>{{ $user->name }}</strong>, use the 6-digit One-Time Password (OTP) below to sign in to your Student Portal using your registered mobile number (<strong>{{ $user->phone ?: 'Registered Mobile' }}</strong>).
+    @endif
 </p>
 
 <!-- OTP Display Card -->
@@ -34,7 +38,7 @@
 </table>
 
 <div style="margin:0 0 18px; padding:12px 16px; background-color:#fef2f2; border:1px solid #fecaca; border-radius:10px; font-size:13px; color:#991b1b; line-height:1.55;">
-    <strong>Security Notice:</strong> {{ $brand['brandName'] ?? \App\Models\Setting::siteName() }} staff will never ask you for this code. If you did not request a mobile login OTP (Request IP: <code>{{ $ipAddress }}</code>), ignore this email and consider updating your password.
+    <strong>Security Notice:</strong> {{ $brand['brandName'] ?? \App\Models\Setting::siteName() }} staff will never ask you for this code. If you did not request a login OTP (Request IP: <code>{{ $ipAddress }}</code>), ignore this email and consider updating your password.
 </div>
 
 <p style="margin:0; font-size:12px; color:#64748b; line-height:1.6;">

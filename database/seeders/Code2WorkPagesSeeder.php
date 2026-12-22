@@ -2016,6 +2016,306 @@ class Code2WorkPagesSeeder extends Seeder
                     ],
                 ],
             ],
+
+            // ── 10. LEGAL & COMPLIANCE PAGES (Editable in Page Builder + Toggleable in Settings) ──
+            [
+                'slug' => 'terms-and-conditions',
+                'title' => 'Terms & Conditions',
+                'meta_title' => 'Terms & Conditions | {site_name}',
+                'meta_description' => 'Read the {site_name} Student Enrollment Agreement, LMS access terms, acceptable conduct, and intellectual property guidelines.',
+                'meta_keywords' => '{site_name}, terms and conditions, student agreement, lms policy',
+                'blocks' => [
+                    [
+                        'id' => 'terms-hero',
+                        'type' => 'hero',
+                        'data' => [
+                            'badge' => 'LEGAL & COMPLIANCE • EFFECTIVE {year}',
+                            'title' => 'Terms & Conditions',
+                            'subtitle' => 'Clear guidelines governing student registration, LMS portal access, tuition payments, certificates, and community conduct at {site_name}.',
+                            'cta_text' => 'Contact Legal & Admissions',
+                            'cta_url' => '/contact',
+                            'styles' => $heroBannerStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'terms-highlights',
+                        'type' => 'features',
+                        'data' => [
+                            'title' => 'Key Student Rights & Responsibilities',
+                            'subtitle' => 'A quick summary before reading the complete terms below.',
+                            'features' => [
+                                ['title' => 'Single-Learner License', 'desc' => 'Your Student Portal login, lessons, downloadable starter packs, and assignments are licensed strictly for your personal learning.'],
+                                ['title' => 'Portfolio Ownership', 'desc' => 'You retain 100% ownership of the original projects, repositories, and capstones you build during cohort tracks.'],
+                                ['title' => 'Verified Credentials', 'desc' => 'Completion certificates require genuine project submissions and authentic lesson progress—cheating or credential sharing voids certification.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'terms-clauses-core',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => '1. Account Eligibility, LMS Access & Payments',
+                            'text' => '<p>By registering an account or enrolling in a cohort on <strong>{site_name}</strong>, you confirm that all registration details (including full name, email address, and optional contact number) are accurate and belong to you.</p><ul><li><strong>Portal Access & Security:</strong> You are responsible for safeguarding your account password and single-use OTP codes. Sharing credentials or scraping paid study guides is strictly prohibited.</li><li><strong>Tuition & Payment Verification:</strong> Program fees displayed on checkout pages reflect authoritative pricing at the time of order. Offline bank/UPI transfers unlock classroom access once verified by Admissions.</li><li><strong>Program Updates:</strong> To keep engineering curricula aligned with industry standards, {site_name} may update lesson guides, labs, and mentor schedules while preserving equivalent learning outcomes.</li></ul>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'terms-clauses-conduct',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => '2. Intellectual Property, Conduct & Liability',
+                            'text' => '<p>All curriculum videos, downloadable code templates, reading guides, assessments, and certificate designs published within the {site_name} LMS remain the intellectual property of {site_name} and its instructors.</p><ul><li><strong>Respectful Community Conduct:</strong> Harassment, plagiarism of peer repositories, or disruption of live workshops and Demo Days may result in immediate account suspension without refund.</li><li><strong>Career Outcomes Disclaimer:</strong> While {site_name} provides structured career preparation, resume reviews, and hiring partner showcases, employment offers depend on individual interview performance and market conditions.</li><li><strong>Policy Inquiries:</strong> Questions regarding these Terms may be directed to <a href="mailto:{contact_email}">{contact_email}</a>.</li></ul>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'terms-faqs',
+                        'type' => 'faqs',
+                        'data' => [
+                            'title' => 'Frequently Asked Terms Questions',
+                            'items' => [
+                                ['question' => 'Can I showcase my cohort capstone projects publicly?', 'answer' => 'Yes. You own the code you write in your assignments and capstone repositories and are encouraged to share them on GitHub and LinkedIn.'],
+                                ['question' => 'May I redistribute downloadable PDFs or slides?', 'answer' => 'No. Downloadable workbooks and proprietary starter kits are exclusively for enrolled learners and may not be uploaded publicly or resold.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'terms-cta',
+                        'type' => 'cta_banner',
+                        'data' => [
+                            'badge_text' => 'TRANSPARENT POLICIES',
+                            'title' => 'Review Our Privacy & Refund Commitments',
+                            'text' => 'Have questions before enrolling? Reach out to our admissions support team anytime.',
+                            'cta_text' => 'Read Refund & Return Policy',
+                            'cta_url' => '/refund-policy',
+                            'styles' => $ctaDarkStyle,
+                        ],
+                    ],
+                ],
+            ],
+
+            [
+                'slug' => 'privacy-policy',
+                'title' => 'Privacy Policy',
+                'meta_title' => 'Privacy Policy | {site_name}',
+                'meta_description' => 'Learn how {site_name} collects, protects, stores, and processes student account, payment proof, and learning progress data.',
+                'meta_keywords' => '{site_name}, privacy policy, data protection, student privacy',
+                'blocks' => [
+                    [
+                        'id' => 'privacy-hero',
+                        'type' => 'hero',
+                        'data' => [
+                            'badge' => 'DATA PROTECTION • UPDATED {year}',
+                            'title' => 'Privacy Policy',
+                            'subtitle' => 'How {site_name} collects, encrypts, uses, and safeguards your personal information, coursework submissions, and payment records.',
+                            'cta_text' => 'Contact Privacy Desk',
+                            'cta_url' => '/contact',
+                            'styles' => $heroBannerStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'privacy-pillars',
+                        'type' => 'features',
+                        'data' => [
+                            'title' => 'Our Privacy & Security Commitments',
+                            'subtitle' => 'Security-by-design practices built into the {site_name} learning platform.',
+                            'features' => [
+                                ['title' => 'Zero Card Storage', 'desc' => 'Online card/UPI checkouts are processed directly by PCI-DSS compliant payment gateways—we never store raw card details.'],
+                                ['title' => 'Private File Vaults', 'desc' => 'Uploaded payment proofs, assignment submissions, and private study files are stored outside public web directories behind authorization checks.'],
+                                ['title' => 'No Third-Party Data Selling', 'desc' => 'We never sell, rent, or broker student emails, phone numbers, or learning activity to advertising networks.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'privacy-collection',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => '1. Information We Collect & Why',
+                            'text' => '<p><strong>Account & Profile Data:</strong> When you register or submit an admissions inquiry, {site_name} collects your name, email address, optional phone number, target career track, and consent timestamps to provision your Student Portal and communicate cohort updates.</p><ul><li><strong>Learning Telemetry:</strong> Lesson completions, assignment submissions, mentor feedback, project URLs, and earned certificate credentials are recorded so you can track progress and verify certificates.</li><li><strong>Billing & Receipts:</strong> Order IDs, receipt numbers, currency, transaction references, and uploaded offline transfer slips are retained for tax, accounting, and audit compliance.</li><li><strong>Security Logs:</strong> IP addresses and login audit entries help protect accounts against brute-force attacks and unauthorized access.</li></ul>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'privacy-rights',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => '2. Your Privacy Rights & Retention',
+                            'text' => '<p>You may inspect and update your profile information anytime inside your Student Portal. You may also request export, correction, or deletion of personal records (subject to statutory billing retention requirements) by emailing <a href="mailto:{contact_email}">{contact_email}</a>.</p><p>Transactional emails (verification links, OTP login codes, paid invoices, certificate notifications, and abandoned cart reminders) are dispatched strictly in connection with your account activity and platform services.</p>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'privacy-faqs',
+                        'type' => 'faqs',
+                        'data' => [
+                            'title' => 'Privacy & Data Safety FAQs',
+                            'items' => [
+                                ['question' => 'Who can see my assignment submissions and payment proofs?', 'answer' => 'Only you and authorized platform administrators/instructors reviewing your coursework or payment verification can access them via authenticated endpoints.'],
+                                ['question' => 'How are passwords and OTPs protected?', 'answer' => 'Passwords and single-use OTPs are cryptographically hashed in the database and never stored in plaintext or exposed in client props.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'privacy-cta',
+                        'type' => 'cta_banner',
+                        'data' => [
+                            'badge_text' => 'PRIVACY QUESTIONS?',
+                            'title' => 'Need Data Access or Account Removal Assistance?',
+                            'text' => 'Reach our support team anytime with your registered email address for verification.',
+                            'cta_text' => 'Contact Support',
+                            'cta_url' => '/contact',
+                            'styles' => $ctaDarkStyle,
+                        ],
+                    ],
+                ],
+            ],
+
+            [
+                'slug' => 'refund-policy',
+                'title' => 'Refund & Return Policy',
+                'meta_title' => 'Refund & Return Policy | {site_name}',
+                'meta_description' => 'Transparent cohort tuition refund windows, course transfer options, and digital material return terms at {site_name}.',
+                'meta_keywords' => '{site_name}, refund policy, return policy, tuition cancellation',
+                'blocks' => [
+                    [
+                        'id' => 'refund-hero',
+                        'type' => 'hero',
+                        'data' => [
+                            'badge' => 'TUITION & REFUND GUARANTEE • {year}',
+                            'title' => 'Refund & Return Policy',
+                            'subtitle' => 'Fair, transparent guidelines for cohort cancellations, 7-day learning guarantee refunds, track transfers, and digital study material access.',
+                            'cta_text' => 'Submit a Refund Request',
+                            'cta_url' => '/contact',
+                            'styles' => $heroBannerStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'refund-summary-cards',
+                        'type' => 'features',
+                        'data' => [
+                            'title' => 'Refund & Transfer Overview',
+                            'subtitle' => 'Designed to give students peace of mind when enrolling in live or self-paced tracks.',
+                            'features' => [
+                                ['title' => '7-Day Full Refund Window', 'desc' => 'Request a 100% refund within 7 calendar days of purchase provided less than 20% of lessons and no certificate have been completed.'],
+                                ['title' => 'Free Cohort Deferral', 'desc' => 'Unable to continue this month? Transfer your active seat once to the next upcoming cohort batch at zero additional fee.'],
+                                ['title' => '5–7 Business Day Settlement', 'desc' => 'Approved refunds return automatically to the original Razorpay payment method or verified bank account within 5–7 business days.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'refund-eligibility',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => '1. Eligibility Criteria & Digital Course Returns',
+                            'text' => '<p>Because LMS courses include immediate access to proprietary reading guides, downloadable starter archives, and live mentor sessions, return and refund eligibility follows clear milestones:</p><ul><li><strong>Eligible for 100% Refund:</strong> Written request submitted within <strong>7 days of enrollment payment</strong>, with <strong>fewer than 20% of course lessons completed</strong> and no certificate issued.</li><li><strong>Duplicate or Failed Debit:</strong> If an online transaction was debited twice or failed after payment capture, full reimbursement is processed immediately upon reconciliation.</li><li><strong>Non-Refundable Cases:</strong> Enrollments exceeding 7 calendar days, learners who have completed more than 20% of lessons or downloaded full capstone packs, or accounts suspended for code-of-conduct violations.</li></ul>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'refund-process',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => '2. How to Request a Refund or Track Switch',
+                            'text' => '<p>To initiate a cancellation, refund, or batch transfer, send your <strong>Receipt Number</strong> (e.g., <code>C2W-PAY-...</code>) and registered email address via the <a href="/contact">Contact Admissions</a> page or email <a href="mailto:{contact_email}">{contact_email}</a>.</p><p>Our finance team reviews every request within <strong>2 business days</strong>. For offline NEFT/UPI payments, include verified bank refund details matching the original payer account.</p>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'refund-faqs',
+                        'type' => 'faqs',
+                        'data' => [
+                            'title' => 'Refund & Cancellation FAQs',
+                            'items' => [
+                                ['question' => 'Can I switch from Data Science to Full Stack after enrolling?', 'answer' => 'Yes. Within the first 14 days of cohort start, Admissions can switch your active track cleanly to another program of equal value or adjust tuition difference.'],
+                                ['question' => 'Are offline bank/UPI payments eligible for the 7-day refund policy?', 'answer' => 'Yes. Once your offline payment is verified and activated, the same 7-day / <20% lesson completion guarantee applies.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'refund-cta',
+                        'type' => 'cta_banner',
+                        'data' => [
+                            'badge_text' => 'NEED ASSISTANCE?',
+                            'title' => 'Talk to Admissions About Cohort Transfers or Refunds',
+                            'text' => 'Share your payment receipt number and our team will assist within 2 business days.',
+                            'cta_text' => 'Contact Admissions Team',
+                            'cta_url' => '/contact',
+                            'styles' => $ctaDarkStyle,
+                        ],
+                    ],
+                ],
+            ],
+
+            [
+                'slug' => 'cookie-policy',
+                'title' => 'Cookie Policy',
+                'meta_title' => 'Cookie Policy | {site_name}',
+                'meta_description' => 'Details on essential security cookies, session tokens, and optional analytics used on {site_name}.',
+                'meta_keywords' => '{site_name}, cookie policy, session security, csrf protection',
+                'blocks' => [
+                    [
+                        'id' => 'cookie-hero',
+                        'type' => 'hero',
+                        'data' => [
+                            'badge' => 'COOKIES & SESSION SECURITY • {year}',
+                            'title' => 'Cookie Policy',
+                            'subtitle' => 'How {site_name} uses strictly necessary session, CSRF security, and preference cookies to keep your portal fast and secure.',
+                            'styles' => $heroBannerStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'cookie-categories',
+                        'type' => 'features',
+                        'data' => [
+                            'title' => 'Types of Cookies We Use',
+                            'features' => [
+                                ['title' => 'Essential Auth & CSRF Cookies', 'desc' => 'HttpOnly session and XSRF-TOKEN cookies keep you signed in securely and prevent cross-site request forgery attacks.'],
+                                ['title' => 'Pending Cart Continuity', 'desc' => 'Session state remembers selected courses when guests click Add to Cart before signing into the Student Portal.'],
+                                ['title' => 'Optional Analytics', 'desc' => 'When configured by the site administrator, aggregate metrics measure page load reliability and learning guide reach.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'cookie-details',
+                        'type' => 'rich_text',
+                        'data' => [
+                            'title' => 'Managing Browser Cookies',
+                            'text' => '<p>You can clear or block cookies through your browser preferences at any time. Please note that disabling strictly necessary session cookies will prevent signing into the Student Portal or completing Razorpay/offline checkouts.</p><p>For questions about cookie governance, write to <a href="mailto:{contact_email}">{contact_email}</a>.</p>',
+                            'styles' => $compactSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'cookie-faqs',
+                        'type' => 'faqs',
+                        'data' => [
+                            'title' => 'Cookie FAQs',
+                            'items' => [
+                                ['question' => 'Does {site_name} run third-party retargeting ad cookies?', 'answer' => 'No. We focus strictly on essential authentication security, cart continuity, and administrator-configured analytics.'],
+                            ],
+                            'styles' => $lightSectionStyle,
+                        ],
+                    ],
+                    [
+                        'id' => 'cookie-cta',
+                        'type' => 'cta_banner',
+                        'data' => [
+                            'badge_text' => 'TRANSPARENCY',
+                            'title' => 'Explore Our Complete Privacy Policy',
+                            'text' => 'Learn how student coursework, credentials, and payment receipts are safeguarded.',
+                            'cta_text' => 'Read Privacy Policy',
+                            'cta_url' => '/privacy-policy',
+                            'styles' => $ctaDarkStyle,
+                        ],
+                    ],
+                ],
+            ],
         ];
 
         foreach ($pages as $p) {

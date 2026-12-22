@@ -1,6 +1,7 @@
 import React from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import CertificateRenderer from '@/Components/CertificateRenderer';
 import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Edit3, Mail, Printer, User } from 'lucide-react';
@@ -28,24 +29,22 @@ export default function CertificateShow({ certificate, resolvedTemplate }) {
                     </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-                    <Link href="/admin/lms/certificates" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <ArrowLeft size={14} /> Certificates Studio
-                    </Link>
+                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <AdminBackButton href="/admin/lms/certificates" label="Certificates Studio" style={{ marginBottom: 0 }} />
                     {certificate?.user_id && (
-                        <Link href={`/admin/lms/students/${certificate.user_id}`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <Link href={`/admin/lms/students/${certificate.user_route_key || certificate.user?.route_key}`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                             <User size={14} /> Student Profile
                         </Link>
                     )}
-                    {resolvedTemplate?.id && (
-                        <Link href={`/admin/lms/certificates/templates/${resolvedTemplate.id}/edit`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    {resolvedTemplate?.route_key && (
+                        <Link href={`/admin/lms/certificates/templates/${resolvedTemplate.route_key}/edit`} className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                             <Edit3 size={14} /> Customize Template
                         </Link>
                     )}
-                    {certificate?.id && (
+                    {certificate?.route_key && (
                         <button
                             type="button"
-                            onClick={() => router.post(`/admin/lms/certificates/${certificate.id}/send-email`, {}, { preserveScroll: true })}
+                            onClick={() => router.post(`/admin/lms/certificates/${certificate.route_key}/send-email`, {}, { preserveScroll: true })}
                             className="btn btn-secondary btn-small"
                             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                         >

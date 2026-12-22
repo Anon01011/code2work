@@ -9,7 +9,9 @@ class MobileOtpCode extends Model
 {
     protected $fillable = [
         'user_id',
+        'channel',
         'phone_normalized',
+        'target_email',
         'code_hash',
         'attempts',
         'max_attempts',

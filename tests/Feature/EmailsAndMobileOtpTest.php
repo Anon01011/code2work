@@ -143,11 +143,11 @@ class EmailsAndMobileOtpTest extends TestCase
 
         // 4. Student cannot trigger Admin resend; Admin can resend
         $this->actingAs($student)
-            ->post("/admin/lms/payments/{$payment1->id}/send-invoice")
+            ->post("/admin/lms/payments/{$payment1->route_key}/send-invoice")
             ->assertForbidden();
 
         $this->actingAs($admin)
-            ->post("/admin/lms/payments/{$payment1->id}/send-invoice")
+            ->post("/admin/lms/payments/{$payment1->route_key}/send-invoice")
             ->assertRedirect();
 
         Mail::assertSentCount(4);
@@ -176,12 +176,12 @@ class EmailsAndMobileOtpTest extends TestCase
 
         // Student forbidden
         $this->actingAs($student)
-            ->post("/admin/lms/cart-checkouts/{$cartItem->id}/send-reminder")
+            ->post("/admin/lms/cart-checkouts/{$cartItem->route_key}/send-reminder")
             ->assertForbidden();
 
         // Admin dispatches branded cart reminder with XSS payload check
         $this->actingAs($admin)
-            ->post("/admin/lms/cart-checkouts/{$cartItem->id}/send-reminder", [
+            ->post("/admin/lms/cart-checkouts/{$cartItem->route_key}/send-reminder", [
                 'custom_note' => '<script>alert("xss")</script> Flat 10% early-bird seat reserved for 24h.',
             ])
             ->assertRedirect();
@@ -203,7 +203,7 @@ class EmailsAndMobileOtpTest extends TestCase
         // Converted cart item should not dispatch reminder
         $fresh->update(['status' => CourseCartItem::STATUS_CONVERTED]);
         $this->actingAs($admin)
-            ->post("/admin/lms/cart-checkouts/{$fresh->id}/send-reminder")
+            ->post("/admin/lms/cart-checkouts/{$fresh->route_key}/send-reminder")
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -254,7 +254,7 @@ class EmailsAndMobileOtpTest extends TestCase
 
         // 1. Completing final lesson reaches 100% and automatically issues + emails certificate
         $this->actingAs($student)
-            ->post("/student/courses/{$course1->id}/lessons/{$lesson->id}/toggle")
+            ->post("/student/courses/{$course1->route_key}/lessons/{$lesson->route_key}/toggle")
             ->assertRedirect();
 
         $cert1 = Certificate::where('user_id', $student->id)->where('course_id', $course1->id)->first();
@@ -271,7 +271,7 @@ class EmailsAndMobileOtpTest extends TestCase
         // 2. Admin manual issuance on another course also sends email
         $course2 = Course::firstOrFail();
         $this->actingAs($admin)
-            ->post("/admin/lms/students/{$student->id}/certificate", [
+            ->post("/admin/lms/students/{$student->route_key}/certificate", [
                 'course_id' => $course2->id,
                 'title' => $course2->title . ' Honors Certificate',
             ])
@@ -279,11 +279,11 @@ class EmailsAndMobileOtpTest extends TestCase
 
         // 3. Admin resend certificate email + RBAC block for students
         $this->actingAs($student)
-            ->post("/admin/lms/certificates/{$cert1->id}/send-email")
+            ->post("/admin/lms/certificates/{$cert1->route_key}/send-email")
             ->assertForbidden();
 
         $this->actingAs($admin)
-            ->post("/admin/lms/certificates/{$cert1->id}/send-email")
+            ->post("/admin/lms/certificates/{$cert1->route_key}/send-email")
             ->assertRedirect();
 
         Mail::assertSentCount(3);
@@ -370,6 +370,7 @@ class EmailsAndMobileOtpTest extends TestCase
             'phone' => '+91 98765 43210',
             'password' => 'StrongPass#2026!',
             'password_confirmation' => 'StrongPass#2026!',
+            'accept_legal' => true,
         ])->assertRedirect();
 
         $student = User::where('email', 'neha.otp@example.com')->firstOrFail();
@@ -383,6 +384,7 @@ class EmailsAndMobileOtpTest extends TestCase
             'phone' => '91-98765-43210',
             'password' => 'StrongPass#2026!',
             'password_confirmation' => 'StrongPass#2026!',
+            'accept_legal' => true,
         ])->assertSessionHasErrors('phone');
 
         // 5. Enumeration check: Admin phone & unknown phone return generic status and create NO OTP
@@ -458,7 +460,7 @@ class EmailsAndMobileOtpTest extends TestCase
         $this->assertNotSame($capturedOtp, $freshOtp);
 
         $course = Course::where('status', 'published')->firstOrFail();
-        $this->post("/cart/add/{$course->id}", ['source' => 'public_catalog'])
+        $this->post("/cart/add/{$course->route_key}", ['source' => 'public_catalog'])
             ->assertRedirect(route('login', absolute: false));
 
         $this->post('/login/otp/verify', [

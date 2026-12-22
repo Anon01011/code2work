@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 
 import { Head, useForm, Link, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import GuestLayout from '@/Layouts/GuestLayout';
 import BlockRenderer from '@/Components/BlockRenderer';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import ThemeProvider from '@/Components/ThemeProvider';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { getContactEmail, getSiteName } from '@/lib/branding';
 
 import {
@@ -402,9 +404,10 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
     const { headerBlocks, footerBlocks, settings } = usePage().props;
     const siteName = getSiteName(settings);
     const contactEmail = getContactEmail(settings);
+    const isAuthTemplate = page.slug === 'auth-login' || page.slug === 'auth-register';
     const [hoveringHeader, setHoveringHeader] = useState(false);
     const [hoveringFooter, setHoveringFooter] = useState(false);
-    const [sidebarTab, setSidebarTab] = useState('elements');
+    const [sidebarTab, setSidebarTab] = useState(isAuthTemplate ? 'settings' : 'elements');
     const [widgetSearch, setWidgetSearch] = useState('');
     const [expandedBlockId, setExpandedBlockId] = useState(null);
     const [activeBlockSubTabs, setActiveBlockSubTabs] = useState({});
@@ -433,7 +436,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
         { id: 2, title: 'Applied AI & Data Engineering Demo Day', slug: 'data-demo-day', description: 'Graduating cohorts showcase production ML models and analytics pipelines.', event_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), location: 'Hybrid Campus & Stream', image_path: null },
     ];
 
-    const { data, setData, put, processing, errors } = useForm({
+    const { data, setData, put, processing, errors, isDirty } = useForm({
         title: page.title,
         slug: page.slug,
         meta_title: page.meta_title || '',
@@ -448,7 +451,11 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
         blocks: page.blocks || [],
     });
 
-    const isCorePage = ['home', 'about', 'events', 'contact'].includes(page.slug);
+    const isCorePage = ['home', 'about', 'events', 'contact', 'auth-login', 'auth-register'].includes(page.slug);
+    const { requestNavigation, UnsavedChangesDialog } = useUnsavedChangesGuard({
+        isDirty,
+        message: 'You have unsaved changes in the Page Builder. Exiting now will discard your edits.',
+    });
 
     // Revision History & Realtime Undo/Redo State
     const [history, setHistory] = useState([JSON.parse(JSON.stringify(page.blocks || []))]);
@@ -1842,7 +1849,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
     const handleSaveDraft = (e) => {
         if (e) e.preventDefault();
-        put(`/admin/pages/${page.id}`, {
+        put(`/admin/pages/${page.route_key}`, {
             data: { ...data, is_draft: true },
             preserveScroll: true,
             preserveState: true,
@@ -1855,7 +1862,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
     const handlePreview = () => {
         const targetUrl = data.slug === 'home' ? '/' : `/${data.slug}`;
-        put(`/admin/pages/${page.id}`, {
+        put(`/admin/pages/${page.route_key}`, {
             data: { ...data, is_draft: true },
             preserveScroll: true,
             preserveState: true,
@@ -1867,7 +1874,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
 
     const handleSubmit = (e) => {
         if (e) e.preventDefault();
-        put(`/admin/pages/${page.id}`, {
+        put(`/admin/pages/${page.route_key}`, {
             data: { ...data, is_draft: false },
             preserveScroll: true,
             preserveState: true,
@@ -4270,11 +4277,13 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                         <button
                             type="button"
                             onClick={() => {
-                                if (window.opener) {
-                                    window.close();
-                                } else {
-                                    window.location.href = '/admin/pages';
-                                }
+                                requestNavigation(() => {
+                                    if (window.opener) {
+                                        window.close();
+                                    } else {
+                                        window.location.href = '/admin/pages';
+                                    }
+                                });
                             }}
                             style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: TEXT_MUTED, background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '0.78rem', whiteSpace: 'nowrap', transition: 'color 0.2s', padding: 0 }}
                         >
@@ -4865,6 +4874,84 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                             </div>
                                         );
                                     })()}
+                                    {/* Auth Portal Appearance Studio (for auth-login & auth-register) */}
+                                    {isAuthTemplate && (() => {
+                                        const ws = data.wrapper_styles || {};
+                                        const setWs = (k, v) => setData('wrapper_styles', { ...ws, [k]: v });
+                                        const authBlockData = data.blocks?.[0]?.data || {};
+                                        const setAuthCopy = (k, v) => {
+                                            const baseBlock = data.blocks?.[0] || { id: `${page.slug}-hero`, type: 'auth_appearance', data: {} };
+                                            const rest = Array.isArray(data.blocks) ? data.blocks.slice(1) : [];
+                                            setData('blocks', [{ ...baseBlock, data: { ...(baseBlock.data || {}), [k]: v } }, ...rest]);
+                                        };
+                                        return (
+                                            <div style={{ marginBottom: '1.75rem', paddingBottom: '1.5rem', borderBottom: '1px solid #2e2e2a' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', border: '1px solid var(--accent-soft-border)' }}>
+                                                    <Sparkles size={16} color={ACCENT} />
+                                                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ddd' }}>
+                                                        {page.slug === 'auth-login' ? 'Login Page UI & Animation Studio' : 'Register Page UI & Animation Studio'}
+                                                    </span>
+                                                </div>
+
+                                                <FL label="Portal Tagline">
+                                                    <input {...inp} type="text" value={authBlockData.portal_label || ''} onChange={e => setAuthCopy('portal_label', e.target.value)} placeholder="Student Learning Portal" />
+                                                </FL>
+                                                <FL label="Top Pill Badge">
+                                                    <input {...inp} type="text" value={authBlockData.badge || ''} onChange={e => setAuthCopy('badge', e.target.value)} placeholder="Student Portal" />
+                                                </FL>
+                                                <FL label="Card Headline">
+                                                    <input {...inp} type="text" value={authBlockData.headline || ''} onChange={e => setAuthCopy('headline', e.target.value)} placeholder="Student Portal Login" />
+                                                </FL>
+                                                <FL label="Card Subtitle">
+                                                    <textarea {...inp} style={{ ...inp.style, minHeight: '64px' }} value={authBlockData.subtitle || ''} onChange={e => setAuthCopy('subtitle', e.target.value)} />
+                                                </FL>
+
+                                                <FL label="Theme Motion Animation">
+                                                    <select {...inp} value={ws.animation_preset || 'floating_orbs'} onChange={e => setWs('animation_preset', e.target.value)}>
+                                                        <option value="floating_orbs">Theme Glowing Orbs (Smooth)</option>
+                                                        <option value="grid_pulse">Animated Tech Grid Pulse</option>
+                                                        <option value="aurora_wave">Theme Aurora Wave</option>
+                                                        <option value="particles">Rising Glowing Particles</option>
+                                                        <option value="none">No Background Animation</option>
+                                                    </select>
+                                                </FL>
+
+                                                <FL label="Auth Card Surface Style">
+                                                    <select {...inp} value={ws.card_style || 'elevated'} onChange={e => setWs('card_style', e.target.value)}>
+                                                        <option value="elevated">Elevated Clean Card (Default)</option>
+                                                        <option value="glass">Frosted Glassmorphism</option>
+                                                        <option value="bordered">Theme-Accented Bordered Card</option>
+                                                    </select>
+                                                </FL>
+
+                                                <ColorInput label="Background Base Color" value={ws.bg_color || '#f8fafc'} defaultValue="#f8fafc" onChange={val => setWs('bg_color', val)} />
+
+                                                <FL label="Background Gradient CSS">
+                                                    <input {...inp} type="text" value={ws.bg_gradient || ''} onChange={e => setWs('bg_gradient', e.target.value)} placeholder="radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--accent-gold) 10%, transparent) 0%, transparent 45%), linear-gradient(135deg, #ffffff 0%, #f8fafc 54%, #f1f5f9 100%)" />
+                                                </FL>
+
+                                                <FL label="Background Image URL">
+                                                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                                                        <input {...inp} type="text" value={ws.bg_image || ''} onChange={e => setWs('bg_image', e.target.value)} placeholder="https://... or /storage/media/..." style={{ ...inp.style, flex: 1 }} />
+                                                        <button type="button" onClick={() => openMediaPicker(ws.bg_image || '', (url) => setWs('bg_image', url))} style={btnSmall}>
+                                                            Media
+                                                        </button>
+                                                    </div>
+                                                </FL>
+
+                                                <FL label={`Background Image Opacity (${ws.bg_image_opacity ?? 28}%)`}>
+                                                    <input type="range" min="0" max="100" step="5" value={ws.bg_image_opacity ?? 28} onChange={e => setWs('bg_image_opacity', parseInt(e.target.value, 10))} style={{ width: '100%', accentColor: ACCENT }} />
+                                                </FL>
+
+                                                <ColorInput label="Overlay Tint Color" value={ws.bg_overlay_color || '#ffffff'} defaultValue="#ffffff" onChange={val => setWs('bg_overlay_color', val)} />
+
+                                                <FL label={`Overlay Opacity (${ws.bg_overlay_opacity ?? 84}%)`}>
+                                                    <input type="range" min="0" max="100" step="5" value={ws.bg_overlay_opacity ?? 84} onChange={e => setWs('bg_overlay_opacity', parseInt(e.target.value, 10))} style={{ width: '100%', accentColor: ACCENT }} />
+                                                </FL>
+                                            </div>
+                                        );
+                                    })()}
+
                                     {/* Site Layout & Page Frame */}
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', padding: '0.75rem', background: 'var(--accent-gold-subtle)', borderRadius: '6px', border: '1px solid var(--accent-soft-border)' }}>
                                         <Settings2 size={16} color={ACCENT} />
@@ -5006,7 +5093,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                 flexDirection: 'column'
                             }}>
                                 {/* Simulated Interactive Header bar */}
-                                {!data.hide_header && page.slug !== 'header' && (
+                                {!isAuthTemplate && !data.hide_header && page.slug !== 'header' && (
                                     <div
                                         title="Click to Edit Global Header in Page Builder"
                                         onClick={() => {
@@ -5071,7 +5158,42 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                 )}
 
                                 {/* Block previews */}
-                                {data.blocks.length > 0 ? data.blocks.map((block, index) => {
+                                {isAuthTemplate ? (
+                                    <div style={{ position: 'relative' }}>
+                                        <GuestLayout
+                                            maxWidth={page.slug === 'auth-register' ? '560px' : '450px'}
+                                            overrideAppearance={{
+                                                wrapper_styles: data.wrapper_styles || {},
+                                                content: data.blocks?.[0]?.data || {},
+                                            }}
+                                            portalLabel={data.blocks?.[0]?.data?.portal_label || 'Student Learning Portal'}
+                                        >
+                                            <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
+                                                <div style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                                    padding: '0.25rem 0.75rem', borderRadius: '20px',
+                                                    background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)',
+                                                    fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.5rem',
+                                                }}>
+                                                    {data.blocks?.[0]?.data?.badge || (page.slug === 'auth-login' ? 'Student Portal' : 'New Student Enrollment')}
+                                                </div>
+                                                <h2 style={{ fontFamily: 'var(--font-title)', fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                                                    {data.blocks?.[0]?.data?.headline || (page.slug === 'auth-login' ? 'Student Portal Login' : `Join ${siteName}`)}
+                                                </h2>
+                                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: 0 }}>
+                                                    {data.blocks?.[0]?.data?.subtitle || 'Preview of your customizable student auth portal.'}
+                                                </p>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', pointerEvents: 'none' }}>
+                                                <div className="form-control" style={{ opacity: 0.7 }}>you@example.com</div>
+                                                <div className="form-control" style={{ opacity: 0.7 }}>••••••••••••</div>
+                                                <button type="button" className="btn btn-primary" style={{ width: '100%' }}>
+                                                    {page.slug === 'auth-login' ? 'Sign In to Portal' : 'Create Student Account'}
+                                                </button>
+                                            </div>
+                                        </GuestLayout>
+                                    </div>
+                                ) : data.blocks.length > 0 ? data.blocks.map((block, index) => {
                                     const isSelected = expandedBlockId === block.id;
                                     const IcoW = getWidgetIcon(block.type);
                                     const meta = getWidgetMeta(block.type);
@@ -5280,7 +5402,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                                 </div>
 
                                 {/* Simulated Interactive Footer bar */}
-                                {!data.hide_footer && page.slug !== 'footer' && (
+                                {!isAuthTemplate && !data.hide_footer && page.slug !== 'footer' && (
                                     <div
                                         title="Click to Edit Global Footer in Page Builder"
                                         onClick={() => {
@@ -5505,6 +5627,7 @@ export default function PageEdit({ page, headerPageId, footerPageId, courses = [
                 )}
 
             </div>
+            <UnsavedChangesDialog />
         </MediaPickerContext.Provider>
     );
 }

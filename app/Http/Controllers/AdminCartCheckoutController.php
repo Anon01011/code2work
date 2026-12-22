@@ -74,9 +74,9 @@ class AdminCartCheckoutController extends Controller
         ]);
     }
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, string $id)
     {
-        $item = CourseCartItem::findOrFail($id);
+        $item = CourseCartItem::findByRouteKeyOrFail($id);
 
         $validated = $request->validate([
             'follow_up_status' => ['required', Rule::in(CourseCartItem::FOLLOW_UP_STATUSES)],
@@ -95,9 +95,10 @@ class AdminCartCheckoutController extends Controller
     /**
      * Allow Admin to convert an incomplete/abandoned cart item directly into an active course enrollment.
      */
-    public function convertEnroll(int $id, CartTrackingService $cartService)
+    public function convertEnroll(string $id, CartTrackingService $cartService)
     {
-        $item = CourseCartItem::with(['user:id,name,is_admin', 'course:id,title'])->findOrFail($id);
+        $resolvedId = CourseCartItem::resolveOpaqueId($id);
+        $item = CourseCartItem::with(['user:id,name,is_admin', 'course:id,title'])->findOrFail($resolvedId);
         if (! $item->user || $item->user->is_admin) {
             return back()->withErrors(['enroll' => 'Only student accounts can be enrolled from cart records.']);
         }
@@ -131,9 +132,10 @@ class AdminCartCheckoutController extends Controller
     /**
      * Admin sends an abandoned-checkout / cart reminder email to the student.
      */
-    public function sendReminder(Request $request, int $id, StudentMailService $mailService)
+    public function sendReminder(Request $request, string $id, StudentMailService $mailService)
     {
-        $item = CourseCartItem::with(['user:id,name,email', 'course:id,title,slug'])->findOrFail($id);
+        $resolvedId = CourseCartItem::resolveOpaqueId($id);
+        $item = CourseCartItem::with(['user:id,name,email', 'course:id,title,slug'])->findOrFail($resolvedId);
         if ($item->status === CourseCartItem::STATUS_CONVERTED) {
             return back()->with('error', 'This student has already completed enrollment for this course.');
         }
@@ -161,9 +163,9 @@ class AdminCartCheckoutController extends Controller
         return back()->with('success', "Checkout reminder email sent to {$item->user->email}.");
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
-        $item = CourseCartItem::findOrFail($id);
+        $item = CourseCartItem::findByRouteKeyOrFail($id);
         $item->delete();
 
         return back()->with('success', 'Cart / checkout tracking record removed.');

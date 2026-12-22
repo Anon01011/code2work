@@ -51,11 +51,11 @@ export default function Cart({
     const siteName = getSiteName(settings);
     const handleRemove = (item) => {
         if (!confirm(`Remove "${item.course?.title || 'this course'}" from your cart?`)) return;
-        router.delete(`/student/cart/${item.id}`, { preserveScroll: true });
+        router.delete(`/student/cart/${item.route_key}`, { preserveScroll: true });
     };
 
-    const handleFreeEnroll = (courseId) => {
-        router.post(`/student/courses/${courseId}/enroll`, {}, { preserveScroll: true });
+    const handleFreeEnroll = (courseKey) => {
+        router.post(`/student/courses/${courseKey}/enroll`, {}, { preserveScroll: true });
     };
 
     const totalAmount = cartItems.reduce((sum, item) => {
@@ -149,11 +149,11 @@ export default function Cart({
                                                         Pending Offline ({pendingReceipt})
                                                     </Link>
                                                 ) : effectivePrice > 0 && gatewayEnabled ? (
-                                                    <Link href={`/student/courses/${course.id}/checkout`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                    <Link href={`/student/courses/${course.route_key}/checkout`} className="btn btn-primary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                                         <CreditCard size={13} /> Proceed to Checkout <ArrowRight size={13} />
                                                     </Link>
                                                 ) : canSelfEnroll && effectivePrice <= 0 ? (
-                                                    <button type="button" onClick={() => handleFreeEnroll(course.id)} className="btn btn-primary btn-small">
+                                                    <button type="button" onClick={() => handleFreeEnroll(course.route_key)} className="btn btn-primary btn-small">
                                                         Enroll Free Now
                                                     </button>
                                                 ) : (

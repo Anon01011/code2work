@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CertificateTemplate extends Model
 {
+    use HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'certificate_template';
+    }
     public const LAYOUT_STYLES = [
         'classic_gold',
         'parchment_scroll',

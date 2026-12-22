@@ -79,6 +79,9 @@ Rather than stitching together separate tools for marketing pages, student learn
 
 ### F. Content, Marketing, SEO & Site Settings
 - **Blog CMS & Categories (`/admin/blog`, `/blog`):** Dynamic categories, cover artwork upload or URL, Markdown-style article renderer (headings, code blocks, quotes, lists, safe links), featured post highlighting, reading-time calculator, and tag filtering.
+- **Branded Student Email Suite (`StudentMailService`):** Automated responsive transactional emails synced to your live Admin brand/color/SMTP settings: Payment Invoice & Receipt (auto-sent on Razorpay verify/webhook, offline approval, manual entry + Admin resend), Abandoned Cart Recovery Reminders, Course Completion & Certificate Awarded emails (+ Admin resend), Branded Forgot Password & Email Verification emails, and Mobile Login OTP notifications.
+- **Mobile Number + OTP Student Login (Admin-Togglable):** Optional student-only passwordless login via Mobile + 6-digit OTP (`email`, `sms_webhook`, or `email_and_webhook` channels), configurable 3–30 min expiry, SSRF-guarded webhook delivery, 45-second cooldown, and 5-attempt challenge invalidation.
+- **Dynamic White-Label Branding & Auth UX:** Single-source-of-truth `site_name` in Admin Settings updates page titles, Open Graph metadata, public headers/footers, Student & Admin portals, emails, and certificate issuers automatically; login and registration forms include accessible show/hide password toggles, live confirmation matching, and a real-time password strength checklist aligned with server validation.
 - **Workshops & Demo Days (`/admin/events`, `/events`):** Schedule events, upload photo/video galleries, collect pass/seat RSVPs into the Inquiries Inbox, and search public listings.
 - **Contact Inquiries Inbox & Automated Email Notifications (`/admin/inquiries`):** Inbox workspace with read/unread tracking, direct conversion to student enrollment, and automated SMTP alerts via `InquiryNotificationService`.
 - **Media Library (`/admin/media`):** Reusable visual asset picker modal across Settings, Courses, Blog, Events, and Page Builder.
@@ -112,9 +115,8 @@ Rather than stitching together separate tools for marketing pages, student learn
 3. **Auditability & Accountability Out of the Box:** Admins can inspect failed logins, bot traps, IP blocks, payment receipts, offline proof files, student submissions, and abandoned cart journeys—giving operational transparency for both admissions teams and compliance reviews.
 4. **Clean, Industry-Standard Stack (No Lock-In or Obfuscation):** Built strictly on official Laravel 13, Inertia.js v2, React 18, Eloquent ORM, and standard relational migrations—making the codebase straightforward for any experienced engineering team to audit, maintain, host, or extend.
 5. **Verified by Automated Regression Tests & Continuous Hardening:**
-   - **2 Full-System Security & Functional Audit Passes** documented in [SECURITY_AUDIT_AND_HARDENING.md](file:///c:/Ketan/projects/lumira/docs/SECURITY_AUDIT_AND_HARDENING.md).
-   - **57 Automated Feature & Unit Tests (793 Assertions)** covering auth portals, custom admin slug & HMAC key checks, IDOR boundaries, private downloads, Razorpay signature & webhook replay checks, abandoned cart lifecycle, URL validation, and CMS draft preservation—passing with `0` failures.
-   - **Zero Known Production JS Vulnerabilities:** `npm audit --omit=dev` verified `found 0 vulnerabilities` after upgrading `dompurify`, and Vite production compilation (`npm run build`) succeeded cleanly across `2,809` modules.
+   - **3 Security & Functional Hardening Passes** documented in [SECURITY_AUDIT_AND_HARDENING.md](file:///c:/Ketan/projects/lumira/docs/SECURITY_AUDIT_AND_HARDENING.md), covering custom admin stealth slugs (`/{adminSlug}` & post-logout continuity), transactional email escaping, Mobile OTP hashing/SSRF/rate-limit controls, IDOR boundaries, Razorpay signature/webhook verification, abandoned cart tracking, and dynamic branding/password policy parity.
+   - **Zero Known Production JS Vulnerabilities:** Verified cleanly via `npm audit --omit=dev` alongside Vite production bundle compilation (`npm run build`) and automated Laravel PHPUnit feature tests.
 
 ---
 

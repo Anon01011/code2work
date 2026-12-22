@@ -45,7 +45,7 @@ export default function Progress({ enrollments = [], submissions = [], metrics =
                             {enrollments.map(en => (
                                 <div key={en.id}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', fontWeight: 700, marginBottom: '0.35rem' }}>
-                                        <Link href={`/student/courses/${en.course_id}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>{en.course?.title}</Link>
+                                        <Link href={`/student/courses/${en.course_route_key || en.course?.route_key}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>{en.course?.title}</Link>
                                         <span style={{ color: 'var(--accent-gold)' }}>{en.progress_percent}%</span>
                                     </div>
                                     <div style={{ height: '9px', background: 'var(--border-color)', borderRadius: '99px', overflow: 'hidden' }}>

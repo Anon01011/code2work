@@ -22,9 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ProtectAdminUrl::class,
         ]);
 
-        // Admin role middleware alias
+        // Admin role & optional email verification middleware aliases
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'email.verified.optional' => \App\Http\Middleware\EnsureEmailVerifiedWhenEnabled::class,
         ]);
 
         // Ensure admin URL/secret-key protection executes before auth guest redirects

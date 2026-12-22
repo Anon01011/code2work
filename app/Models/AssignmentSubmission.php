@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AssignmentSubmission extends Model
 {
+    use HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'submission';
+    }
     protected $fillable = [
         'assignment_id', 'user_id', 'submission_url',
         'submission_file_path', 'submission_file_name', 'submission_file_size',

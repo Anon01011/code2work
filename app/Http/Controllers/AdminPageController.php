@@ -10,6 +10,8 @@ use App\Models\Event;
 use App\Models\Instructor;
 use App\Models\LearningMaterial;
 use App\Models\Page;
+use App\Services\AdminAuditService;
+use App\Support\LegalPages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -21,12 +23,47 @@ class AdminPageController extends Controller
      */
     public function index()
     {
+        foreach (['auth-login' => 'Student Login UI', 'auth-register' => 'Student Registration UI'] as $authSlug => $authTitle) {
+            Page::firstOrCreate(
+                ['slug' => $authSlug],
+                [
+                    'title' => $authTitle,
+                    'blocks' => [
+                        [
+                            'id' => "{$authSlug}-hero",
+                            'type' => 'auth_appearance',
+                            'data' => [
+                                'badge' => $authSlug === 'auth-login' ? 'Student Portal' : 'New Student Enrollment',
+                                'headline' => $authSlug === 'auth-login' ? 'Student Portal Login' : 'Join {site_name}',
+                                'subtitle' => $authSlug === 'auth-login'
+                                    ? 'Access your courses, assignments, live projects, and certificates.'
+                                    : 'Create your student account to access courses, labs, and career prep.',
+                                'portal_label' => $authSlug === 'auth-login' ? 'Student Learning Portal' : 'Student & Academy Portal',
+                            ],
+                        ],
+                    ],
+                    'wrapper_styles' => [
+                        'bg_color' => '#f8fafc',
+                        'bg_gradient' => 'radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--accent-gold) 10%, transparent) 0%, transparent 45%), linear-gradient(135deg, #ffffff 0%, #f8fafc 54%, #f1f5f9 100%)',
+                        'bg_image' => '',
+                        'bg_image_opacity' => 28,
+                        'bg_overlay_color' => '#ffffff',
+                        'bg_overlay_opacity' => 84,
+                        'animation_preset' => 'floating_orbs',
+                        'card_style' => 'elevated',
+                    ],
+                    'status' => 'published',
+                ]
+            );
+        }
+
         $pages = Page::select('id', 'title', 'slug', 'status', 'blocks', 'meta_title', 'meta_description', 'meta_keywords', 'updated_at')
             ->orderBy('id')
             ->get()
             ->map(function ($p) {
                 return [
                     'id' => $p->id,
+                    'route_key' => $p->route_key,
                     'title' => $p->title,
                     'slug' => $p->slug,
                     'status' => $p->status ?? 'published',
@@ -87,7 +124,15 @@ class AdminPageController extends Controller
 
         $page = Page::create($validated);
 
-        return redirect()->route('admin.pages.edit', $page->id)
+        AdminAuditService::log(
+            'page.created',
+            "Created CMS page '{$page->title}' ({$page->slug}).",
+            'page',
+            $page->route_key,
+            $page->title
+        );
+
+        return redirect()->route('admin.pages.edit', $page->route_key)
             ->with('success', 'Page created successfully! Build your custom layouts using the Elementor builder.');
     }
 
@@ -96,7 +141,7 @@ class AdminPageController extends Controller
      */
     public function edit($id)
     {
-        $page = Page::findOrFail($id);
+        $page = Page::findByRouteKeyOrFail((string) $id);
         $headerPage = Page::where('slug', 'header')->first();
         $footerPage = Page::where('slug', 'footer')->first();
         $selectedCourse = str_starts_with($page->slug, 'programs/')
@@ -110,8 +155,8 @@ class AdminPageController extends Controller
 
         return Inertia::render('Admin/PageEdit', [
             'page' => $page,
-            'headerPageId' => $headerPage ? $headerPage->id : null,
-            'footerPageId' => $footerPage ? $footerPage->id : null,
+            'headerPageId' => $headerPage ? $headerPage->route_key : null,
+            'footerPageId' => $footerPage ? $footerPage->route_key : null,
             'courses' => $publishedCourses,
             'instructors' => $activeInstructors,
             'latestPosts' => BlogPost::where('status', 'published')->orderByDesc('published_at')->take(6)->get(),
@@ -133,7 +178,8 @@ class AdminPageController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $page = Page::findOrFail($id);
+        $resolvedId = Page::resolveOpaqueId((string) $id);
+        $page = Page::findOrFail($resolvedId);
 
         $rules = [
             'title' => 'required|string|max:255',
@@ -151,9 +197,9 @@ class AdminPageController extends Controller
         ];
 
         // Do not allow slug modification for core pages
-        $coreSlugs = ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources', 'header', 'footer'];
+        $coreSlugs = ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources', 'header', 'footer', 'auth-login', 'auth-register'];
         if (!in_array($page->slug, $coreSlugs)) {
-            $rules['slug'] = ['required', 'string', 'max:255', 'regex:/^[a-z0-9\-\/]+$/i', 'unique:pages,slug,' . $id];
+            $rules['slug'] = ['required', 'string', 'max:255', 'regex:/^[a-z0-9\-\/]+$/i', 'unique:pages,slug,' . $resolvedId];
         }
 
         $validated = $request->validate($rules);
@@ -165,6 +211,9 @@ class AdminPageController extends Controller
 
         if (isset($validated['blocks'])) {
             $validated['blocks'] = $this->sanitizeBlocksPayload($validated['blocks']);
+        }
+        if (isset($validated['wrapper_styles']) && is_array($validated['wrapper_styles'])) {
+            $validated['wrapper_styles'] = $this->sanitizeBlocksPayload($validated['wrapper_styles']);
         }
 
         if ($request->boolean('is_draft')) {
@@ -184,10 +233,20 @@ class AdminPageController extends Controller
 
         $page->update($validated);
 
+        AdminAuditService::log(
+            $request->boolean('is_draft') ? 'page.draft_saved' : 'page.published',
+            ($request->boolean('is_draft') ? 'Saved draft for ' : 'Published ') . "CMS page '{$page->title}' ({$page->slug}).",
+            'page',
+            $page->route_key,
+            $page->title
+        );
+
         cache()->forget('header_blocks');
         cache()->forget('footer_blocks');
         cache()->forget('header_wrapper_styles');
         cache()->forget('footer_wrapper_styles');
+        cache()->forget('auth_themes_config');
+        LegalPages::forgetCache();
 
         return back()->with('success', $msg);
     }
@@ -230,14 +289,25 @@ class AdminPageController extends Controller
      */
     public function destroy($id)
     {
-        $page = Page::findOrFail($id);
+        $page = Page::findByRouteKeyOrFail((string) $id);
 
-        // Protect core system pages
-        if (in_array($page->slug, ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources', 'header', 'footer'])) {
-            return back()->with('error', 'Core system pages cannot be trashed.');
+        // Protect core system & legal pages
+        if (in_array($page->slug, ['home', 'about', 'blog', 'contact', 'events', 'pricing-scholarships', 'programs', 'learning-experience', 'career-support', 'learning-resources', 'header', 'footer', 'auth-login', 'auth-register', 'terms-and-conditions', 'privacy-policy', 'refund-policy', 'cookie-policy'])) {
+            return back()->with('error', 'Core system and compliance pages cannot be trashed. Toggle visibility in Settings instead.');
         }
 
+        $title = $page->title;
+        $routeKey = $page->route_key;
         $page->delete();
+        LegalPages::forgetCache();
+
+        AdminAuditService::log(
+            'page.trashed',
+            "Moved CMS page '{$title}' to trash.",
+            'page',
+            $routeKey,
+            $title
+        );
 
         return redirect()->route('admin.pages.index')
             ->with('success', "Page '{$page->title}' moved to trash successfully.");
@@ -248,8 +318,10 @@ class AdminPageController extends Controller
      */
     public function restore($id)
     {
-        $page = Page::onlyTrashed()->findOrFail($id);
+        $resolvedId = Page::resolveOpaqueId((string) $id);
+        $page = Page::onlyTrashed()->findOrFail($resolvedId);
         $page->restore();
+        LegalPages::forgetCache();
 
         return redirect()->route('admin.pages.index')
             ->with('success', "Page '{$page->title}' restored successfully.");
@@ -260,7 +332,8 @@ class AdminPageController extends Controller
      */
     public function forceDelete($id)
     {
-        $page = Page::onlyTrashed()->findOrFail($id);
+        $resolvedId = Page::resolveOpaqueId((string) $id);
+        $page = Page::onlyTrashed()->findOrFail($resolvedId);
         $page->forceDelete();
 
         return redirect()->route('admin.pages.index')
@@ -272,7 +345,7 @@ class AdminPageController extends Controller
      */
     public function updateSeo(Request $request, $id)
     {
-        $page = Page::findOrFail($id);
+        $page = Page::findByRouteKeyOrFail((string) $id);
 
         $validated = $request->validate([
             'meta_title'       => 'nullable|string|max:255',

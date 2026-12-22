@@ -34,6 +34,14 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:10,1,otp_verify')
         ->name('login.otp.verify');
 
+    Route::post('login/email-otp/request', [MobileOtpAuthController::class, 'requestEmailOtp'])
+        ->middleware('throttle:6,1,email_otp_request')
+        ->name('login.email_otp.request');
+
+    Route::post('login/email-otp/verify', [MobileOtpAuthController::class, 'verifyEmailOtp'])
+        ->middleware('throttle:10,1,email_otp_verify')
+        ->name('login.email_otp.verify');
+
     Route::get('admin/login', [AdminAuthenticatedSessionController::class, 'create'])
         ->name('admin.login');
 

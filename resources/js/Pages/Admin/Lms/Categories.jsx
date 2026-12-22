@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Edit3, FolderKanban, Plus, Save, Trash2, X } from 'lucide-react';
 
@@ -15,7 +16,7 @@ export default function Categories({ categories = [] }) {
     });
 
     const startEdit = (cat) => {
-        setEditingId(cat.id);
+        setEditingId(cat.route_key);
         form.clearErrors();
         form.setData({
             name: cat.name || '',
@@ -53,7 +54,7 @@ export default function Categories({ categories = [] }) {
         if (!confirm(`Delete category "${cat.name}"? Existing courses remain intact and keep their category text.`)) {
             return;
         }
-        router.delete(`/admin/lms/categories/${cat.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/categories/${cat.route_key}`, { preserveScroll: true });
     };
 
     const inputStyle = {
@@ -67,9 +68,7 @@ export default function Categories({ categories = [] }) {
             <Head title={pageTitle('Course Categories — Admin', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <Link href="/admin/lms/courses" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>
-                    <ArrowLeft size={15} /> Back to Courses Directory
-                </Link>
+                <AdminBackButton href="/admin/lms/courses" label="Back to Courses Directory" isDirty={form.isDirty} style={{ marginBottom: 0 }} />
                 <Link
                     href="/admin/lms/courses/create"
                     style={{

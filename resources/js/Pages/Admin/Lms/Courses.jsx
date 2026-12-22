@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import {
     Award, BookOpen, ClipboardCheck, Edit3, Eye, FolderKanban, GraduationCap,
@@ -36,12 +37,14 @@ export default function Courses({ courses = [], instructors = [], categories = [
         if (!confirm(`Delete course "${c.title}"? This will also remove associated materials, assignments, and enrollments.`)) {
             return;
         }
-        router.delete(`/admin/lms/courses/${c.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/courses/${c.route_key}`, { preserveScroll: true });
     };
 
     return (
         <AdminLayout>
             <Head title={pageTitle('Courses Manager — Admin', settings)} />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" />
 
             <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
@@ -207,7 +210,7 @@ export default function Courses({ courses = [], instructors = [], categories = [
                                             </span>
                                         )}
                                     </div>
-                                    <Link href={`/admin/lms/courses/${c.id}`} style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)', textDecoration: 'none', display: 'block' }}>
+                                    <Link href={`/admin/lms/courses/${c.route_key}`} style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)', textDecoration: 'none', display: 'block' }}>
                                         {c.title}
                                     </Link>
                                     <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.25rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -229,7 +232,7 @@ export default function Courses({ courses = [], instructors = [], categories = [
 
                                 <div style={{ display: 'flex', gap: '0.45rem' }}>
                                     <Link
-                                        href={`/admin/lms/courses/${c.id}`}
+                                        href={`/admin/lms/courses/${c.route_key}`}
                                         style={{
                                             display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
                                             padding: '0.46rem 0.8rem', borderRadius: '7px',
@@ -240,7 +243,7 @@ export default function Courses({ courses = [], instructors = [], categories = [
                                         <Eye size={13} /> Manage Course
                                     </Link>
                                     <Link
-                                        href={`/admin/lms/courses/${c.id}/edit`}
+                                        href={`/admin/lms/courses/${c.route_key}/edit`}
                                         style={{
                                             display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
                                             padding: '0.46rem 0.72rem', borderRadius: '7px',

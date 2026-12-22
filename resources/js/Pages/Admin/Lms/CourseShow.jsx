@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import {
     ArrowDown, ArrowLeft, ArrowUp, Award, BookOpen, ClipboardCheck, Clock, Download,
     Edit3, ExternalLink, FileText, GraduationCap, Library, Link2, PlayCircle,
@@ -68,33 +69,33 @@ export default function CourseShow({ course, instructors = [] }) {
     const handleSaveLesson = (e) => {
         e.preventDefault();
         if (editingLesson) {
-            lessonForm.put(`/admin/lms/courses/${course.id}/lessons/${editingLesson.id}`, {
+            lessonForm.put(`/admin/lms/courses/${course.route_key}/lessons/${editingLesson.route_key}`, {
                 preserveScroll: true,
                 onSuccess: () => setLessonModalOpen(false),
             });
         } else {
-            lessonForm.post(`/admin/lms/courses/${course.id}/lessons`, {
+            lessonForm.post(`/admin/lms/courses/${course.route_key}/lessons`, {
                 preserveScroll: true,
                 onSuccess: () => setLessonModalOpen(false),
             });
         }
     };
 
-    const handleReorderLesson = (lessonId, direction) => {
-        router.patch(`/admin/lms/courses/${course.id}/lessons/${lessonId}/reorder`, { direction }, { preserveScroll: true });
+    const handleReorderLesson = (lessonKey, direction) => {
+        router.patch(`/admin/lms/courses/${course.route_key}/lessons/${lessonKey}/reorder`, { direction }, { preserveScroll: true });
     };
 
     const handleDeleteLesson = (lesson) => {
         if (!confirm(`Delete lesson "${lesson.title}"? Student completions for this lesson will also be removed.`)) {
             return;
         }
-        router.delete(`/admin/lms/courses/${course.id}/lessons/${lesson.id}`, { preserveScroll: true });
+        router.delete(`/admin/lms/courses/${course.route_key}/lessons/${lesson.route_key}`, { preserveScroll: true });
     };
 
     const handleAssignInstructor = (e) => {
         e.preventDefault();
         setSavingInstructor(true);
-        router.patch(`/admin/lms/courses/${course.id}/assign-instructor`, {
+        router.patch(`/admin/lms/courses/${course.route_key}/assign-instructor`, {
             instructor_id: selectedInstructorId || null,
         }, {
             preserveScroll: true,
@@ -107,12 +108,15 @@ export default function CourseShow({ course, instructors = [] }) {
             <Head title={`${course.title} | Course Hub`} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <Link href="/admin/lms/courses" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>
-                    <ArrowLeft size={15} /> Back to Courses Directory
-                </Link>
+                <AdminBackButton
+                    href="/admin/lms/courses"
+                    label="Back to Courses Directory"
+                    isDirty={Boolean((lessonModalOpen && lessonForm.isDirty) || String(selectedInstructorId) !== String(course?.instructor_id || ''))}
+                    style={{ marginBottom: 0 }}
+                />
                 <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
                     <Link
-                        href={`/admin/lms/materials?course_id=${course.id}`}
+                        href={`/admin/lms/materials?course_id=${course.route_key}`}
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                             padding: '0.52rem 0.9rem', borderRadius: '8px',
@@ -123,7 +127,7 @@ export default function CourseShow({ course, instructors = [] }) {
                         <Plus size={14} /> Add Material
                     </Link>
                     <Link
-                        href={`/admin/lms/assignments?course_id=${course.id}`}
+                        href={`/admin/lms/assignments?course_id=${course.route_key}`}
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                             padding: '0.52rem 0.9rem', borderRadius: '8px',
@@ -134,7 +138,7 @@ export default function CourseShow({ course, instructors = [] }) {
                         <Plus size={14} /> Add Assignment
                     </Link>
                     <Link
-                        href={`/admin/lms/courses/${course.id}/edit`}
+                        href={`/admin/lms/courses/${course.route_key}/edit`}
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
                             padding: '0.52rem 1rem', borderRadius: '8px',
@@ -185,7 +189,7 @@ export default function CourseShow({ course, instructors = [] }) {
                             <h2 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Lead Instructor</h2>
                         </div>
                         {course.instructor && (
-                            <Link href={`/admin/lms/instructors/${course.instructor.id}/edit`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
+                            <Link href={`/admin/lms/instructors/${course.instructor.route_key}/edit`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
                                 Edit Profile ↗
                             </Link>
                         )}
@@ -240,7 +244,7 @@ export default function CourseShow({ course, instructors = [] }) {
                             <BookOpen size={16} style={{ color: 'var(--accent-gold)' }} />
                             <h2 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Curriculum Modules ({course.modules?.length || 0})</h2>
                         </div>
-                        <Link href={`/admin/lms/courses/${course.id}/edit`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
+                        <Link href={`/admin/lms/courses/${course.route_key}/edit`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
                             Reorder / Edit
                         </Link>
                     </div>
@@ -321,10 +325,10 @@ export default function CourseShow({ course, instructors = [] }) {
                                 </div>
 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                                    <button type="button" onClick={() => handleReorderLesson(lesson.id, 'up')} disabled={idx === 0} title="Move Up" style={{ padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-secondary)', cursor: idx === 0 ? 'not-allowed' : 'pointer' }}>
+                                    <button type="button" onClick={() => handleReorderLesson(lesson.route_key, 'up')} disabled={idx === 0} title="Move Up" style={{ padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-secondary)', cursor: idx === 0 ? 'not-allowed' : 'pointer' }}>
                                         <ArrowUp size={13} />
                                     </button>
-                                    <button type="button" onClick={() => handleReorderLesson(lesson.id, 'down')} disabled={idx === lessons.length - 1} title="Move Down" style={{ padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-secondary)', cursor: idx === lessons.length - 1 ? 'not-allowed' : 'pointer' }}>
+                                    <button type="button" onClick={() => handleReorderLesson(lesson.route_key, 'down')} disabled={idx === lessons.length - 1} title="Move Down" style={{ padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-secondary)', cursor: idx === lessons.length - 1 ? 'not-allowed' : 'pointer' }}>
                                         <ArrowDown size={13} />
                                     </button>
                                     <button type="button" onClick={() => openEditLesson(lesson)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer' }}>
@@ -348,7 +352,7 @@ export default function CourseShow({ course, instructors = [] }) {
                             <Library size={16} style={{ color: 'var(--accent-gold)' }} />
                             <h2 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Study Materials ({materials.length})</h2>
                         </div>
-                        <Link href={`/admin/lms/materials?course_id=${course.id}`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
+                        <Link href={`/admin/lms/materials?course_id=${course.route_key}`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
                             Manage / Add +
                         </Link>
                     </div>
@@ -363,7 +367,7 @@ export default function CourseShow({ course, instructors = [] }) {
                                         <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{mat.topic} • {mat.type} • {mat.delivery_mode || 'url'}</div>
                                     </div>
                                     {mat.has_file ? (
-                                        <a href={`/admin/lms/materials/${mat.id}/download`} style={{ color: 'var(--accent-gold)', fontSize: '0.75rem', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                        <a href={`/admin/lms/materials/${mat.route_key}/download`} style={{ color: 'var(--accent-gold)', fontSize: '0.75rem', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                                             <Download size={13} /> File
                                         </a>
                                     ) : mat.resource_url ? (
@@ -385,7 +389,7 @@ export default function CourseShow({ course, instructors = [] }) {
                             <ClipboardCheck size={16} style={{ color: 'var(--accent-gold)' }} />
                             <h2 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>Assignments ({assignments.length})</h2>
                         </div>
-                        <Link href={`/admin/lms/assignments?course_id=${course.id}`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
+                        <Link href={`/admin/lms/assignments?course_id=${course.route_key}`} style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-gold)', textDecoration: 'none' }}>
                             Manage / Add +
                         </Link>
                     </div>
@@ -455,7 +459,7 @@ export default function CourseShow({ course, instructors = [] }) {
                                         </td>
                                         <td style={{ padding: '0.68rem 0.6rem', textAlign: 'right' }}>
                                             {en.user && (
-                                                <Link href={`/admin/lms/students/${en.user.id}`} style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.78rem' }}>
+                                                <Link href={`/admin/lms/students/${en.user.route_key}`} style={{ color: 'var(--accent-gold)', fontWeight: 700, textDecoration: 'none', fontSize: '0.78rem' }}>
                                                     View Student ↗
                                                 </Link>
                                             )}

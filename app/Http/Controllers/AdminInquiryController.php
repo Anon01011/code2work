@@ -44,7 +44,7 @@ class AdminInquiryController extends Controller
      */
     public function markAsRead($id)
     {
-        $inquiry = ContactInquiry::findOrFail($id);
+        $inquiry = ContactInquiry::findByRouteKeyOrFail((string) $id);
         if ($inquiry->status === 'unread') {
             $inquiry->update(['status' => 'read']);
         }
@@ -57,7 +57,7 @@ class AdminInquiryController extends Controller
      */
     public function destroy($id)
     {
-        $inquiry = ContactInquiry::findOrFail($id);
+        $inquiry = ContactInquiry::findByRouteKeyOrFail((string) $id);
         $inquiry->delete();
 
         return redirect()->route('admin.inquiries.index')

@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BlogCategory extends Model
 {
+    use HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'blog_category';
+    }
     protected $fillable = [
         'name',
         'slug',

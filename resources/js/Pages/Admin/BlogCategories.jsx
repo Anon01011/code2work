@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Edit3, FolderKanban, Plus, Save, Trash2, X } from 'lucide-react';
 
@@ -15,7 +16,7 @@ export default function BlogCategories({ categories = [] }) {
     });
 
     const startEdit = (cat) => {
-        setEditingId(cat.id);
+        setEditingId(cat.route_key);
         form.clearErrors();
         form.setData({
             name: cat.name || '',
@@ -53,7 +54,7 @@ export default function BlogCategories({ categories = [] }) {
         if (!confirm(`Delete blog category "${cat.name}"? Existing articles remain intact and keep their category label.`)) {
             return;
         }
-        router.delete(`/admin/blog/categories/${cat.id}`, { preserveScroll: true });
+        router.delete(`/admin/blog/categories/${cat.route_key}`, { preserveScroll: true });
     };
 
     const inputStyle = {
@@ -67,9 +68,7 @@ export default function BlogCategories({ categories = [] }) {
             <Head title={pageTitle('Blog Categories — Admin', settings)} />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <Link href="/admin/blog" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>
-                    <ArrowLeft size={15} /> Back to Blog Posts
-                </Link>
+                <AdminBackButton href="/admin/blog" label="Back to Blog Posts" isDirty={form.isDirty} style={{ marginBottom: 0 }} />
                 <Link
                     href="/admin/blog/create"
                     style={{

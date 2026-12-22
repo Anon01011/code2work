@@ -2,11 +2,33 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
+use App\Support\OpaqueId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CourseCartItem extends Model
 {
+    use HasOpaqueRouteKey {
+        toArray as protected opaqueToArray;
+    }
+
+    public static function opaqueDomain(): string
+    {
+        return 'cart';
+    }
+
+    public function toArray(): array
+    {
+        $array = $this->opaqueToArray();
+        if (! empty($array['course_id'])) {
+            $array['course_route_key'] = OpaqueId::encode('course', (int) $array['course_id']);
+        }
+        if (! empty($array['user_id'])) {
+            $array['user_route_key'] = OpaqueId::encode('user', (int) $array['user_id']);
+        }
+        return $array;
+    }
     public const STATUS_IN_CART = 'in_cart';
     public const STATUS_CHECKOUT_STARTED = 'checkout_started';
     public const STATUS_PAYMENT_ABANDONED = 'payment_abandoned';

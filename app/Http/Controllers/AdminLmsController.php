@@ -22,6 +22,7 @@ use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
 use App\Services\StudentMailService;
+use App\Support\OpaqueId;
 use App\Support\PhoneHelper;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
@@ -117,7 +118,8 @@ class AdminLmsController extends Controller
 
     public function createStudent(Request $request)
     {
-        $inquiryId = $request->integer('inquiry_id');
+        $rawInquiry = (string) $request->input('inquiry_id', '');
+        $inquiryId = OpaqueId::decode($rawInquiry, 'inquiry') ?: ($request->integer('inquiry_id') ?: null);
         $inquiry = $inquiryId
             ? ContactInquiry::with('course:id,title')->find($inquiryId)
             : null;
@@ -238,12 +240,13 @@ class AdminLmsController extends Controller
             return $student;
         });
 
-        return redirect()->route('admin.lms.students.show', $student->id)
+        return redirect()->route('admin.lms.students.show', $student->route_key)
             ->with('success', "Student account for {$student->name} created successfully.");
     }
 
-    public function showStudent(Request $request, int $id)
+    public function showStudent(Request $request, string $id)
     {
+        $resolvedStudentId = User::resolveOpaqueId($id);
         $student = User::where('is_admin', false)
             ->with([
                 'enrollments.course:id,title,slug,category,level,duration,total_lessons,certificate_template_id',
@@ -252,7 +255,7 @@ class AdminLmsController extends Controller
                 'studentProjects.course:id,title',
                 'assignmentSubmissions.assignment.course:id,title',
             ])
-            ->findOrFail($id);
+            ->findOrFail($resolvedStudentId);
 
         $enrolledCourseIds = $student->enrollments->pluck('course_id')->all();
 
@@ -307,8 +310,10 @@ class AdminLmsController extends Controller
             ->orderByDesc('converted_at')
             ->get();
 
-        $pendingInquiry = $request->filled('inquiry_id')
-            ? ContactInquiry::with('course:id,title')->whereNull('converted_user_id')->find($request->integer('inquiry_id'))
+        $rawPendingInquiry = (string) $request->input('inquiry_id', '');
+        $pendingInquiryId = OpaqueId::decode($rawPendingInquiry, 'inquiry') ?: ($request->integer('inquiry_id') ?: null);
+        $pendingInquiry = $pendingInquiryId
+            ? ContactInquiry::with('course:id,title')->whereNull('converted_user_id')->find($pendingInquiryId)
             : ContactInquiry::with('course:id,title')
                 ->where('email', strtolower($student->email))
                 ->whereNull('converted_user_id')
@@ -340,11 +345,12 @@ class AdminLmsController extends Controller
         ]);
     }
 
-    public function editStudent(int $id)
+    public function editStudent(string $id)
     {
+        $resolvedStudentId = User::resolveOpaqueId($id);
         $student = User::where('is_admin', false)
             ->with('enrollments:id,user_id,course_id')
-            ->findOrFail($id);
+            ->findOrFail($resolvedStudentId);
 
         $courses = Course::orderBy('title')->get(['id', 'title', 'status', 'level', 'duration']);
 
@@ -358,9 +364,10 @@ class AdminLmsController extends Controller
         ]);
     }
 
-    public function updateStudent(Request $request, int $id)
+    public function updateStudent(Request $request, string $id)
     {
-        $student = User::where('is_admin', false)->findOrFail($id);
+        $resolvedStudentId = User::resolveOpaqueId($id);
+        $student = User::where('is_admin', false)->findOrFail($resolvedStudentId);
         $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
 
         $validated = $request->validate([
@@ -458,15 +465,16 @@ class AdminLmsController extends Controller
             }
         });
 
-        return redirect()->route('admin.lms.students.show', $student->id)
+        return redirect()->route('admin.lms.students.show', $student->route_key)
             ->with('success', "Student details for {$student->name} updated.");
     }
 
-    public function destroyStudent(int $id, LmsFileService $fileService)
+    public function destroyStudent(string $id, LmsFileService $fileService)
     {
+        $resolvedStudentId = User::resolveOpaqueId($id);
         $student = User::where('is_admin', false)
             ->with('assignmentSubmissions')
-            ->findOrFail($id);
+            ->findOrFail($resolvedStudentId);
 
         $name = $student->name;
 
@@ -481,9 +489,10 @@ class AdminLmsController extends Controller
             ->with('success', "Student account '{$name}' deleted.");
     }
 
-    public function enrollStudent(Request $request, int $studentId)
+    public function enrollStudent(Request $request, string $studentId)
     {
-        $student = User::where('is_admin', false)->findOrFail($studentId);
+        $resolvedStudentId = User::resolveOpaqueId($studentId);
+        $student = User::where('is_admin', false)->findOrFail($resolvedStudentId);
 
         $validated = $request->validate([
             'course_id' => ['required', 'integer', 'exists:courses,id'],
@@ -520,9 +529,10 @@ class AdminLmsController extends Controller
         return back()->with('success', "Course assigned to {$student->name}.");
     }
 
-    public function updateEnrollmentProgress(Request $request, int $enrollmentId)
+    public function updateEnrollmentProgress(Request $request, string $enrollmentId)
     {
-        $enrollment = Enrollment::with('course:id,title,total_lessons')->findOrFail($enrollmentId);
+        $resolvedEnrollmentId = Enrollment::resolveOpaqueId($enrollmentId);
+        $enrollment = Enrollment::with('course:id,title,total_lessons')->findOrFail($resolvedEnrollmentId);
         $totalLessons = max(1, (int) ($enrollment->course->total_lessons ?? 24));
 
         $validated = $request->validate([
@@ -550,17 +560,18 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Student enrollment progress updated.');
     }
 
-    public function unenrollStudent(int $enrollmentId)
+    public function unenrollStudent(string $enrollmentId)
     {
-        $enrollment = Enrollment::findOrFail($enrollmentId);
+        $enrollment = Enrollment::findByRouteKeyOrFail($enrollmentId);
         $enrollment->delete();
 
         return back()->with('success', 'Student removed from course.');
     }
 
-    public function issueCertificate(Request $request, int $studentId)
+    public function issueCertificate(Request $request, string $studentId)
     {
-        $student = User::where('is_admin', false)->findOrFail($studentId);
+        $resolvedStudentId = User::resolveOpaqueId($studentId);
+        $student = User::where('is_admin', false)->findOrFail($resolvedStudentId);
 
         $validated = $request->validate([
             'course_id' => ['required', 'integer', 'exists:courses,id'],
@@ -616,9 +627,9 @@ class AdminLmsController extends Controller
         return back()->with('success', "Certificate generated and emailed to {$student->name}.");
     }
 
-    public function revokeCertificate(int $certificateId)
+    public function revokeCertificate(string $certificateId)
     {
-        $cert = Certificate::findOrFail($certificateId);
+        $cert = Certificate::findByRouteKeyOrFail($certificateId);
         $cert->delete();
 
         return back()->with('success', 'Certificate revoked.');
@@ -679,8 +690,9 @@ class AdminLmsController extends Controller
         ]);
     }
 
-    public function showCourse(int $id)
+    public function showCourse(string $id)
     {
+        $resolvedCourseId = Course::resolveOpaqueId($id);
         $course = Course::with([
             'courseCategory:id,name,slug',
             'instructor:id,name,email,title,company,specialties,bio,avatar_url,linkedin_url,github_url,is_active',
@@ -689,7 +701,7 @@ class AdminLmsController extends Controller
             'learningMaterials' => fn ($q) => $q->orderByDesc('id'),
             'assignments' => fn ($q) => $q->withCount('submissions')->orderBy('due_date')->orderByDesc('id'),
             'enrollments' => fn ($q) => $q->with('user:id,name,email,cohort,target_role')->orderByDesc('enrolled_at'),
-        ])->findOrFail($id);
+        ])->findOrFail($resolvedCourseId);
 
         $instructors = Instructor::where('is_active', true)
             ->orderBy('name')
@@ -707,13 +719,14 @@ class AdminLmsController extends Controller
         ]);
     }
 
-    public function editCourse(int $id)
+    public function editCourse(string $id)
     {
+        $resolvedCourseId = Course::resolveOpaqueId($id);
         $course = Course::with([
             'courseCategory:id,name,slug',
             'instructor:id,name,title,company,avatar_url',
             'certificateTemplate:id,name,course_type,layout_style',
-        ])->findOrFail($id);
+        ])->findOrFail($resolvedCourseId);
 
         $instructors = Instructor::orderByDesc('is_active')
             ->orderBy('name')
@@ -744,26 +757,26 @@ class AdminLmsController extends Controller
         $course = Course::create($validated);
 
         return redirect()
-            ->route('admin.lms.courses.show', $course->id)
+            ->route('admin.lms.courses.show', $course->route_key)
             ->with('success', 'Course created successfully.');
     }
 
-    public function updateCourse(Request $request, int $id)
+    public function updateCourse(Request $request, string $id)
     {
-        $course = Course::findOrFail($id);
+        $course = Course::findByRouteKeyOrFail($id);
         $validated = $this->validateCourse($request, $course->id);
         $validated['slug'] = $this->uniqueCourseSlug(($validated['slug'] ?? '') ?: $validated['title'], $course->id);
 
         $course->update($validated);
 
         return redirect()
-            ->route('admin.lms.courses.show', $course->id)
+            ->route('admin.lms.courses.show', $course->route_key)
             ->with('success', 'Course updated successfully.');
     }
 
-    public function assignCourseInstructor(Request $request, int $id)
+    public function assignCourseInstructor(Request $request, string $id)
     {
-        $course = Course::findOrFail($id);
+        $course = Course::findByRouteKeyOrFail($id);
         $validated = $request->validate([
             'instructor_id' => ['nullable', 'integer', 'exists:instructors,id'],
         ]);
@@ -783,9 +796,9 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Course instructor updated.');
     }
 
-    public function destroyCourse(int $id)
+    public function destroyCourse(string $id)
     {
-        $course = Course::findOrFail($id);
+        $course = Course::findByRouteKeyOrFail($id);
         $course->delete();
 
         return redirect()
@@ -795,9 +808,9 @@ class AdminLmsController extends Controller
 
     // ─── Course Lessons Curriculum Builder ─────────────────────────────────────
 
-    public function storeLesson(Request $request, int $courseId, LmsProgressService $progressService)
+    public function storeLesson(Request $request, string $courseId, LmsProgressService $progressService)
     {
-        $course = Course::findOrFail($courseId);
+        $course = Course::findByRouteKeyOrFail($courseId);
         $validated = $this->validateLesson($request, $course);
 
         $nextOrder = ((int) CourseLesson::where('course_id', $course->id)->max('sort_order')) + 1;
@@ -818,10 +831,11 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Lesson added to course curriculum.');
     }
 
-    public function updateLesson(Request $request, int $courseId, int $lessonId, LmsProgressService $progressService)
+    public function updateLesson(Request $request, string $courseId, string $lessonId, LmsProgressService $progressService)
     {
-        $course = Course::findOrFail($courseId);
-        $lesson = CourseLesson::where('course_id', $course->id)->findOrFail($lessonId);
+        $course = Course::findByRouteKeyOrFail($courseId);
+        $resolvedLessonId = CourseLesson::resolveOpaqueId($lessonId);
+        $lesson = CourseLesson::where('course_id', $course->id)->findOrFail($resolvedLessonId);
         $validated = $this->validateLesson($request, $course);
 
         $lesson->update($validated);
@@ -836,9 +850,10 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Lesson updated successfully.');
     }
 
-    public function reorderLesson(Request $request, int $courseId, int $lessonId)
+    public function reorderLesson(Request $request, string $courseId, string $lessonId)
     {
-        $course = Course::findOrFail($courseId);
+        $course = Course::findByRouteKeyOrFail($courseId);
+        $resolvedLessonId = CourseLesson::resolveOpaqueId($lessonId);
         $direction = $request->validate(['direction' => ['required', 'in:up,down']])['direction'];
 
         $lessons = CourseLesson::where('course_id', $course->id)
@@ -847,7 +862,7 @@ class AdminLmsController extends Controller
             ->get()
             ->values();
 
-        $index = $lessons->search(fn ($l) => $l->id === $lessonId);
+        $index = $lessons->search(fn ($l) => $l->id === $resolvedLessonId);
         if ($index === false) {
             abort(404);
         }
@@ -864,10 +879,11 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Lesson order updated.');
     }
 
-    public function destroyLesson(int $courseId, int $lessonId, LmsProgressService $progressService)
+    public function destroyLesson(string $courseId, string $lessonId, LmsProgressService $progressService)
     {
-        $course = Course::findOrFail($courseId);
-        $lesson = CourseLesson::where('course_id', $course->id)->findOrFail($lessonId);
+        $course = Course::findByRouteKeyOrFail($courseId);
+        $resolvedLessonId = CourseLesson::resolveOpaqueId($lessonId);
+        $lesson = CourseLesson::where('course_id', $course->id)->findOrFail($resolvedLessonId);
         $lesson->delete();
 
         $progressService->syncCourseTotalLessons($course);
@@ -1086,7 +1102,10 @@ class AdminLmsController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'category' => $category->only(['id', 'name', 'slug', 'description', 'is_active']),
+                'category' => array_merge(
+                    $category->only(['id', 'name', 'slug', 'description', 'is_active']),
+                    ['route_key' => $category->route_key]
+                ),
                 'message' => "Course category '{$category->name}' created.",
             ], 201);
         }
@@ -1094,9 +1113,9 @@ class AdminLmsController extends Controller
         return back()->with('success', "Course category '{$category->name}' created.");
     }
 
-    public function updateCategory(Request $request, int $id)
+    public function updateCategory(Request $request, string $id)
     {
-        $category = CourseCategory::findOrFail($id);
+        $category = CourseCategory::findByRouteKeyOrFail($id);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],
@@ -1123,9 +1142,9 @@ class AdminLmsController extends Controller
         return back()->with('success', "Course category '{$category->name}' updated.");
     }
 
-    public function destroyCategory(int $id)
+    public function destroyCategory(string $id)
     {
-        $category = CourseCategory::findOrFail($id);
+        $category = CourseCategory::findByRouteKeyOrFail($id);
         $name = $category->name;
         Course::where('course_category_id', $category->id)
             ->update(['course_category_id' => null]);
@@ -1172,7 +1191,8 @@ class AdminLmsController extends Controller
 
     public function materials(Request $request)
     {
-        $courseId = $request->integer('course_id') ?: null;
+        $rawCourse = (string) $request->input('course_id', '');
+        $courseId = OpaqueId::decode($rawCourse, 'course') ?: ($request->integer('course_id') ?: null);
 
         $materials = LearningMaterial::with('course:id,title')
             ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
@@ -1185,6 +1205,7 @@ class AdminLmsController extends Controller
             'materials' => $materials,
             'courses' => $courses,
             'selectedCourseId' => $courseId,
+            'selectedCourseKey' => $courseId ? OpaqueId::encode('course', $courseId) : null,
         ]);
     }
 
@@ -1198,9 +1219,9 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Course learning material created.');
     }
 
-    public function updateMaterial(Request $request, int $id, LmsFileService $fileService)
+    public function updateMaterial(Request $request, string $id, LmsFileService $fileService)
     {
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::findByRouteKeyOrFail($id);
         $validated = $this->validateMaterial($request, $material);
         $data = $this->prepareMaterialPayload($request, $validated, $material, $fileService);
 
@@ -1209,16 +1230,16 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Course learning material updated.');
     }
 
-    public function downloadMaterial(int $id, LmsFileService $fileService)
+    public function downloadMaterial(string $id, LmsFileService $fileService)
     {
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::findByRouteKeyOrFail($id);
 
         return $fileService->downloadPrivateFile($material->file_path, $material->file_name);
     }
 
-    public function destroyMaterial(int $id, LmsFileService $fileService)
+    public function destroyMaterial(string $id, LmsFileService $fileService)
     {
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::findByRouteKeyOrFail($id);
         $fileService->deletePrivateFile($material->file_path);
         $material->delete();
 
@@ -1316,7 +1337,8 @@ class AdminLmsController extends Controller
 
     public function assignments(Request $request)
     {
-        $courseId = $request->integer('course_id') ?: null;
+        $rawCourse = (string) $request->input('course_id', '');
+        $courseId = OpaqueId::decode($rawCourse, 'course') ?: ($request->integer('course_id') ?: null);
 
         $assignments = Assignment::with('course:id,title')
             ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
@@ -1342,6 +1364,7 @@ class AdminLmsController extends Controller
             'projects' => $projects,
             'courses' => $courses,
             'selectedCourseId' => $courseId,
+            'selectedCourseKey' => $courseId ? OpaqueId::encode('course', $courseId) : null,
         ]);
     }
 
@@ -1355,9 +1378,9 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Course assignment created.');
     }
 
-    public function updateAssignment(Request $request, int $id, LmsFileService $fileService)
+    public function updateAssignment(Request $request, string $id, LmsFileService $fileService)
     {
-        $assignment = Assignment::findOrFail($id);
+        $assignment = Assignment::findByRouteKeyOrFail($id);
         $validated = $this->validateAssignment($request, $assignment);
         $data = $this->prepareAssignmentPayload($request, $validated, $assignment, $fileService);
 
@@ -1366,16 +1389,17 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Course assignment updated.');
     }
 
-    public function downloadAssignment(int $id, LmsFileService $fileService)
+    public function downloadAssignment(string $id, LmsFileService $fileService)
     {
-        $assignment = Assignment::findOrFail($id);
+        $assignment = Assignment::findByRouteKeyOrFail($id);
 
         return $fileService->downloadPrivateFile($assignment->file_path, $assignment->file_name);
     }
 
-    public function destroyAssignment(int $id, LmsFileService $fileService)
+    public function destroyAssignment(string $id, LmsFileService $fileService)
     {
-        $assignment = Assignment::with('submissions')->findOrFail($id);
+        $resolvedId = Assignment::resolveOpaqueId($id);
+        $assignment = Assignment::with('submissions')->findOrFail($resolvedId);
         $fileService->deletePrivateFile($assignment->file_path);
         foreach ($assignment->submissions as $sub) {
             $fileService->deletePrivateFile($sub->submission_file_path);
@@ -1385,9 +1409,9 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Assignment deleted.');
     }
 
-    public function downloadSubmission(int $submissionId, LmsFileService $fileService)
+    public function downloadSubmission(string $submissionId, LmsFileService $fileService)
     {
-        $submission = AssignmentSubmission::findOrFail($submissionId);
+        $submission = AssignmentSubmission::findByRouteKeyOrFail($submissionId);
 
         return $fileService->downloadPrivateFile($submission->submission_file_path, $submission->submission_file_name);
     }
@@ -1479,9 +1503,10 @@ class AdminLmsController extends Controller
         return $payload;
     }
 
-    public function gradeSubmission(Request $request, int $submissionId)
+    public function gradeSubmission(Request $request, string $submissionId)
     {
-        $submission = AssignmentSubmission::with('assignment')->findOrFail($submissionId);
+        $resolvedId = AssignmentSubmission::resolveOpaqueId($submissionId);
+        $submission = AssignmentSubmission::with('assignment')->findOrFail($resolvedId);
         $maxScore = max(1, (int) ($submission->assignment->max_score ?? 100));
 
         $validated = $request->validate([
@@ -1498,9 +1523,9 @@ class AdminLmsController extends Controller
         return back()->with('success', 'Assignment submission graded.');
     }
 
-    public function reviewProject(Request $request, int $projectId)
+    public function reviewProject(Request $request, string $projectId)
     {
-        $project = StudentProject::findOrFail($projectId);
+        $project = StudentProject::findByRouteKeyOrFail($projectId);
 
         $validated = $request->validate([
             'status' => ['required', 'in:in_progress,submitted,approved'],

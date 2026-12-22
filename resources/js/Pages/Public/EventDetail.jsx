@@ -6,18 +6,33 @@ import { safeHttpUrl, safeVideoEmbedUrl } from '@/utils/safeUrl';
 import {
     Calendar, MapPin, Clock, ArrowLeft, Ticket, ShieldCheck,
     Sparkles, Share2, CheckCircle2, Users, Star, ArrowRight,
-    Heart, Zap, Globe
+    Code2, Laptop, Zap, User
 } from 'lucide-react';
 
-export default function EventDetail({ event }) {
-    const { settings } = usePage().props;
+const TYPE_LABELS = {
+    workshop: 'Live Coding Workshop',
+    demo_day: 'Cohort Demo Day',
+    career_clinic: 'Career & Resume Clinic',
+    webinar: 'Tech Talk / Webinar',
+    hackathon: 'Hackathon / Sprint',
+};
+
+const MODE_LABELS = {
+    hybrid: 'Hybrid (Campus + Livestream)',
+    online: 'Online Live Session',
+    in_person: 'In-Person Campus',
+};
+
+export default function EventDetail({ event, rsvpCount = 0, relatedEvents = [] }) {
+    const { settings, auth } = usePage().props;
     const siteName = getSiteName(settings);
+    const currency = settings?.payment_currency || 'INR';
     const [bookingSuccess, setBookingSuccess] = useState(false);
     const [shareToast, setShareToast] = useState(false);
     const { data, setData, post, processing, errors } = useForm({
-        name: '',
-        email: '',
-        phone: '',
+        name: auth?.user?.name || '',
+        email: auth?.user?.email || '',
+        phone: auth?.user?.phone || '',
         tickets: 1,
         notes: '',
     });
@@ -109,20 +124,29 @@ export default function EventDetail({ event }) {
 
                         {/* Event badge */}
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.4rem 0.9rem', borderRadius: '30px', backgroundColor: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: 'var(--accent-gold-bright)', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', backdropFilter: 'blur(6px)' }}>
-                            <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> {siteName} Live Session
+                            <Sparkles size={12} style={{ color: 'var(--accent-gold-bright)' }} /> {TYPE_LABELS[event.event_type] || `${siteName} Live Session`}
                         </div>
+                        <span style={{ padding: '0.38rem 0.85rem', borderRadius: '30px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(255,255,255,0.2)', color: '#e2e8f0', fontSize: '0.74rem', fontWeight: 700 }}>
+                            {MODE_LABELS[event.mode] || 'Hybrid'}
+                        </span>
                     </div>
 
-                    <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.8rem)', fontWeight: 700, color: '#ffffff', lineHeight: 1.15, marginBottom: '1.5rem', fontFamily: 'var(--font-title)', letterSpacing: '0.02em', textShadow: '0 4px 30px rgba(0,0,0,0.85)', maxWidth: '850px' }}>
+                    <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.6rem)', fontWeight: 700, color: '#ffffff', lineHeight: 1.15, marginBottom: '1.5rem', fontFamily: 'var(--font-title)', letterSpacing: '0.02em', textShadow: '0 4px 30px rgba(0,0,0,0.85)', maxWidth: '880px' }}>
                         {event.title}
                     </h1>
 
                     {/* Meta row */}
-                    <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
+                    <div style={{ display: 'flex', gap: '1.45rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
                         {formattedDate && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 500, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
                                 <Calendar size={16} color="var(--accent-gold-bright)" />
                                 {formattedDate}
+                            </div>
+                        )}
+                        {event.event_time && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 500, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
+                                <Clock size={16} color="var(--accent-gold-bright)" />
+                                {event.event_time}
                             </div>
                         )}
                         {event.location && (
@@ -131,10 +155,10 @@ export default function EventDetail({ event }) {
                                 {event.location}
                             </div>
                         )}
-                        {formattedTime && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 500, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                                <Clock size={16} color="var(--accent-gold-bright)" />
-                                {formattedTime}
+                        {event.speaker_name && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f3ece2', fontSize: '0.9rem', fontWeight: 600, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
+                                <User size={16} color="var(--accent-gold-bright)" />
+                                {event.speaker_name}{event.speaker_role ? ` (${event.speaker_role})` : ''}
                             </div>
                         )}
                     </div>
@@ -196,14 +220,14 @@ export default function EventDetail({ event }) {
                         {/* Highlights */}
                         <div style={{ marginBottom: '3rem' }}>
                             <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1.25rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <Star size={18} color="var(--accent-gold)" /> Event Highlights
+                                <Star size={18} color="var(--accent-gold)" /> Workshop Highlights
                             </h2>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
                                 {[
-                                    { icon: <Sparkles size={20} color="var(--accent-gold)" />, label: 'Premium Experience', desc: 'World-class production quality' },
-                                    { icon: <Users size={20} color="var(--accent-gold)" />, label: 'Exclusive Access', desc: 'Limited passes available' },
-                                    { icon: <Globe size={20} color="var(--accent-gold)" />, label: 'Immersive Setting', desc: 'Multi-sensory environment' },
-                                    { icon: <Heart size={20} color="var(--accent-gold)" />, label: 'Unforgettable Moments', desc: 'Memories that last forever' },
+                                    { icon: <Code2 size={20} color="var(--accent-gold)" />, label: 'Live Code Walkthrough', desc: 'Follow architecture decisions step by step' },
+                                    { icon: <Users size={20} color="var(--accent-gold)" />, label: event.capacity ? `${event.capacity} Seat Capacity` : 'Interactive Q&A', desc: `${rsvpCount} seat RSVP${rsvpCount === 1 ? '' : 's'} registered so far` },
+                                    { icon: <Laptop size={20} color="var(--accent-gold)" />, label: MODE_LABELS[event.mode] || 'Hybrid Access', desc: event.location || 'Online & Campus Studio' },
+                                    { icon: <Sparkles size={20} color="var(--accent-gold)" />, label: 'Starter Code & Slides', desc: 'Shared with registered attendees after session' },
                                 ].map(({ icon, label, desc }) => (
                                     <div key={label} style={{
                                         padding: '1.25rem',
@@ -223,6 +247,23 @@ export default function EventDetail({ event }) {
                                 ))}
                             </div>
                         </div>
+
+                        {/* Dynamic Session Metadata / Custom Fields */}
+                        {Array.isArray(event.custom_fields) && event.custom_fields.length > 0 && (
+                            <div style={{ marginBottom: '3rem' }}>
+                                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1rem', fontFamily: 'var(--font-title)' }}>
+                                    Session Details &amp; Prerequisites
+                                </h2>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
+                                    {event.custom_fields.map((cf, idx) => (
+                                        <div key={idx} style={{ padding: '0.9rem 1.05rem', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
+                                            <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-gold)', marginBottom: '0.2rem' }}>{cf.label}</div>
+                                            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{cf.value}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Event Photo & Media Gallery Showcase */}
                         {(event.gallery && event.gallery.length > 0) ? (
@@ -296,19 +337,25 @@ export default function EventDetail({ event }) {
                                         Reserve Access Pass
                                     </h3>
                                 </div>
-                                {event.price != null && (
-                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                                        <span style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-gold)', fontFamily: 'var(--font-title)' }}>
-                                            {event.price === '0' || event.price === 0 ? 'Free' : `$${event.price}`}
-                                        </span>
-                                        {event.price !== '0' && event.price !== 0 && (
-                                            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #666)' }}>/ per pass</span>
-                                        )}
-                                    </div>
-                                )}
+                                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
+                                    <span style={{ fontSize: '1.75rem', fontWeight: 800, color: Number(event.price ?? 0) <= 0 ? '#059669' : 'var(--accent-gold)', fontFamily: 'var(--font-title)' }}>
+                                        {Number(event.price ?? 0) <= 0 ? 'Free' : `${currency} ${Number(event.price).toLocaleString()}`}
+                                    </span>
+                                    {Number(event.price ?? 0) > 0 && (
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #666)' }}>/ per pass</span>
+                                    )}
+                                </div>
                             </div>
 
-                            {bookingSuccess ? (
+                            {event.registration_enabled === false ? (
+                                <div style={{ padding: '1.25rem', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                                    <strong style={{ display: 'block', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>RSVP Registration Closed</strong>
+                                    Seat reservations for this session are no longer open. Browse other upcoming workshops or contact Admissions.
+                                    <div style={{ marginTop: '0.9rem' }}>
+                                        <Link href="/events" className="btn btn-primary btn-small">View Upcoming Workshops</Link>
+                                    </div>
+                                </div>
+                            ) : bookingSuccess ? (
                                 <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
                                     <div style={{
                                         width: '56px', height: '56px', borderRadius: '50%',
@@ -409,7 +456,7 @@ export default function EventDetail({ event }) {
                                         />
                                     </div>
 
-                                    <button type="submit" style={{
+                                    <button type="submit" disabled={processing} style={{
                                         padding: '0.85rem',
                                         background: 'var(--btn-primary-bg, var(--brand-gradient))',
                                         color: 'var(--btn-primary-text, #ffffff)', borderRadius: '10px', border: 'none',
@@ -421,8 +468,13 @@ export default function EventDetail({ event }) {
                                         onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 18px var(--accent-soft-border)'; }}
                                         onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 12px var(--accent-soft-border)'; }}
                                     >
-                                        <Ticket size={15} /> Confirm Workshop Seat
+                                        <Ticket size={15} /> {processing ? 'Confirming...' : 'Confirm Workshop Seat'}
                                     </button>
+                                    {Object.values(errors || {}).filter(Boolean).length > 0 && (
+                                        <div style={{ padding: '0.6rem 0.75rem', borderRadius: '8px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.28)', color: '#dc2626', fontSize: '0.78rem' }}>
+                                            {Object.values(errors).filter(Boolean)[0]}
+                                        </div>
+                                    )}
                                 </form>
                             )}
 
@@ -441,6 +493,41 @@ export default function EventDetail({ event }) {
                         </div>
                     </aside>
                 </div>
+
+                {Array.isArray(relatedEvents) && relatedEvents.length > 0 && (
+                    <div style={{ maxWidth: '1280px', margin: '3.5rem auto 0', padding: '2.5rem clamp(1rem, 3vw, 2rem) 0', borderTop: '1px solid var(--border-color)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.35rem' }}>
+                            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, fontFamily: 'var(--font-title)' }}>
+                                More Upcoming Workshops &amp; Demo Days
+                            </h2>
+                            <Link href="/events" style={{ color: 'var(--accent-gold)', fontSize: '0.85rem', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                View All Sessions <ArrowRight size={14} />
+                            </Link>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }}>
+                            {relatedEvents.map((rel) => (
+                                <Link
+                                    key={rel.id}
+                                    href={`/events/${rel.slug}`}
+                                    style={{
+                                        display: 'flex', flexDirection: 'column', gap: '0.45rem',
+                                        padding: '1.15rem', borderRadius: '14px', textDecoration: 'none', color: 'inherit',
+                                        background: 'var(--bg-card)', border: '1px solid var(--border-color)',
+                                    }}
+                                >
+                                    <span style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--accent-gold)' }}>
+                                        {TYPE_LABELS[rel.event_type] || 'Live Workshop'}
+                                    </span>
+                                    <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.3 }}>{rel.title}</div>
+                                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                                        {new Date(rel.event_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                        {rel.event_time ? ` • ${rel.event_time}` : ''}
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                )}
             </section>
 
             {/* Share toast */}

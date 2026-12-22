@@ -6,6 +6,7 @@ use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\Course;
 use App\Services\StudentMailService;
+use App\Support\OpaqueId;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,8 @@ class AdminCertificateController extends Controller
 
     public function create(Request $request)
     {
-        $cloneId = $request->integer('clone_id');
+        $rawClone = trim((string) $request->query('clone_id', ''));
+        $cloneId = $rawClone !== '' ? OpaqueId::decode($rawClone, 'certificate_template') : null;
         $source = $cloneId ? CertificateTemplate::find($cloneId) : null;
 
         $template = $source ? [
@@ -108,13 +110,14 @@ class AdminCertificateController extends Controller
             return CertificateTemplate::create($data);
         });
 
-        return redirect()->route('admin.lms.certificates.templates.edit', $template->id)
+        return redirect()->route('admin.lms.certificates.templates.edit', $template->route_key)
             ->with('success', "Certificate template \"{$template->name}\" created.");
     }
 
-    public function editTemplate(int $id)
+    public function editTemplate(string $id)
     {
-        $template = CertificateTemplate::withCount(['courses', 'certificates'])->findOrFail($id);
+        $resolvedId = CertificateTemplate::resolveOpaqueId($id);
+        $template = CertificateTemplate::withCount(['courses', 'certificates'])->findOrFail($resolvedId);
 
         return Inertia::render('Admin/Lms/CertificateTemplateForm', [
             'template' => $template,
@@ -125,9 +128,9 @@ class AdminCertificateController extends Controller
         ]);
     }
 
-    public function updateTemplate(Request $request, int $id)
+    public function updateTemplate(Request $request, string $id)
     {
-        $template = CertificateTemplate::findOrFail($id);
+        $template = CertificateTemplate::findByRouteKeyOrFail($id);
         $data = $this->validateTemplate($request, $template->id);
 
         DB::transaction(function () use ($template, $data) {
@@ -144,9 +147,9 @@ class AdminCertificateController extends Controller
         return back()->with('success', "Template \"{$template->name}\" saved successfully.");
     }
 
-    public function setDefaultTemplate(int $id)
+    public function setDefaultTemplate(string $id)
     {
-        $template = CertificateTemplate::findOrFail($id);
+        $template = CertificateTemplate::findByRouteKeyOrFail($id);
 
         DB::transaction(function () use ($template) {
             CertificateTemplate::where('id', '!=', $template->id)->update(['is_default' => false]);
@@ -156,13 +159,13 @@ class AdminCertificateController extends Controller
         return back()->with('success', "\"{$template->name}\" is now the default certificate template.");
     }
 
-    public function destroyTemplate(int $id)
+    public function destroyTemplate(string $id)
     {
         if (CertificateTemplate::count() <= 1) {
             return back()->withErrors(['template' => 'At least one certificate template must remain active.']);
         }
 
-        $template = CertificateTemplate::findOrFail($id);
+        $template = CertificateTemplate::findByRouteKeyOrFail($id);
         $wasDefault = $template->is_default;
         $name = $template->name;
 
@@ -180,14 +183,15 @@ class AdminCertificateController extends Controller
             ->with('success', "Certificate template \"{$name}\" deleted.");
     }
 
-    public function showCertificate(int $id)
+    public function showCertificate(string $id)
     {
+        $resolvedId = Certificate::resolveOpaqueId($id);
         $certificate = Certificate::with([
             'user:id,name,email,cohort',
             'course:id,title,category,duration,instructor_name,certificate_template_id',
             'course.certificateTemplate',
             'template',
-        ])->findOrFail($id);
+        ])->findOrFail($resolvedId);
 
         $resolvedTemplate = $certificate->template ?? CertificateTemplate::resolveForCourse($certificate->course);
 
@@ -197,9 +201,10 @@ class AdminCertificateController extends Controller
         ]);
     }
 
-    public function sendCertificateEmail(int $id, StudentMailService $mailService)
+    public function sendCertificateEmail(string $id, StudentMailService $mailService)
     {
-        $certificate = Certificate::with(['user:id,name,email', 'course:id,title'])->findOrFail($id);
+        $resolvedId = Certificate::resolveOpaqueId($id);
+        $certificate = Certificate::with(['user:id,name,email', 'course:id,title'])->findOrFail($resolvedId);
         $sent = $mailService->sendCourseCompletionCertificate($certificate);
 
         if (! $sent) {

@@ -15,6 +15,7 @@ use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Services\InquiryNotificationService;
+use App\Support\LegalPages;
 use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -245,6 +246,8 @@ class PublicController extends Controller
         $search = trim((string) $request->input('search', ''));
         $category = trim((string) $request->input('category', ''));
 
+        $perPage = max(3, min(50, (int) Setting::getValue('items_per_page', '9')));
+
         $posts = BlogPost::with('blogCategory:id,name,slug')
             ->where('status', 'published')
             ->when($search !== '', function ($query) use ($search) {
@@ -259,7 +262,7 @@ class PublicController extends Controller
             ->when($category !== '', fn ($query) => $query->where('category', $category))
             ->orderByDesc('is_featured')
             ->orderByDesc('published_at')
-            ->paginate(9)
+            ->paginate($perPage)
             ->withQueryString();
 
         $featuredPost = ($search === '' && $category === '' && $posts->currentPage() === 1)
@@ -386,25 +389,57 @@ class PublicController extends Controller
     {
         $page = $this->localizePage(Page::where('slug', 'events')->where('status', 'published')->firstOrFail());
 
-        $search = $request->input('search');
+        $search = trim((string) $request->input('search', ''));
+        $eventType = trim((string) $request->input('event_type', 'all'));
+        $mode = trim((string) $request->input('mode', 'all'));
+        $timeframe = trim((string) $request->input('timeframe', 'all'));
+        $today = now()->toDateString();
+
+        $perPage = max(3, min(50, (int) Setting::getValue('items_per_page', '9')));
 
         $events = Event::where('status', 'published')
-            ->when($search, function ($query, $search) {
-                $like = SqlHelper::escapeLike((string) $search);
+            ->when($search !== '', function ($query) use ($search) {
+                $like = SqlHelper::escapeLike($search);
                 $query->where(function ($q) use ($like) {
                     $q->where('title', 'like', "%{$like}%")
-                      ->orWhere('description', 'like', "%{$like}%")
-                      ->orWhere('location', 'like', "%{$like}%");
+                        ->orWhere('description', 'like', "%{$like}%")
+                        ->orWhere('location', 'like', "%{$like}%")
+                        ->orWhere('speaker_name', 'like', "%{$like}%");
                 });
             })
+            ->when($eventType !== '' && $eventType !== 'all', fn ($q) => $q->where('event_type', $eventType))
+            ->when($mode !== '' && $mode !== 'all', fn ($q) => $q->where('mode', $mode))
+            ->when($timeframe === 'upcoming', fn ($q) => $q->where('event_date', '>=', $today))
+            ->when($timeframe === 'past', fn ($q) => $q->where('event_date', '<', $today))
+            ->orderByRaw('CASE WHEN event_date >= ? THEN 0 ELSE 1 END', [$today])
             ->orderBy('event_date', 'asc')
-            ->paginate(12)
+            ->paginate($perPage)
             ->withQueryString();
+
+        $isUnfilteredFirstPage = $search === '' && $eventType === 'all' && $mode === 'all' && $timeframe === 'all' && $events->currentPage() === 1;
+        $featuredEvent = $isUnfilteredFirstPage
+            ? Event::where('status', 'published')
+                ->where('event_date', '>=', $today)
+                ->orderByDesc('is_featured')
+                ->orderBy('event_date', 'asc')
+                ->first()
+            : null;
 
         return Inertia::render('Public/Events', [
             'page' => $page,
             'events' => $events,
-            'filters' => $request->only(['search']),
+            'featuredEvent' => $featuredEvent,
+            'eventStats' => [
+                'total' => Event::where('status', 'published')->count(),
+                'upcoming' => Event::where('status', 'published')->where('event_date', '>=', $today)->count(),
+                'freeCount' => Event::where('status', 'published')->where('price', '<=', 0)->count(),
+            ],
+            'filters' => [
+                'search' => $search,
+                'event_type' => $eventType,
+                'mode' => $mode,
+                'timeframe' => $timeframe,
+            ],
             ...$this->sharedContentProps(),
         ]);
     }
@@ -418,8 +453,17 @@ class PublicController extends Controller
             ->where('status', 'published')
             ->firstOrFail();
 
+        $rsvpCount = ContactInquiry::where('subject', "[Workshop RSVP] {$event->title}")->count();
+        $relatedEvents = Event::where('status', 'published')
+            ->where('id', '!=', $event->id)
+            ->orderBy('event_date', 'asc')
+            ->take(3)
+            ->get();
+
         return Inertia::render('Public/EventDetail', [
             'event' => $event,
+            'rsvpCount' => $rsvpCount,
+            'relatedEvents' => $relatedEvents,
         ]);
     }
 
@@ -431,6 +475,12 @@ class PublicController extends Controller
         $event = Event::where('slug', $slug)
             ->where('status', 'published')
             ->firstOrFail();
+
+        if (! ($event->registration_enabled ?? true)) {
+            return back()->withErrors([
+                'name' => 'Registration for this workshop is currently closed.',
+            ]);
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -467,6 +517,13 @@ class PublicController extends Controller
             return Auth::check() && Auth::user()?->is_admin
                 ? redirect()->route('admin.dashboard')
                 : redirect("/{$customAdminSlug}/login");
+        }
+
+        if (LegalPages::isLegalSlug($cleanSlug)) {
+            if (! LegalPages::isEnabled($cleanSlug)) {
+                abort(404);
+            }
+            $cleanSlug = LegalPages::canonicalSlug($cleanSlug);
         }
 
         $page = $this->localizePage(

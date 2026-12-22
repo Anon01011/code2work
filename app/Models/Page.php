@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Page extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'page';
+    }
 
     protected $fillable = [
         'title', 'slug', 'meta_title', 'meta_description', 'meta_keywords',

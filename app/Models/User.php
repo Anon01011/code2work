@@ -2,16 +2,23 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'user';
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -28,6 +35,7 @@ class User extends Authenticatable
         'bio',
         'github_url',
         'linkedin_url',
+        'legal_accepted_at',
     ];
 
     /**
@@ -47,6 +55,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'legal_accepted_at' => 'datetime',
             'password'          => 'hashed',
             'is_admin'          => 'boolean',
         ];

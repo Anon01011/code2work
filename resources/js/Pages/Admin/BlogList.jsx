@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import {
     BookOpen, Clock, Eye, FolderKanban, Plus, Search, Sparkles, Trash2, X
@@ -45,6 +46,8 @@ export default function BlogList({ posts = [], categories = [], stats = {}, filt
     return (
         <AdminLayout>
             <Head title={pageTitle('Blog Posts Manager', settings)} />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" />
 
             <div className="admin-title-row">
                 <div style={{ flex: '1 1 320px', minWidth: 0 }}>
@@ -231,8 +234,8 @@ export default function BlogList({ posts = [], categories = [], stats = {}, filt
                                                         <Eye size={13} /> View
                                                     </a>
                                                 )}
-                                                <Link href={`/admin/blog/${p.id}/edit`} className="btn btn-secondary btn-small">Edit</Link>
-                                                <button type="button" onClick={() => handleDelete(p.id, p.title)} className="btn btn-danger btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                                <Link href={`/admin/blog/${p.route_key}/edit`} className="btn btn-secondary btn-small">Edit</Link>
+                                                <button type="button" onClick={() => handleDelete(p.route_key, p.title)} className="btn btn-danger btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                                                     <Trash2 size={13} /> Delete
                                                 </button>
                                             </div>

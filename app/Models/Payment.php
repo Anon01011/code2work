@@ -2,12 +2,34 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
+use App\Support\OpaqueId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class Payment extends Model
 {
+    use HasOpaqueRouteKey {
+        toArray as protected opaqueToArray;
+    }
+
+    public static function opaqueDomain(): string
+    {
+        return 'payment';
+    }
+
+    public function toArray(): array
+    {
+        $array = $this->opaqueToArray();
+        if (! empty($array['course_id'])) {
+            $array['course_route_key'] = OpaqueId::encode('course', (int) $array['course_id']);
+        }
+        if (! empty($array['user_id'])) {
+            $array['user_route_key'] = OpaqueId::encode('user', (int) $array['user_id']);
+        }
+        return $array;
+    }
     protected $fillable = [
         'receipt_number',
         'user_id',

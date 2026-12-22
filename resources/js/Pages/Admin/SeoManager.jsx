@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import {
     Map, FileText, Globe, Search, RefreshCw,
     ExternalLink, Download, CheckCircle, AlertCircle,
@@ -187,10 +188,14 @@ function SitemapTab({ sitemapExists, sitemapLastMod, sitemapSize, sitemapEntries
 }
 
 // ── Tab: Robots.txt ────────────────────────────────────────────────────────────
-function RobotsTab({ robotsContent }) {
-    const { data, setData, put, processing } = useForm({
+function RobotsTab({ robotsContent, onDirtyChange }) {
+    const { data, setData, put, processing, isDirty } = useForm({
         robots_content: robotsContent ?? "User-agent: *\nDisallow:",
     });
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty]);
 
     const presets = {
         'Allow All': "User-agent: *\nDisallow:\n\nSitemap: /sitemap.xml",
@@ -278,8 +283,8 @@ function RobotsTab({ robotsContent }) {
 }
 
 // ── Tab: Global SEO ────────────────────────────────────────────────────────────
-function GlobalSeoTab({ settings }) {
-    const { data, setData, put, processing, errors } = useForm({
+function GlobalSeoTab({ settings, onDirtyChange }) {
+    const { data, setData, put, processing, errors, isDirty } = useForm({
         site_url:                  settings.site_url                  ?? '',
         default_meta_title:        settings.default_meta_title        ?? '',
         default_meta_description:  settings.default_meta_description  ?? '',
@@ -295,6 +300,10 @@ function GlobalSeoTab({ settings }) {
         noindex_archives:          settings.noindex_archives          === '1' ? '1' : '0',
         noindex_admin:             settings.noindex_admin             !== '0' ? '1' : '0',
     });
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -591,10 +600,13 @@ export default function SeoManager({
     robotsContent,
 }) {
     const [activeTab, setActiveTab] = useState('sitemap');
+    const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
     return (
         <AdminLayout>
             <Head title="SEO & Sitemap Manager" />
+
+            <AdminBackButton href="/admin" label="Back to Dashboard" isDirty={hasUnsavedChanges} />
 
             <div className="admin-title-row">
                 <div>
@@ -646,10 +658,10 @@ export default function SeoManager({
                 />
             )}
             {activeTab === 'robots' && (
-                <RobotsTab robotsContent={robotsContent} />
+                <RobotsTab robotsContent={robotsContent} onDirtyChange={setHasUnsavedChanges} />
             )}
             {activeTab === 'global' && (
-                <GlobalSeoTab settings={settings} />
+                <GlobalSeoTab settings={settings} onDirtyChange={setHasUnsavedChanges} />
             )}
             {activeTab === 'files' && (
                 <SeoFilesTab sitemapExists={sitemapExists} />

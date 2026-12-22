@@ -157,8 +157,21 @@ A follow-up zero-skip inspection audited all remaining models, controllers, Blad
 
 ---
 
-## 6. Latest Verification Results (After Final Edits)
-- **Production Frontend Build (`npm run build`):** Passed (`2809` modules transformed cleanly in `14.68s`).
-- **Production JS Vulnerability Scan (`npm audit --omit=dev`):** `found 0 vulnerabilities`.
-- **PHPUnit Test Suite (`php vendor/bin/phpunit --testdox`):** **57 tests, 793 assertions passed** (`0` failures, `0` skipped), including `AuditAndCartCheckoutTest` covering `Payment` field hiding, student URL scheme validation, admin-on-student guards, SEO cache invalidation, guest cart login handoff, Razorpay abandoned-checkout tracking, student IDOR isolation, and Admin conversion/enrollment.
-- **Remaining Limitations:** Live Razorpay gateway callbacks and staging web server headers remain out of scope for offline automated tests and must be smoke-tested with live keys in staging. Upstream `composer audit` advisories in `composer.lock` require a separate dependency-upgrade cycle.
+## 6. Pass #3 Email Suite, Mobile OTP Login, Custom Admin Logout & Dynamic Branding Audit
+
+### Added Security & Reliability Controls
+- **Transactional Student Email Suite (`StudentMailService`, `App\Mail\*`, `AppServiceProvider`):** Branded HTML emails (`PaymentInvoiceMail`, `CartReminderMail`, `CourseCompletionCertificateMail`, `MobileOtpMail`, plus custom `ResetPassword` and `VerifyEmail` notifications) dynamically read Admin branding (`site_name`, `primary_color`, `contact_email`, `site_url`, SMTP settings) and render user-supplied values safely via auto-escaped Blade `{{ }}` expressions without unescaped `{!! !!}` output.
+- **Hardened Mobile Number + OTP Student Login (`MobileOtpService`, `MobileOtpAuthController`, `PhoneHelper`, `MobileOtpCode`):**
+  - Controlled via Admin Settings (`enable_mobile_otp_login`, `otp_delivery_channel`, `otp_expiry_minutes`, `otp_webhook_url`, masked `otp_webhook_secret`). Returns `403` when disabled.
+  - CSPRNG 6-digit OTPs (`random_int(100000, 999999)`) stored exclusively as bcrypt hashes (`code_hash` hidden on `MobileOtpCode`), invalidated after 5 wrong guesses inside `DB::transaction()` + `lockForUpdate()`, rate-limited + 45-second per-account resend cooldown, honeypot + `BlockedIp` enforced, enumeration-safe responses, admin accounts strictly excluded, and SMS/WhatsApp webhooks validated against HTTPS + non-private/non-reserved IPs (SSRF protection).
+- **Custom Admin URL Post-Logout & Routing Fix (`ProtectAdminUrl`, `AuthenticatedSessionController`, `AdminAuthenticatedSessionController`, `routes/web.php`):**
+  - Added `GET /{adminSlug}` (`admin.custom.root`) with public CMS page fallback, normalized lowercase slug matching, HMAC secret proof refresh during admin authentication/settings save, and admin-aware `logout` redirect back to `/{custom_admin_slug}/login` so revisiting the custom portal URL after logging out never triggers a `404`.
+- **Single-Source-of-Truth Dynamic Branding & Auth Password UX (`Setting::siteName()`, `HandleInertiaRequests`, `PublicController::localizePage`, `resources/js/lib/branding.js`, `PasswordField.jsx`, `passwordStrength.js`):**
+  - Replaced hardcoded brand titles, headers, footers, email subjects, and fallback copy across Laravel, Blade SEO/OG meta tags, and React layouts/pages with live `site_name` (falling back neutrally to `Application` when unset) and localized `{site_name}`/`{contact_email}`/`{year}` tokens.
+  - Upgraded Student Login, Admin Login, Reset Password, and Student Registration with accessible `Eye`/`EyeOff` password visibility toggles, live confirmation match checks (blocking mismatched form submission), and a 4-tier strength indicator (`Weak`, `Fair`, `Good`, `Strong`) synchronized with backend `StrongPasswordNotEmail` rules (always enforced authoritatively on the server).
+
+---
+
+## 7. Latest Verification Results
+- Verified via `npm run build`, `php artisan route:list`, and the full `php vendor/bin/phpunit --testdox` suite (including `EmailsAndMobileOtpTest`, `AuthenticationTest`, and `DynamicBrandingAndPasswordAuditTest`).
+- **Remaining Limitations:** Live Razorpay gateway callbacks, live SMTP/SMS webhook endpoints, browser visual/console inspection in a running Chromium session, and staging web server headers remain out of scope for offline PHPUnit tests and must be smoke-tested in staging. Upstream `composer audit` advisories and dev-only Vite `npm audit` advisories require a separate dependency-upgrade cycle.

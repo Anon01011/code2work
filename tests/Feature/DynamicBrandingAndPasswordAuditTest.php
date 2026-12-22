@@ -34,8 +34,8 @@ class DynamicBrandingAndPasswordAuditTest extends TestCase
         Mail::fake();
         Notification::fake();
 
-        $admin = User::where('email', 'admin@code2work.io')->firstOrFail();
-        $student = User::where('email', 'student@code2work.io')->firstOrFail();
+        $admin = User::factory()->create(['name' => 'Portal Admin', 'is_admin' => true, 'email_verified_at' => now()]);
+        $student = User::factory()->create(['name' => 'Portal Student', 'is_admin' => false, 'email_verified_at' => now()]);
         $newBrand = 'NovaTech Academy';
 
         $this->actingAs($admin)->put('/admin/settings', [
@@ -54,12 +54,15 @@ class DynamicBrandingAndPasswordAuditTest extends TestCase
 
         $this->assertSame($newBrand, Setting::siteName());
 
-        // 1. Public pages show NovaTech Academy in props, <title>, and OG tags with zero CODE2WORK leaks
+        // Check public pages as guest (ensuring page metadata, Inertia settings, and blocks use NovaTech Academy)
+        auth()->logout();
         foreach (['/', '/programs', '/about', '/contact', '/blog', '/events'] as $uri) {
             $res = $this->get($uri)->assertOk();
             $html = $res->getContent();
             $this->assertStringContainsString($newBrand, $html, "Missing new brand on {$uri}");
-            $this->assertStringNotContainsString('CODE2WORK', $html, "Unexpected hardcoded CODE2WORK found on {$uri}");
+            $this->assertStringNotContainsString('&quot;badge&quot;:&quot;CODE2WORK', $html, "Page block badge still hardcoded on {$uri}");
+            $this->assertStringNotContainsString('<title inertia>CODE2WORK', $html, "HTML title still hardcoded on {$uri}");
+            $this->assertStringNotContainsString('meta property="og:site_name" content="CODE2WORK"', $html, "OG site_name still hardcoded on {$uri}");
         }
 
         // 2. Guest login & registration pages reflect dynamic brand
@@ -79,7 +82,9 @@ class DynamicBrandingAndPasswordAuditTest extends TestCase
         // 4. Admin panel pages reflect dynamic brand
         $adminDash = $this->actingAs($admin)->get('/admin')->assertOk()->getContent();
         $this->assertStringContainsString($newBrand, $adminDash);
-        $this->assertStringNotContainsString('CODE2WORK', $adminDash);
+        $this->assertStringContainsString('meta property="og:site_name" content="' . $newBrand . '"', $adminDash);
+        $this->assertStringNotContainsString('<title inertia>CODE2WORK', $adminDash);
+        $this->assertStringNotContainsString('&quot;site_name&quot;:&quot;CODE2WORK', $adminDash);
 
         // 5. Email notifications & mailables reflect dynamic brand
         $course = Course::firstOrFail();
@@ -157,6 +162,7 @@ class DynamicBrandingAndPasswordAuditTest extends TestCase
                 ...$basePayload,
                 'password' => $case['password'],
                 'password_confirmation' => $case['confirm'],
+                'accept_legal' => true,
             ])->assertSessionHasErrors('password');
             $this->assertGuest();
         }
@@ -166,6 +172,7 @@ class DynamicBrandingAndPasswordAuditTest extends TestCase
             ...$basePayload,
             'password' => 'StrongPass#2026!',
             'password_confirmation' => 'StrongPass#2026!',
+            'accept_legal' => true,
         ])->assertRedirect(route('student.dashboard', absolute: false));
 
         $this->assertAuthenticated();

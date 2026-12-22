@@ -8,7 +8,7 @@ import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { getSiteName, pageTitle } from '@/lib/branding';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ShieldCheck } from 'lucide-react';
+import { AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
     const { settings } = usePage().props;
@@ -58,6 +58,13 @@ export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
                 </div>
             )}
 
+            {Object.keys(errors || {}).length > 0 && (
+                <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', padding: '0.68rem 0.85rem', borderRadius: '10px', background: 'rgba(220, 38, 38, 0.08)', border: '1px solid rgba(220, 38, 38, 0.35)', color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600, marginBottom: '1rem' }}>
+                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '0.08rem', color: '#dc2626' }} />
+                    <div>{errors.email || errors.password || 'Invalid administrator credentials.'}</div>
+                </div>
+            )}
+
             <form onSubmit={submit} method="post" action={loginUrl} autoComplete="on">
                 <div className="form-group">
                     <InputLabel htmlFor="admin-email" value="Administrator Email" />
@@ -66,6 +73,7 @@ export default function AdminLogin({ status, loginUrl = '/admin/login' }) {
                         type="email"
                         name="email"
                         value={data.email}
+                        hasError={Boolean(errors.email)}
                         className="mt-1 block w-full"
                         autoComplete="username"
                         isFocused={true}

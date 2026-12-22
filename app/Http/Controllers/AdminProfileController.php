@@ -109,7 +109,8 @@ class AdminProfileController extends Controller
      */
     public function updateAdminPassword(Request $request, $id)
     {
-        $targetUser = User::where('is_admin', true)->findOrFail($id);
+        $resolvedId = User::resolveOpaqueId((string) $id);
+        $targetUser = User::where('is_admin', true)->findOrFail($resolvedId);
 
         $validated = $request->validate([
             'password' => ['required', new StrongPasswordNotEmail($targetUser->email), 'confirmed'],
@@ -127,13 +128,14 @@ class AdminProfileController extends Controller
      */
     public function deleteAdmin(Request $request, $id)
     {
+        $resolvedId = User::resolveOpaqueId((string) $id);
         $currentUser = $request->user();
 
-        if ((int)$id === (int)$currentUser->id) {
+        if ($resolvedId === (int)$currentUser->id) {
             return back()->withErrors(['user' => 'You cannot delete your own active admin account while logged in.']);
         }
 
-        $targetUser = User::where('is_admin', true)->findOrFail($id);
+        $targetUser = User::where('is_admin', true)->findOrFail($resolvedId);
 
         $totalAdmins = User::where('is_admin', true)->count();
         if ($totalAdmins <= 1) {

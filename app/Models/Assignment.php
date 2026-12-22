@@ -2,12 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Assignment extends Model
 {
+    use HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'assignment';
+    }
     protected $fillable = [
         'course_id', 'title', 'module_name', 'delivery_mode',
         'description', 'resource_url', 'reading_content',

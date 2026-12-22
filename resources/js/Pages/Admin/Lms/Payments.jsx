@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import {
     CheckCircle2, Clock, CreditCard, Download, Eye, Landmark, Mail,
@@ -78,13 +79,13 @@ export default function Payments({
         if (!confirm(`Approve payment ${payment.receipt_number} (${formatMoney(payment.amount, payment.currency)}) and enroll ${payment.user?.name} into ${payment.course?.title}?`)) {
             return;
         }
-        router.patch(`/admin/lms/payments/${payment.id}/approve`, {}, { preserveScroll: true });
+        router.patch(`/admin/lms/payments/${payment.route_key}/approve`, {}, { preserveScroll: true });
     };
 
     const handleRejectSubmit = (e) => {
         e.preventDefault();
         if (!rejectTarget || !rejectReason.trim()) return;
-        router.patch(`/admin/lms/payments/${rejectTarget.id}/reject`, {
+        router.patch(`/admin/lms/payments/${rejectTarget.route_key}/reject`, {
             admin_notes: rejectReason.trim(),
         }, {
             preserveScroll: true,
@@ -112,6 +113,12 @@ export default function Payments({
     return (
         <AdminLayout>
             <Head title={pageTitle('Payments & Verification — Admin', settings)} />
+
+            <AdminBackButton
+                href="/admin"
+                label="Back to Dashboard"
+                isDirty={Boolean((manualOpen && manualForm.isDirty) || (rejectTarget && rejectReason.trim() !== ''))}
+            />
 
             <div className="admin-title-row">
                 <div>
@@ -207,7 +214,7 @@ export default function Payments({
                                 )}
                                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
                                     {p.has_proof && (
-                                        <a href={`/admin/lms/payments/${p.id}/proof`} className="btn btn-secondary btn-small">
+                                        <a href={`/admin/lms/payments/${p.route_key}/proof`} className="btn btn-secondary btn-small">
                                             <Download size={12} /> Proof
                                         </a>
                                     )}
@@ -297,7 +304,7 @@ export default function Payments({
                                         </div>
                                     </td>
                                     <td>
-                                        <Link href={`/admin/lms/students/${p.user_id}`} style={{ fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none' }}>
+                                        <Link href={`/admin/lms/students/${p.user_route_key || p.user?.route_key}`} style={{ fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none' }}>
                                             {p.user?.name || 'Student'}
                                         </Link>
                                         <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{p.user?.email}</div>
@@ -321,7 +328,7 @@ export default function Payments({
                                     <td>
                                         <div className="table-actions">
                                             {p.has_proof && (
-                                                <a href={`/admin/lms/payments/${p.id}/proof`} className="btn btn-secondary btn-small">
+                                                <a href={`/admin/lms/payments/${p.route_key}/proof`} className="btn btn-secondary btn-small">
                                                     <Download size={12} /> Proof
                                                 </a>
                                             )}
@@ -338,14 +345,14 @@ export default function Payments({
                                             {p.status === 'paid' && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => router.post(`/admin/lms/payments/${p.id}/send-invoice`, {}, { preserveScroll: true })}
+                                                    onClick={() => router.post(`/admin/lms/payments/${p.route_key}/send-invoice`, {}, { preserveScroll: true })}
                                                     className="btn btn-secondary btn-small"
                                                     title="Email Paid Invoice to Student"
                                                 >
                                                     <Mail size={12} /> Invoice
                                                 </button>
                                             )}
-                                            <Link href={`/admin/lms/students/${p.user_id}`} className="btn btn-secondary btn-small">
+                                            <Link href={`/admin/lms/students/${p.user_route_key || p.user?.route_key}`} className="btn btn-secondary btn-small">
                                                 <Eye size={12} /> Student
                                             </Link>
                                         </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import { pageTitle } from '@/lib/branding';
 import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Mail, RefreshCw, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
 
@@ -67,7 +68,7 @@ export default function StudentForm({
 
     const [showPassword, setShowPassword] = useState(false);
 
-    const { data, setData, post, put, processing, errors } = useForm({
+    const { data, setData, post, put, processing, errors, isDirty } = useForm({
         name: isEdit ? (student?.name || '') : (inquiry?.name || ''),
         email: isEdit ? (student?.email || '') : (inquiry?.email || ''),
         phone: isEdit ? (student?.phone || '') : (inquiry?.phone || ''),
@@ -118,7 +119,7 @@ export default function StudentForm({
     const handleSubmit = (e) => {
         e.preventDefault();
         if (isEdit) {
-            put(`/admin/lms/students/${student.id}`);
+            put(`/admin/lms/students/${student.route_key}`);
         } else {
             post('/admin/lms/students');
         }
@@ -146,13 +147,11 @@ export default function StudentForm({
 
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                     {isEdit && (
-                        <Link href={`/admin/lms/students/${student.id}`} className="btn btn-secondary btn-small">
+                        <Link href={`/admin/lms/students/${student.route_key}`} className="btn btn-secondary btn-small">
                             View Progress
                         </Link>
                     )}
-                    <Link href="/admin/lms/students" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <ArrowLeft size={14} /> Back to Students
-                    </Link>
+                    <AdminBackButton href="/admin/lms/students" label="Back to Students" isDirty={isDirty} style={{ marginBottom: 0 }} />
                 </div>
             </div>
 
@@ -168,7 +167,7 @@ export default function StudentForm({
                             </div>
                         </div>
                     </div>
-                    <Link href={`/admin/lms/students/${existingStudent.id}?inquiry_id=${inquiry.id}`} className="btn btn-primary btn-small">
+                    <Link href={`/admin/lms/students/${existingStudent.route_key}?inquiry_id=${inquiry.route_key}`} className="btn btn-primary btn-small">
                         Open {existingStudent.name} &amp; Assign Course &rarr;
                     </Link>
                 </div>
@@ -428,7 +427,7 @@ export default function StudentForm({
                             {data.course_ids.length} course{data.course_ids.length === 1 ? '' : 's'} selected
                         </span>
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
-                            <Link href={isEdit ? `/admin/lms/students/${student.id}` : '/admin/lms/students'} className="btn btn-secondary">
+                            <Link href={isEdit ? `/admin/lms/students/${student.route_key}` : '/admin/lms/students'} className="btn btn-secondary">
                                 Cancel
                             </Link>
                             <button type="submit" disabled={processing} className="btn btn-primary">

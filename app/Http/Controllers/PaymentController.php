@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\RazorpayService;
+use App\Support\OpaqueId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -32,11 +33,12 @@ class PaymentController extends Controller
     /**
      * Authenticated Student Portal checkout route by course ID.
      */
-    public function checkoutByCourseId(Request $request, int $courseId, RazorpayService $razorpayService, CartTrackingService $cartService)
+    public function checkoutByCourseId(Request $request, string $courseId, RazorpayService $razorpayService, CartTrackingService $cartService)
     {
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
         $course = Course::with('instructor:id,name,title,company')
             ->where('status', 'published')
-            ->findOrFail($courseId);
+            ->findOrFail($resolvedCourseId);
 
         return $this->renderCheckout($request, $course, $razorpayService, $cartService);
     }
@@ -45,7 +47,7 @@ class PaymentController extends Controller
     {
         $user = $request->user();
         if ($user->is_admin) {
-            return redirect()->route('admin.lms.courses.show', $course->id)
+            return redirect()->route('admin.lms.courses.show', $course->route_key)
                 ->with('error', 'Admin accounts cannot purchase student courses. View or assign courses in Admin LMS.');
         }
 
@@ -56,7 +58,7 @@ class PaymentController extends Controller
         if ($existingEnrollment) {
             $cartService->markConverted($user->id, $course->id);
 
-            return redirect()->route('student.courses.show', $course->id)
+            return redirect()->route('student.courses.show', $course->route_key)
                 ->with('success', 'You are already enrolled in this course.');
         }
 
@@ -96,14 +98,15 @@ class PaymentController extends Controller
     /**
      * Create a server-authoritative Razorpay Order and local Payment record.
      */
-    public function createRazorpayOrder(Request $request, int $courseId, RazorpayService $razorpayService, CartTrackingService $cartService)
+    public function createRazorpayOrder(Request $request, string $courseId, RazorpayService $razorpayService, CartTrackingService $cartService)
     {
         $user = $request->user();
         if ($user->is_admin) {
             abort(403, 'Only student accounts can initiate course payments.');
         }
 
-        $course = Course::where('status', 'published')->findOrFail($courseId);
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
+        $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
 
         if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
             return response()->json(['message' => 'You are already enrolled in this course.'], 422);
@@ -215,7 +218,7 @@ class PaymentController extends Controller
                     'code' => 200,
                     'body' => [
                         'status' => 'paid',
-                        'redirect_url' => route('student.courses.show', $payment->course_id),
+                        'redirect_url' => route('student.courses.show', OpaqueId::encode('course', (int) $payment->course_id)),
                         'receipt_number' => $payment->receipt_number,
                     ],
                 ];
@@ -247,7 +250,7 @@ class PaymentController extends Controller
                 'body' => [
                     'status' => 'paid',
                     'message' => 'Payment verified and course unlocked!',
-                    'redirect_url' => route('student.courses.show', $payment->course_id),
+                    'redirect_url' => route('student.courses.show', OpaqueId::encode('course', (int) $payment->course_id)),
                     'receipt_number' => $payment->receipt_number,
                 ],
             ];
@@ -382,7 +385,7 @@ class PaymentController extends Controller
      */
     public function submitOfflinePayment(
         Request $request,
-        int $courseId,
+        string $courseId,
         RazorpayService $razorpayService,
         LmsFileService $fileService
     ) {
@@ -391,9 +394,10 @@ class PaymentController extends Controller
             abort(403, 'Admin accounts cannot submit student offline payments.');
         }
 
-        $course = Course::where('status', 'published')->findOrFail($courseId);
+        $resolvedCourseId = Course::resolveOpaqueId($courseId);
+        $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
         if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
-            return redirect()->route('student.courses.show', $course->id)
+            return redirect()->route('student.courses.show', $course->route_key)
                 ->with('success', 'You are already enrolled in this course.');
         }
 
@@ -490,9 +494,10 @@ class PaymentController extends Controller
     /**
      * IDOR-protected download of student's own offline payment proof.
      */
-    public function downloadStudentProof(Request $request, int $paymentId, LmsFileService $fileService)
+    public function downloadStudentProof(Request $request, string $paymentId, LmsFileService $fileService)
     {
-        $payment = Payment::where('id', $paymentId)
+        $resolvedId = Payment::resolveOpaqueId($paymentId);
+        $payment = Payment::where('id', $resolvedId)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 

@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
 use App\Services\CartTrackingService;
+use App\Support\LegalPages;
 use App\Support\PhoneHelper;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +47,8 @@ class RegisteredUserController extends Controller
         $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
         $request->merge(['email' => $normalizedEmail]);
 
+        $requireLegalAcceptance = LegalPages::hasRequiredRegisterPolicies();
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => [
@@ -61,6 +64,7 @@ class RegisteredUserController extends Controller
                 },
             ],
             'password' => ['required', 'confirmed', new StrongPasswordNotEmail($normalizedEmail)],
+            'accept_legal' => $requireLegalAcceptance ? ['required', 'accepted'] : ['nullable'],
             'phone' => [
                 'nullable',
                 'string',
@@ -94,14 +98,24 @@ class RegisteredUserController extends Controller
             'phone_normalized' => PhoneHelper::normalize($rawPhone),
             'cohort' => 'Cohort ' . now()->format('M Y'),
             'target_role' => $request->input('target_role') ?: 'Full Stack Developer',
+            'legal_accepted_at' => $requireLegalAcceptance ? now() : null,
         ]);
 
         // Students start with zero course enrollments until assigned by an Admin
         // (or self-enrolled when enabled in Settings).
-        event(new Registered($user));
+        $requireVerification = Setting::getValue('require_email_verification', '0') === '1';
+        if ($requireVerification) {
+            event(new Registered($user));
+        }
 
         Auth::login($user);
         $cartService->flushPendingGuestCart($request, $user);
+
+        if ($requireVerification) {
+            return redirect()
+                ->route('verification.notice')
+                ->with('status', 'verification-link-sent');
+        }
 
         return redirect()->intended(route('student.dashboard', absolute: false));
     }

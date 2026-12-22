@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AdminBackButton from '@/Components/AdminBackButton';
 import MediaPickerModal from '@/Components/MediaPickerModal';
 import { pageTitle } from '@/lib/branding';
 import { ArrowLeft, Image, Save, UserCheck } from 'lucide-react';
@@ -27,7 +28,7 @@ export default function InstructorForm({ instructor = null }) {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (isEdit) {
-            form.put(`/admin/lms/instructors/${instructor.id}`, { preserveScroll: true });
+            form.put(`/admin/lms/instructors/${instructor.route_key}`, { preserveScroll: true });
         } else {
             form.post('/admin/lms/instructors', { preserveScroll: true });
         }
@@ -48,9 +49,7 @@ export default function InstructorForm({ instructor = null }) {
             <Head title={pageTitle(isEdit ? `Edit ${instructor.name} — Admin` : 'Add Instructor — Admin', settings)} />
 
             <div style={{ marginBottom: '1.25rem' }}>
-                <Link href="/admin/lms/instructors" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-gold)', fontSize: '0.84rem', fontWeight: 700, textDecoration: 'none' }}>
-                    <ArrowLeft size={15} /> Back to Instructors Directory
-                </Link>
+                <AdminBackButton href="/admin/lms/instructors" label="Back to Instructors Directory" isDirty={form.isDirty} style={{ marginBottom: 0 }} />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -186,7 +185,7 @@ export default function InstructorForm({ instructor = null }) {
                                 {instructor.courses.map(c => (
                                     <Link
                                         key={c.id}
-                                        href={`/admin/lms/courses/${c.id}`}
+                                        href={`/admin/lms/courses/${c.route_key}`}
                                         style={{
                                             display: 'block', padding: '0.75rem 0.9rem', borderRadius: '8px',
                                             border: '1px solid var(--border-color)', background: 'var(--bg-primary)',

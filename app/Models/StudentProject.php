@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOpaqueRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentProject extends Model
 {
+    use HasOpaqueRouteKey;
+
+    public static function opaqueDomain(): string
+    {
+        return 'project';
+    }
     protected $fillable = [
         'user_id', 'course_id', 'title', 'summary', 'tech_stack',
         'repo_url', 'live_url', 'status', 'progress_percent', 'mentor_feedback',
