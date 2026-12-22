@@ -17,10 +17,10 @@ class AdminSettingController extends Controller
      */
     public function index()
     {
-        $settings = Setting::pluck('value', 'key')->all();
+        $settings = Setting::allDecrypted();
         // Mask secrets before returning to Settings UI while preserving a configured indicator
         $masked = $settings;
-        foreach (['smtp_password', 'razorpay_key_secret', 'razorpay_webhook_secret', 'otp_webhook_secret', 'admin_login_key'] as $secretKey) {
+        foreach (Setting::SECRET_KEYS as $secretKey) {
             if (! empty($settings[$secretKey])) {
                 $masked[$secretKey . '_configured'] = '1';
                 $masked[$secretKey] = '';
@@ -30,6 +30,7 @@ class AdminSettingController extends Controller
         return Inertia::render('Admin/Settings', [
             'settingsData' => $masked,
             'legalPagesSummary' => LegalPages::adminSummary(),
+            'storageLinked' => is_link(public_path('storage')) || is_dir(public_path('storage')),
         ]);
     }
 
@@ -116,6 +117,17 @@ class AdminSettingController extends Controller
             'maintenance_mode'          => 'nullable|in:0,1',
             'registration_open'         => 'nullable|in:0,1',
             'allow_student_self_enroll' => 'nullable|in:0,1',
+
+            // Admin Dashboard Visibility & Live Tracker Settings
+            'dashboard_show_kpis'             => 'nullable|in:0,1',
+            'dashboard_show_action_queue'     => 'nullable|in:0,1',
+            'dashboard_show_charts'           => 'nullable|in:0,1',
+            'dashboard_show_security_tracker' => 'nullable|in:0,1',
+            'dashboard_show_live_trackers'    => 'nullable|in:0,1',
+            'dashboard_show_courses_events'   => 'nullable|in:0,1',
+            'dashboard_show_activity_feeds'   => 'nullable|in:0,1',
+            'dashboard_auto_refresh_seconds'  => 'nullable|in:0,15,30,60',
+            'dashboard_default_range'         => 'nullable|in:today,7d,30d,90d,year',
             'enable_terms_page'         => 'nullable|in:0,1',
             'enable_privacy_page'       => 'nullable|in:0,1',
             'enable_refund_page'        => 'nullable|in:0,1',
@@ -313,12 +325,15 @@ class AdminSettingController extends Controller
             'test_email' => 'required|email',
         ]);
 
-        // Override mailer config at runtime with stored SMTP settings
-        $settings = Setting::pluck('value', 'key')->all();
+        // Override mailer config at runtime with decrypted stored SMTP settings
+        $settings = Setting::allDecrypted();
         $brandName = trim((string) ($settings['site_name'] ?? '')) ?: 'Application';
 
+        if (! app()->environment('testing')) {
+            Config::set('mail.default', 'smtp');
+        }
         Config::set('mail.mailers.smtp.host',       $settings['smtp_host']       ?? '');
-        Config::set('mail.mailers.smtp.port',        $settings['smtp_port']       ?? 587);
+        Config::set('mail.mailers.smtp.port',        (int) ($settings['smtp_port'] ?? 587));
         Config::set('mail.mailers.smtp.username',    $settings['smtp_username']   ?? '');
         Config::set('mail.mailers.smtp.password',    $settings['smtp_password']   ?? '');
         Config::set('mail.mailers.smtp.encryption',  $settings['smtp_encryption'] ?? 'tls');

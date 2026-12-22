@@ -10,6 +10,7 @@
   --accent-gold-hover: #cc0000;
   --accent-gold-bright: #ff4d4d;
   --accent-gold-subtle: rgba(255, 0, 0, 0.1);
+  --accent-soft-bg: var(--accent-gold-subtle);
   --accent-soft-border: rgba(255, 0, 0, 0.25);
   --brand-gradient: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-gold-hover) 100%);
   --hero-surface: linear-gradient(135deg, #0f172a 0%, color-mix(in srgb, var(--accent-gold) 30%, #0f172a) 100%);

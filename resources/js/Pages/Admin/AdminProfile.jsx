@@ -241,6 +241,7 @@ function PasswordSecurityForm({ securitySettings, onDirtyChange }) {
 function AdminAccountsTab({ adminUsers, currentUser, onDirtyChange }) {
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [resetUser, setResetUser]             = useState(null);
+    const [deleteUserTarget, setDeleteUserTarget] = useState(null);
 
     // Form: Create Admin
     const createForm = useForm({
@@ -252,13 +253,19 @@ function AdminAccountsTab({ adminUsers, currentUser, onDirtyChange }) {
 
     // Form: Reset Password for another admin
     const resetForm = useForm({
+        current_password:      '',
         password:              '',
         password_confirmation: '',
     });
 
+    // Form: Delete Admin (requires actor current password confirmation)
+    const deleteForm = useForm({
+        current_password: '',
+    });
+
     useEffect(() => {
-        onDirtyChange?.(Boolean(createForm.isDirty || resetForm.isDirty));
-    }, [createForm.isDirty, resetForm.isDirty]);
+        onDirtyChange?.(Boolean(createForm.isDirty || resetForm.isDirty || deleteForm.isDirty));
+    }, [createForm.isDirty, resetForm.isDirty, deleteForm.isDirty]);
 
     const handleCreateAdmin = (e) => {
         e.preventDefault();
@@ -282,9 +289,20 @@ function AdminAccountsTab({ adminUsers, currentUser, onDirtyChange }) {
     };
 
     const handleDeleteUser = (user) => {
-        if (confirm(`Are you sure you want to remove admin account "${user.name}"?`)) {
-            router.delete(`/admin/profile/users/${user.route_key}`);
-        }
+        deleteForm.reset();
+        deleteForm.clearErrors();
+        setDeleteUserTarget(user);
+    };
+
+    const confirmDeleteUser = (e) => {
+        e.preventDefault();
+        if (!deleteUserTarget) return;
+        deleteForm.delete(`/admin/profile/users/${deleteUserTarget.route_key}`, {
+            onSuccess: () => {
+                deleteForm.reset();
+                setDeleteUserTarget(null);
+            },
+        });
     };
 
     return (
@@ -438,19 +456,60 @@ function AdminAccountsTab({ adminUsers, currentUser, onDirtyChange }) {
 
                         <form onSubmit={handleResetPassword}>
                             <div className="form-group" style={{ marginBottom: '1rem' }}>
+                                <label className="form-label">Your Current Admin Password</label>
+                                <input type="password" className="form-control" value={resetForm.data.current_password} onChange={e => resetForm.setData('current_password', e.target.value)} required autoComplete="current-password" />
+                                {resetForm.errors.current_password && <div style={{ color: 'var(--error)', fontSize: '0.8rem' }}>{resetForm.errors.current_password}</div>}
+                            </div>
+                            <div className="form-group" style={{ marginBottom: '1rem' }}>
                                 <label className="form-label">New Password</label>
-                                <input type="password" className="form-control" value={resetForm.data.password} onChange={e => resetForm.setData('password', e.target.value)} required />
+                                <input type="password" className="form-control" value={resetForm.data.password} onChange={e => resetForm.setData('password', e.target.value)} required autoComplete="new-password" />
                                 {resetForm.errors.password && <div style={{ color: 'var(--error)', fontSize: '0.8rem' }}>{resetForm.errors.password}</div>}
                             </div>
                             <div className="form-group" style={{ marginBottom: '1.5rem' }}>
                                 <label className="form-label">Confirm New Password</label>
-                                <input type="password" className="form-control" value={resetForm.data.password_confirmation} onChange={e => resetForm.setData('password_confirmation', e.target.value)} required />
+                                <input type="password" className="form-control" value={resetForm.data.password_confirmation} onChange={e => resetForm.setData('password_confirmation', e.target.value)} required autoComplete="new-password" />
                             </div>
                             <div style={{ display: 'flex', gap: '0.75rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
                                 <button type="submit" className="btn btn-primary" disabled={resetForm.processing} style={{ flex: 1, cursor: 'pointer' }}>
                                     {resetForm.processing ? 'Saving…' : 'Update Admin Password'}
                                 </button>
                                 <button type="button" onClick={() => setResetUser(null)} className="btn btn-secondary" style={{ cursor: 'pointer' }}>Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+                </>
+            )}
+
+            {/* Modal: Confirm Delete Admin Account */}
+            {deleteUserTarget && (
+                <>
+                    <div onClick={() => setDeleteUserTarget(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', zIndex: 1000 }} />
+                    <div style={{
+                        position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
+                        width: 'min(96vw, 460px)', background: 'var(--bg-card)', border: '1px solid var(--border-color)',
+                        borderRadius: '12px', padding: '2rem', zIndex: 1001, boxShadow: '0 24px 60px rgba(0,0,0,0.5)'
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                            <h3 style={{ fontSize: '1.1rem', color: '#dc2626', fontFamily: 'var(--font-title)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <Trash2 size={18} /> Remove Admin Account
+                            </h3>
+                            <button type="button" onClick={() => setDeleteUserTarget(null)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.4rem' }}>×</button>
+                        </div>
+                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.55, marginBottom: '1.15rem' }}>
+                            Confirm removal of administrator <strong style={{ color: 'var(--text-primary)' }}>{deleteUserTarget.name}</strong> ({deleteUserTarget.email}). Enter your current password to authorize this action.
+                        </p>
+                        <form onSubmit={confirmDeleteUser}>
+                            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                                <label className="form-label">Your Current Admin Password</label>
+                                <input type="password" className="form-control" value={deleteForm.data.current_password} onChange={e => deleteForm.setData('current_password', e.target.value)} required autoComplete="current-password" />
+                                {deleteForm.errors.current_password && <div style={{ color: 'var(--error)', fontSize: '0.8rem' }}>{deleteForm.errors.current_password}</div>}
+                                {deleteForm.errors.user && <div style={{ color: 'var(--error)', fontSize: '0.8rem' }}>{deleteForm.errors.user}</div>}
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.75rem' }}>
+                                <button type="submit" className="btn btn-danger" disabled={deleteForm.processing} style={{ flex: 1, cursor: 'pointer' }}>
+                                    {deleteForm.processing ? 'Removing…' : 'Confirm Removal'}
+                                </button>
+                                <button type="button" onClick={() => setDeleteUserTarget(null)} className="btn btn-secondary" style={{ cursor: 'pointer' }}>Cancel</button>
                             </div>
                         </form>
                     </div>

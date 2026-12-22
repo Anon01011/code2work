@@ -243,10 +243,11 @@ class PaymentController extends Controller
                 'paid_at' => now(),
             ]);
 
-            $razorpayService->activateEnrollmentForPayment($payment);
+            $razorpayService->activateEnrollmentForPayment($payment, null, null, false);
 
             return [
                 'code' => 200,
+                'paid_payment_id' => $payment->id,
                 'body' => [
                     'status' => 'paid',
                     'message' => 'Payment verified and course unlocked!',
@@ -255,6 +256,13 @@ class PaymentController extends Controller
                 ],
             ];
         });
+
+        if (! empty($result['paid_payment_id'])) {
+            $paidPayment = Payment::find($result['paid_payment_id']);
+            if ($paidPayment && $paidPayment->status === 'paid') {
+                app(\App\Services\StudentMailService::class)->sendPaymentInvoice($paidPayment);
+            }
+        }
 
         return response()->json($result['body'], $result['code']);
     }
@@ -315,7 +323,9 @@ class PaymentController extends Controller
             return response()->json(['received' => true]);
         }
 
-        DB::transaction(function () use ($event, $entity, $orderId, $gatewayPaymentId, $razorpayService) {
+        $paidPaymentId = null;
+
+        DB::transaction(function () use ($event, $entity, $orderId, $gatewayPaymentId, $razorpayService, &$paidPaymentId) {
             $payment = Payment::where('gateway_order_id', $orderId)
                 ->where('gateway', 'razorpay')
                 ->lockForUpdate()
@@ -366,7 +376,8 @@ class PaymentController extends Controller
                     'paid_at' => now(),
                     'meta' => array_merge($payment->meta ?? [], ['webhook_event' => 'payment.captured']),
                 ]);
-                $razorpayService->activateEnrollmentForPayment($payment);
+                $razorpayService->activateEnrollmentForPayment($payment, null, null, false);
+                $paidPaymentId = $payment->id;
             } elseif ($event === 'payment.failed' && $payment->status === 'created') {
                 $reason = (string) ($entity['error_description'] ?? 'Payment failed via webhook.');
                 $payment->update([
@@ -376,6 +387,13 @@ class PaymentController extends Controller
                 app(CartTrackingService::class)->markAbandoned($payment->user_id, $payment->course_id, $payment->id, $reason);
             }
         });
+
+        if ($paidPaymentId !== null) {
+            $paidPayment = Payment::find($paidPaymentId);
+            if ($paidPayment && $paidPayment->status === 'paid') {
+                app(\App\Services\StudentMailService::class)->sendPaymentInvoice($paidPayment);
+            }
+        }
 
         return response()->json(['received' => true]);
     }

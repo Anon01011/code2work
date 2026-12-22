@@ -63,24 +63,22 @@ class AppServiceProvider extends ServiceProvider
                 ]);
         });
 
-        // Bind dynamic SMTP configurations at runtime (safe for console commands)
+        // Bind dynamic SMTP configurations at runtime using cached decrypted settings (safe for console commands)
         if (! app()->runningInConsole()) {
             try {
-                if (Schema::hasTable('settings')) {
-                    $settings = \App\Models\Setting::pluck('value', 'key')->all();
-                    $host = $settings['smtp_host'] ?? $settings['mail_host'] ?? null;
+                $settings = \App\Models\Setting::allDecrypted();
+                $host = $settings['smtp_host'] ?? $settings['mail_host'] ?? null;
 
-                    if (! empty($host)) {
-                        config([
-                            'mail.mailers.smtp.host' => $host,
-                            'mail.mailers.smtp.port' => $settings['smtp_port'] ?? $settings['mail_port'] ?? 587,
-                            'mail.mailers.smtp.username' => $settings['smtp_username'] ?? $settings['mail_username'] ?? null,
-                            'mail.mailers.smtp.password' => $settings['smtp_password'] ?? $settings['mail_password'] ?? null,
-                            'mail.mailers.smtp.encryption' => $settings['smtp_encryption'] ?? $settings['mail_encryption'] ?? 'tls',
-                            'mail.from.address' => $settings['smtp_from_email'] ?? $settings['mail_from_address'] ?? config('mail.from.address', 'no-reply@example.com'),
-                            'mail.from.name' => $settings['smtp_from_name'] ?? $settings['site_name'] ?? config('app.name', 'Application'),
-                        ]);
-                    }
+                if (! empty($host)) {
+                    config([
+                        'mail.mailers.smtp.host' => $host,
+                        'mail.mailers.smtp.port' => $settings['smtp_port'] ?? $settings['mail_port'] ?? 587,
+                        'mail.mailers.smtp.username' => $settings['smtp_username'] ?? $settings['mail_username'] ?? null,
+                        'mail.mailers.smtp.password' => $settings['smtp_password'] ?? $settings['mail_password'] ?? null,
+                        'mail.mailers.smtp.encryption' => $settings['smtp_encryption'] ?? $settings['mail_encryption'] ?? 'tls',
+                        'mail.from.address' => $settings['smtp_from_email'] ?? $settings['mail_from_address'] ?? config('mail.from.address', 'no-reply@example.com'),
+                        'mail.from.name' => $settings['smtp_from_name'] ?? $settings['site_name'] ?? config('app.name', 'Application'),
+                    ]);
                 }
             } catch (\Exception $e) {
                 // Fail-safe to prevent crash when DB or tables do not exist

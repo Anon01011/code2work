@@ -26,8 +26,11 @@ export default function Materials({ materials = [], topics = [], hasEnrollments 
         router.get('/student/materials', { search, topic }, { preserveState: true, replace: true });
     };
 
-    const toggleComplete = (id) => {
-        router.post(`/student/materials/${id}/toggle`, {}, { preserveScroll: true });
+    const toggleComplete = (routeKey, onSuccess = null) => {
+        router.post(`/student/materials/${routeKey}/toggle`, {}, {
+            preserveScroll: true,
+            onSuccess: onSuccess || undefined,
+        });
     };
 
     const formatBytes = (bytes) => {
@@ -65,8 +68,9 @@ export default function Materials({ materials = [], topics = [], hasEnrollments 
                             <button
                                 type="button"
                                 onClick={() => {
-                                    toggleComplete(readingItem.id);
-                                    setReadingItem(prev => prev ? { ...prev, is_completed: !prev.is_completed } : null);
+                                    toggleComplete(readingItem.route_key, () => {
+                                        setReadingItem(prev => prev ? { ...prev, is_completed: !prev.is_completed } : null);
+                                    });
                                 }}
                                 className="btn btn-primary btn-small"
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}

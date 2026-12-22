@@ -19,14 +19,17 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // ─── 1. Admin User ───────────────────────────────────────────────────
-        User::updateOrCreate(
+        $admin = User::updateOrCreate(
             ['email' => 'admin@code2work.io'],
             [
                 'name' => 'CODE2WORK Admin',
                 'password' => bcrypt('password'),
-                'is_admin' => true,
             ]
         );
+        if (! $admin->is_admin) {
+            $admin->is_admin = true;
+            $admin->save();
+        }
 
         // ─── 2. Navigation Menus (Streamlined Header + Rich Sub-Headers) ─────
         Menu::updateOrCreate(

@@ -169,8 +169,17 @@ class AdminBlogController extends Controller
     public function destroy(string $id)
     {
         $post = BlogPost::findByRouteKeyOrFail($id);
+        $title = $post->title;
         $this->deleteLocalBlogImage($post->cover_image);
         $post->delete();
+
+        \App\Services\AdminAuditService::log(
+            'blog.deleted',
+            "Deleted blog post '{$title}'.",
+            'blog_post',
+            $id,
+            $title
+        );
 
         return redirect()->route('admin.blog.index')->with('success', 'Blog post deleted.');
     }

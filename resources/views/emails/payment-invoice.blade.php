@@ -10,6 +10,8 @@
     $siteUrl = $brand['siteUrl'] ?? url('/');
     $studentName = $payment->user?->name ?? 'Student';
     $courseTitle = $payment->course?->title ?? 'Course Enrollment';
+    $courseRouteKey = $payment->course?->route_key;
+    $courseClassroomUrl = $courseRouteKey ? ($siteUrl . '/student/courses/' . $courseRouteKey) : ($siteUrl . '/student/courses');
     $formattedAmount = $payment->currency . ' ' . number_format((float) $payment->amount, 2);
     $gatewayRef = $payment->gateway_payment_id ?: ($payment->offline_reference ?: ($payment->gateway_order_id ?: $payment->receipt_number));
 @endphp
@@ -71,7 +73,7 @@
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:22px;">
     <tr>
         <td style="padding-right:10px;">
-            <a href="{{ $siteUrl . '/student/courses/' . $payment->course_id }}" style="display:inline-block; padding:12px 22px; background-color:{{ $accent }}; color:#ffffff; text-decoration:none; border-radius:9px; font-weight:700; font-size:14px;">
+            <a href="{{ $courseClassroomUrl }}" style="display:inline-block; padding:12px 22px; background-color:{{ $accent }}; color:#ffffff; text-decoration:none; border-radius:9px; font-weight:700; font-size:14px;">
                 Open Course Classroom &rarr;
             </a>
         </td>

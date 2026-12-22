@@ -44,7 +44,9 @@ class AdminPaymentController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $allPayments = Payment::all(['id', 'status', 'gateway', 'amount']);
+        $paymentAggregates = Payment::selectRaw('status, gateway, COUNT(*) as cnt, COALESCE(SUM(amount), 0) as total_amount')
+            ->groupBy('status', 'gateway')
+            ->get();
 
         $config = $razorpayService->gatewayConfig();
 
@@ -68,12 +70,12 @@ class AdminPaymentController extends Controller
                 'offline_payment_enabled' => $config['offline_payment_enabled'],
             ],
             'stats' => [
-                'totalRevenue' => round((float) $allPayments->where('status', 'paid')->sum('amount'), 2),
-                'paidCount' => $allPayments->where('status', 'paid')->count(),
-                'pendingVerificationCount' => $allPayments->where('status', 'pending_verification')->count(),
-                'razorpayCount' => $allPayments->where('gateway', 'razorpay')->where('status', 'paid')->count(),
-                'offlineCount' => $allPayments->where('gateway', 'offline')->count(),
-                'failedOrRejectedCount' => $allPayments->whereIn('status', ['failed', 'rejected'])->count(),
+                'totalRevenue' => round((float) $paymentAggregates->where('status', 'paid')->sum('total_amount'), 2),
+                'paidCount' => (int) $paymentAggregates->where('status', 'paid')->sum('cnt'),
+                'pendingVerificationCount' => (int) $paymentAggregates->where('status', 'pending_verification')->sum('cnt'),
+                'razorpayCount' => (int) $paymentAggregates->where('gateway', 'razorpay')->where('status', 'paid')->sum('cnt'),
+                'offlineCount' => (int) $paymentAggregates->where('gateway', 'offline')->sum('cnt'),
+                'failedOrRejectedCount' => (int) $paymentAggregates->whereIn('status', ['failed', 'rejected'])->sum('cnt'),
             ],
             'filters' => [
                 'search' => $search,

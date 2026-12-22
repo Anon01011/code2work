@@ -118,8 +118,12 @@ class RazorpayService
     /**
      * Idempotently activate enrollment for a paid/verified Payment inside a transaction.
      */
-    public function activateEnrollmentForPayment(Payment $payment, ?int $verifiedByUserId = null, ?string $adminNotes = null): Enrollment
-    {
+    public function activateEnrollmentForPayment(
+        Payment $payment,
+        ?int $verifiedByUserId = null,
+        ?string $adminNotes = null,
+        bool $sendInvoice = true
+    ): Enrollment {
         $newlyPaidPaymentId = null;
 
         $enrollment = DB::transaction(function () use ($payment, $verifiedByUserId, $adminNotes, &$newlyPaidPaymentId) {
@@ -172,7 +176,7 @@ class RazorpayService
             return $enrollment;
         });
 
-        if ($newlyPaidPaymentId !== null) {
+        if ($sendInvoice && $newlyPaidPaymentId !== null) {
             $freshPayment = Payment::find($newlyPaidPaymentId);
             if ($freshPayment && $freshPayment->status === 'paid') {
                 app(StudentMailService::class)->sendPaymentInvoice($freshPayment);

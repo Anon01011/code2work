@@ -65,7 +65,11 @@ final class OpaqueId
 
     private static function deriveDomainKey(string $domain): string
     {
-        $appKey = (string) config('app.key', 'fallback-key-change-me');
+        $appKey = trim((string) config('app.key', ''));
+        if ($appKey === '') {
+            throw new \RuntimeException('Application APP_KEY must be configured for OpaqueId.');
+        }
+
         if (str_starts_with($appKey, 'base64:')) {
             $decoded = base64_decode(substr($appKey, 7), true);
             if ($decoded !== false) {

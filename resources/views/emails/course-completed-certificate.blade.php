@@ -11,7 +11,9 @@
     $studentName = $certificate->user?->name ?? 'Graduate';
     $courseTitle = $certificate->course?->title ?? $certificate->title;
     $issuedDate = ($certificate->issued_at ?? $certificate->created_at)?->format('F d, Y') ?? date('F d, Y');
-    $certUrl = $siteUrl . '/student/certificates/' . $certificate->id;
+    $certUrl = $certificate->route_key
+        ? ($siteUrl . '/student/certificates/' . $certificate->route_key)
+        : ($siteUrl . '/student/certificates');
 @endphp
 
 <h1 style="margin:0 0 10px; font-size:24px; font-weight:800; color:#0f172a; line-height:1.25;">

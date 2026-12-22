@@ -7,7 +7,7 @@ import {
     Globe, Search, Share2, Mail, BookOpen, Shield,
     CheckCircle2, AlertTriangle, Eye, EyeOff,
     Send, RefreshCw, Loader, Sun, Image as ImageIcon, Trash2,
-    CreditCard, Scale, ExternalLink, Edit3, Lock
+    CreditCard, Scale, ExternalLink, Edit3, Lock, LayoutDashboard
 } from 'lucide-react';
 
 const ACCENT = 'var(--accent-gold, #ff0000)';
@@ -29,6 +29,7 @@ const TABS = [
     { key: 'seo', label: 'SEO & Tracking', desc: 'Meta defaults & analytics', icon: Search },
     { key: 'social', label: 'Social Channels', desc: 'Profiles & footer visibility', icon: Share2 },
     { key: 'reading', label: 'LMS & Reading', desc: 'Pagination, maintenance & enroll', icon: BookOpen },
+    { key: 'dashboard', label: 'Dashboard Layout', desc: 'Widgets, trackers & live refresh', icon: LayoutDashboard },
     { key: 'legal', label: 'Legal Pages', desc: 'Terms, privacy, refund & cookies', icon: Scale },
     { key: 'security', label: 'Security & OTP', desc: 'Lockouts, OTP, admin slug & key', icon: Shield },
 ];
@@ -41,6 +42,7 @@ const TAB_ERROR_FIELDS = {
     seo: ['default_meta_title', 'default_meta_description', 'default_meta_keywords', 'google_analytics_id', 'google_search_console'],
     social: ['facebook_link', 'instagram_link', 'linkedin_link', 'youtube_link', 'twitter_link'],
     reading: ['items_per_page', 'maintenance_mode', 'registration_open', 'allow_student_self_enroll'],
+    dashboard: ['dashboard_show_kpis', 'dashboard_show_action_queue', 'dashboard_show_charts', 'dashboard_show_security_tracker', 'dashboard_show_live_trackers', 'dashboard_show_courses_events', 'dashboard_show_activity_feeds', 'dashboard_auto_refresh_seconds', 'dashboard_default_range'],
     legal: ['enable_terms_page', 'enable_privacy_page', 'enable_refund_page', 'enable_cookie_page'],
     security: ['max_login_attempts', 'lockout_duration_minutes', 'enable_honeypot_bot_trap', 'custom_admin_slug', 'admin_login_key', 'enable_mobile_otp_login', 'enable_email_otp_login', 'require_email_verification', 'otp_delivery_channel', 'otp_expiry_minutes', 'otp_webhook_url', 'otp_webhook_secret'],
 };
@@ -58,7 +60,7 @@ const inp = { className: 'form-control', style: { fontSize: '0.85rem', padding: 
 
 const dividerStyle = { border: 'none', borderTop: '1px solid var(--border-color, #e2e8f0)', margin: '1.5rem 0' };
 
-export default function Settings({ settingsData, legalPagesSummary = [] }) {
+export default function Settings({ settingsData, legalPagesSummary = [], storageLinked = true }) {
     const [activeTab, setActiveTab] = useState('general');
     const [showSmtpPass, setShowSmtpPass] = useState(false);
     const [showAdminKey, setShowAdminKey] = useState(false);
@@ -123,6 +125,16 @@ export default function Settings({ settingsData, legalPagesSummary = [] }) {
         maintenance_mode: settingsData.maintenance_mode === '1' ? '1' : '0',
         registration_open: settingsData.registration_open === '1' ? '1' : '0',
         allow_student_self_enroll: settingsData.allow_student_self_enroll === '1' ? '1' : '0',
+        // Dashboard Visibility & Live Refresh
+        dashboard_show_kpis: settingsData.dashboard_show_kpis === '0' ? '0' : '1',
+        dashboard_show_action_queue: settingsData.dashboard_show_action_queue === '0' ? '0' : '1',
+        dashboard_show_charts: settingsData.dashboard_show_charts === '0' ? '0' : '1',
+        dashboard_show_security_tracker: settingsData.dashboard_show_security_tracker === '0' ? '0' : '1',
+        dashboard_show_live_trackers: settingsData.dashboard_show_live_trackers === '0' ? '0' : '1',
+        dashboard_show_courses_events: settingsData.dashboard_show_courses_events === '0' ? '0' : '1',
+        dashboard_show_activity_feeds: settingsData.dashboard_show_activity_feeds === '0' ? '0' : '1',
+        dashboard_auto_refresh_seconds: settingsData.dashboard_auto_refresh_seconds || '0',
+        dashboard_default_range: settingsData.dashboard_default_range || '30d',
         max_login_attempts: settingsData.max_login_attempts || '5',
         lockout_duration_minutes: settingsData.lockout_duration_minutes || '15',
         enable_honeypot_bot_trap: settingsData.enable_honeypot_bot_trap === '0' ? '0' : '1',
@@ -248,6 +260,15 @@ export default function Settings({ settingsData, legalPagesSummary = [] }) {
             </div>
 
             <form onSubmit={handleSubmit}>
+                {!storageLinked && (
+                    <div role="alert" style={{ marginBottom: '1.15rem', padding: '0.9rem 1.05rem', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', color: '#92400e', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                        <AlertTriangle size={16} style={{ flexShrink: 0, color: '#d97706' }} />
+                        <span>
+                            <strong>Storage link missing:</strong> <code>public/storage</code> is not linked. Run <code>php artisan storage:link</code> on your server so uploaded logos and course images resolve under <code>/storage/...</code>.
+                        </span>
+                    </div>
+                )}
+
                 {Object.keys(errors).length > 0 && (
                     <div style={{ marginBottom: '1.15rem', padding: '0.9rem 1.05rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', color: '#dc2626', fontSize: '0.82rem' }}>
                         <strong>Unable to save settings — please fix:</strong>
@@ -273,7 +294,7 @@ export default function Settings({ settingsData, legalPagesSummary = [] }) {
                                     style={{
                                         width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem',
                                         padding: '0.68rem 0.8rem', border: 'none', borderRadius: '8px', cursor: 'pointer',
-                                        background: active ? 'var(--accent-soft-bg)' : 'transparent',
+                                        background: active ? 'var(--accent-gold-subtle)' : 'transparent',
                                         color: active ? ACCENT : 'var(--text-primary)',
                                         borderLeft: active ? `3px solid ${ACCENT}` : '3px solid transparent',
                                     }}
@@ -771,6 +792,53 @@ export default function Settings({ settingsData, legalPagesSummary = [] }) {
                                     hint="Allow new students to self-register at /register (otherwise Admins create student accounts)." />
                                 <ToggleSwitch field="allow_student_self_enroll" label="Allow Student Self-Enrollment in Free Courses"
                                     hint="When OFF, students only access courses assigned by an Admin or unlocked via checkout." />
+                            </div>
+                        )}
+
+                        {/* ── DASHBOARD LAYOUT & LIVE TRACKERS ── */}
+                        {activeTab === 'dashboard' && (
+                            <div>
+                                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: ACCENT, marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <LayoutDashboard size={17} /> Admin Dashboard Visibility &amp; Live Tracker Settings
+                                </h3>
+                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', marginBottom: '1.35rem', lineHeight: 1.55 }}>
+                                    Choose which executive KPIs, security monitors, all-module live trackers, charts, and activity feeds appear on <strong>/admin</strong>. You can also toggle these live from the Dashboard&rsquo;s <em>Customize</em> drawer.
+                                </p>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                                    <FL label="Default Date Range" hint="Time window loaded when opening /admin without query filters." error={errors.dashboard_default_range}>
+                                        <select {...inp} value={data.dashboard_default_range} onChange={e => setData('dashboard_default_range', e.target.value)}>
+                                            <option value="today">Today</option>
+                                            <option value="7d">Last 7 Days</option>
+                                            <option value="30d">Last 30 Days</option>
+                                            <option value="90d">Last 90 Days</option>
+                                            <option value="year">This Year</option>
+                                        </select>
+                                    </FL>
+                                    <FL label="Live Auto-Refresh Interval" hint="Automatically polls dashboard live telemetry in the background." error={errors.dashboard_auto_refresh_seconds}>
+                                        <select {...inp} value={data.dashboard_auto_refresh_seconds} onChange={e => setData('dashboard_auto_refresh_seconds', e.target.value)}>
+                                            <option value="0">Manual Refresh Only</option>
+                                            <option value="15">Every 15 Seconds</option>
+                                            <option value="30">Every 30 Seconds</option>
+                                            <option value="60">Every 60 Seconds</option>
+                                        </select>
+                                    </FL>
+                                </div>
+                                <hr style={dividerStyle} />
+                                <h4 style={{ fontSize: '0.88rem', color: 'var(--text-primary)', marginBottom: '0.9rem', fontWeight: 800 }}>Visible Dashboard Modules &amp; Widgets</h4>
+                                <ToggleSwitch field="dashboard_show_kpis" label="Executive KPI Cards"
+                                    hint="Students, Courses, Revenue, Enrollments, Certificates, Events, Inquiries, and Pending Queue counters." />
+                                <ToggleSwitch field="dashboard_show_action_queue" label="Live Pending Action Queue Strip"
+                                    hint="Real-time alerts for offline payment approvals, pending inquiries, certificate releases, abandoned carts, and storage link checks." />
+                                <ToggleSwitch field="dashboard_show_charts" label="Growth, Revenue & Threat Analytics Charts"
+                                    hint="Time-series trends (Registrations, Enrollments, Revenue, Inquiries, Failed Logins) and Payment Status breakdown." />
+                                <ToggleSwitch field="dashboard_show_security_tracker" label="Live Security, OTP & Threat Tracker"
+                                    hint="Failed/locked login attempts, honeypot traps, blocked IPs, active OTP counters, recent threat attempts, and live security posture badges." />
+                                <ToggleSwitch field="dashboard_show_live_trackers" label="All-Modules Live Pulse (LMS, Cart Funnel, CMS, Events)"
+                                    hint="Tracks published/free/draft courses, lessons, materials, certificates, live cart funnel recovery, CMS pages, blog posts, and media." />
+                                <ToggleSwitch field="dashboard_show_courses_events" label="Course Popularity & Upcoming Workshops"
+                                    hint="Top enrolled courses progress bars and upcoming scheduled workshops/events." />
+                                <ToggleSwitch field="dashboard_show_activity_feeds" label="Recent Platform Activity & Audit Stream"
+                                    hint="Tabbed activity stream for recent Enrollments, Payments, Inquiries, Students, Admin Audit Logs, and Security Threats." />
                             </div>
                         )}
 

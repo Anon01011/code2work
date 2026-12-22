@@ -527,8 +527,8 @@ export default function BlockRenderer({
                 const isGradientTranslucent = !!(styles.bg_gradient && /rgba?\(|hsla?\(/i.test(styles.bg_gradient) && !/,\s*1\)/.test(styles.bg_gradient));
                 const safeOverlayImage = safeUrl(styles.bg_overlay_image, '');
                 const resolvedOverlayBgImage = safeOverlayImage
-                    ? `url(${safeOverlayImage})`
-                    : (styles.bg_image && isGradientTranslucent ? styles.bg_gradient : 'none');
+                        ? `url("${safeOverlayImage.replace(/["\\]/g, '')}")`
+                        : (styles.bg_image && isGradientTranslucent ? styles.bg_gradient : 'none');
 
                 const safeSectionBgImage = safeUrl(styles.bg_image, '');
                 const hasBgOverlayLayer = Boolean(
@@ -1950,19 +1950,22 @@ export default function BlockRenderer({
                                     style={{ position: 'relative', width: '100%', minHeight: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center' }}
                                 >
                                     {/* Background layers with crossfade */}
-                                    {slides.map((slide, sIdx) => (
-                                        <div
-                                            key={sIdx}
-                                            style={{
-                                                position: 'absolute', inset: 0, zIndex: 1,
-                                                backgroundImage: slide.bg_image ? `url(${slide.bg_image})` : 'none',
-                                                backgroundSize: 'cover', backgroundPosition: 'center',
-                                                backgroundColor: slide.bg_image ? 'transparent' : '#161107',
-                                                opacity: sIdx === activeIdx ? 1 : 0,
-                                                transition: 'opacity 0.9s cubic-bezier(0.4,0,0.2,1)',
-                                            }}
-                                        />
-                                    ))}
+                                    {slides.map((slide, sIdx) => {
+                                        const safeSlideBg = safeUrl(slide.bg_image, '');
+                                        return (
+                                            <div
+                                                key={sIdx}
+                                                style={{
+                                                    position: 'absolute', inset: 0, zIndex: 1,
+                                                    backgroundImage: safeSlideBg ? `url("${safeSlideBg.replace(/["\\]/g, '')}")` : 'none',
+                                                    backgroundSize: 'cover', backgroundPosition: 'center',
+                                                    backgroundColor: safeSlideBg ? 'transparent' : '#161107',
+                                                    opacity: sIdx === activeIdx ? 1 : 0,
+                                                    transition: 'opacity 0.9s cubic-bezier(0.4,0,0.2,1)',
+                                                }}
+                                            />
+                                        );
+                                    })}
 
                                     {/* Cinematic directional gradient */}
                                     <div style={{
@@ -5259,7 +5262,7 @@ export default function BlockRenderer({
                                 style={{
                                     position: 'absolute',
                                     inset: 0,
-                                    backgroundImage: `url(${safeSectionBgImage})`,
+                                    backgroundImage: `url("${safeSectionBgImage.replace(/["\\]/g, '')}")`,
                                     backgroundSize: styles.bg_size || 'cover',
                                     backgroundPosition: resolvedBgPosition,
                                     backgroundRepeat: styles.bg_repeat || 'no-repeat',

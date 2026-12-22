@@ -44,6 +44,7 @@ export default function ThemeProvider() {
             --accent-gold-hover: color-mix(in srgb, ${primary} 82%, #000000);
             --accent-gold-bright: color-mix(in srgb, ${primary} 65%, #ffffff);
             --accent-gold-subtle: color-mix(in srgb, ${primary} 12%, transparent);
+            --accent-soft-bg: color-mix(in srgb, ${primary} 12%, transparent);
             --accent-soft-border: color-mix(in srgb, ${primary} 30%, transparent);
             --brand-gradient: linear-gradient(135deg, ${primary} 0%, color-mix(in srgb, ${primary} 75%, #0f172a) 100%);
             --hero-surface: linear-gradient(135deg, #0f172a 0%, color-mix(in srgb, ${primary} 32%, #0f172a) 100%);

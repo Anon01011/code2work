@@ -3,11 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\AdminAuditLog;
+use App\Models\BlockedIp;
 use App\Models\BlogPost;
 use App\Models\Certificate;
 use App\Models\Course;
+use App\Models\CourseCartItem;
 use App\Models\CourseLesson;
 use App\Models\Enrollment;
+use App\Models\LoginAttempt;
+use App\Models\MobileOtpCode;
+use App\Models\Page;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
@@ -296,5 +301,125 @@ class DashboardSettingsSecurityAuditTest extends TestCase
                 ->where('settings.global_button_bg', '#0f766e')
                 ->has('seoSettings.site_name')
             );
+    }
+
+    public function test_admin_dashboard_exposes_all_module_live_trackers_and_security_monitor(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $student = User::where('is_admin', false)->firstOrFail();
+        $course = Course::where('status', 'published')->firstOrFail();
+
+        LoginAttempt::create([
+            'email' => 'attacker@example.com',
+            'ip_address' => '203.0.113.55',
+            'user_agent' => 'TestScanner/1.0',
+            'status' => 'failed',
+            'failure_reason' => 'invalid_credentials',
+        ]);
+
+        BlockedIp::create([
+            'ip_address' => '203.0.113.99',
+            'reason' => 'Automated brute force probe',
+            'blocked_until' => now()->addHour(),
+        ]);
+
+        MobileOtpCode::create([
+            'user_id' => $student->id,
+            'channel' => 'email',
+            'target_email' => $student->email,
+            'code_hash' => Hash::make('123456'),
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        CourseCartItem::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => CourseCartItem::STATUS_PAYMENT_ABANDONED,
+            'amount' => $course->price_amount ?? 999,
+            'currency' => 'INR',
+            'added_at' => now()->subHours(2),
+            'abandoned_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin?range=7d')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Dashboard')
+                ->where('dashboardConfig.dashboard_show_kpis', '1')
+                ->where('dashboardConfig.dashboard_show_security_tracker', '1')
+                ->where('dashboardConfig.dashboard_show_live_trackers', '1')
+                ->where('stats.totalCourses', Course::count())
+                ->where('moduleTrackers.lms.lessonsCount', CourseLesson::count())
+                ->where('moduleTrackers.carts.paymentAbandonedCount', CourseCartItem::where('status', CourseCartItem::STATUS_PAYMENT_ABANDONED)->count())
+                ->where('moduleTrackers.cmsAndMarketing.pagesPublished', Page::whereNull('deleted_at')->where('status', 'published')->count())
+                ->where('moduleTrackers.cmsAndMarketing.blogPublished', BlogPost::where('status', 'published')->count())
+                ->where('securityMonitor.failedLoginsPeriod', fn ($v) => (int) $v >= 1)
+                ->where('securityMonitor.blockedIpsCount', fn ($v) => (int) $v >= 1)
+                ->where('securityMonitor.activeOtpCount', fn ($v) => (int) $v >= 1)
+                ->has('securityMonitor.recentThreatAttempts.0')
+                ->has('securityMonitor.posture.maintenance_mode')
+            );
+    }
+
+    public function test_admin_can_customize_dashboard_visibility_preferences_and_settings(): void
+    {
+        $admin = User::where('is_admin', true)->firstOrFail();
+        $student = User::where('is_admin', false)->firstOrFail();
+
+        // Student cannot update dashboard preferences
+        $this->actingAs($student)
+            ->patch('/admin/dashboard/preferences', [
+                'dashboard_show_security_tracker' => '0',
+            ])
+            ->assertStatus(403);
+
+        // Admin updates preferences via the live Customize endpoint
+        $this->actingAs($admin)
+            ->patch('/admin/dashboard/preferences', [
+                'dashboard_show_kpis' => '1',
+                'dashboard_show_action_queue' => '0',
+                'dashboard_show_charts' => '1',
+                'dashboard_show_security_tracker' => '0',
+                'dashboard_show_live_trackers' => '1',
+                'dashboard_show_courses_events' => '0',
+                'dashboard_show_activity_feeds' => '1',
+                'dashboard_auto_refresh_seconds' => '30',
+                'dashboard_default_range' => '7d',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('0', Setting::getValue('dashboard_show_security_tracker'));
+        $this->assertSame('0', Setting::getValue('dashboard_show_action_queue'));
+        $this->assertSame('30', Setting::getValue('dashboard_auto_refresh_seconds'));
+        $this->assertSame('7d', Setting::getValue('dashboard_default_range'));
+        $this->assertTrue(
+            AdminAuditLog::where('action', 'dashboard.preferences_updated')->exists()
+        );
+
+        // Default range & visibility settings apply immediately on GET /admin
+        $this->actingAs($admin)
+            ->get('/admin')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.range', '7d')
+                ->where('dashboardConfig.dashboard_show_security_tracker', '0')
+                ->where('dashboardConfig.dashboard_show_action_queue', '0')
+                ->where('dashboardConfig.dashboard_auto_refresh_seconds', '30')
+            );
+
+        // Settings page PUT /admin/settings also persists dashboard layout settings
+        $this->actingAs($admin)
+            ->put('/admin/settings', $this->baseSettingsPayload([
+                'dashboard_show_security_tracker' => '1',
+                'dashboard_show_courses_events' => '1',
+                'dashboard_auto_refresh_seconds' => '15',
+                'dashboard_default_range' => '90d',
+            ]))
+            ->assertRedirect();
+
+        $this->assertSame('1', Setting::getValue('dashboard_show_security_tracker'));
+        $this->assertSame('15', Setting::getValue('dashboard_auto_refresh_seconds'));
+        $this->assertSame('90d', Setting::getValue('dashboard_default_range'));
     }
 }

@@ -174,11 +174,11 @@ class AdminSeoController extends Controller
             'default_meta_title'       => 'required|string|max:255',
             'default_meta_description' => 'required|string|max:1000',
             'default_meta_keywords'    => 'nullable|string|max:500',
-            'og_image'                 => 'nullable|string|max:1000',
+            'og_image'                 => ['nullable', 'string', 'max:1000', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
             'og_type'                  => 'nullable|string|max:50',
             'twitter_card'             => 'nullable|string|in:summary,summary_large_image,app,player',
             'twitter_site'             => 'nullable|string|max:100',
-            'google_analytics_id'      => 'nullable|string|max:50',
+            'google_analytics_id'      => ['nullable', 'string', 'max:50', 'regex:/^(G-[A-Z0-9]+|UA-\d+-\d+)$/i'],
             'google_search_console'    => 'nullable|string|max:200',
             'bing_search_console'      => 'nullable|string|max:200',
             'canonical_base_url'       => 'nullable|url|max:255',
@@ -199,6 +199,14 @@ class AdminSeoController extends Controller
         cache()->forget('public_settings');
         cache()->forget('global_settings');
 
+        \App\Services\AdminAuditService::log(
+            'seo.settings_updated',
+            'Updated Global SEO & Analytics settings.',
+            'setting',
+            null,
+            'Global SEO'
+        );
+
         return back()->with('success', 'Global SEO settings saved successfully.');
     }
 
@@ -215,21 +223,28 @@ class AdminSeoController extends Controller
 
         $baseUrl    = rtrim(Setting::getValue('site_url', config('app.url', url('/'))), '/');
         $sitemapUrl = $baseUrl . '/sitemap.xml';
+        $indexNowKey = trim((string) Setting::getValue('indexnow_key', ''));
 
-        // IndexNow Protocol Ping (Supported by Bing, Yandex, Seznam, Naver)
+        // IndexNow Protocol Ping (only when a valid IndexNow key verification endpoint is configured)
         $indexNowSuccess = false;
-        try {
-            $response = Http::timeout(10)->get('https://api.indexnow.org/indexnow', [
-                'url'     => $sitemapUrl,
-                'key'     => md5($baseUrl),
-                'keyLocation' => $baseUrl . '/sitemap.xml',
-            ]);
-            $indexNowSuccess = $response->successful() || $response->status() === 202;
-        } catch (\Exception $e) {
-            $indexNowSuccess = false;
+        if ($indexNowKey !== '') {
+            try {
+                $response = Http::timeout(10)->get('https://api.indexnow.org/indexnow', [
+                    'url'     => $sitemapUrl,
+                    'key'     => $indexNowKey,
+                    'keyLocation' => $baseUrl . '/' . $indexNowKey . '.txt',
+                ]);
+                $indexNowSuccess = $response->successful() || $response->status() === 202;
+            } catch (\Exception $e) {
+                $indexNowSuccess = false;
+            }
         }
 
-        $statusMsg = "Sitemap is live at {$sitemapUrl}. Note: Google (404) & Bing (410) officially shut down legacy anonymous GET /ping endpoints in late 2023. Search engines now discover your sitemap automatically via robots.txt, or via Google Search Console & Bing Webmaster Tools.";
+        $statusMsg = $indexNowKey === ''
+            ? "Sitemap is live at {$sitemapUrl}. Automatic discovery is configured via robots.txt; submit directly in Google Search Console or Bing Webmaster Tools (legacy unauthenticated GET /ping endpoints were retired by Google & Bing in 2023)."
+            : ($indexNowSuccess
+                ? "Sitemap pinged to IndexNow successfully ({$sitemapUrl})."
+                : "Sitemap is live at {$sitemapUrl}, but IndexNow rejected or could not reach the verification key URL.");
 
         return back()->with('success', $statusMsg);
     }

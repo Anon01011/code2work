@@ -3,19 +3,128 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Schema;
 
 class Setting extends Model
 {
-    protected $fillable = ['key', 'value'];
+    public const CACHE_KEY = 'settings_all_map';
 
     /**
-     * Get setting value by key safely.
+     * Sensitive setting keys automatically encrypted at rest and decrypted on read.
+     */
+    public const SECRET_KEYS = [
+        'smtp_password',
+        'razorpay_key_secret',
+        'razorpay_webhook_secret',
+        'otp_webhook_secret',
+        'admin_login_key',
+    ];
+
+    protected $fillable = ['key', 'value'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $setting): void {
+            if (in_array((string) $setting->key, self::SECRET_KEYS, true)) {
+                $val = (string) ($setting->value ?? '');
+                if ($val !== '' && ! str_starts_with($val, 'enc:')) {
+                    $setting->value = 'enc:' . Crypt::encryptString($val);
+                }
+            }
+        });
+
+        static::saved(static fn () => static::forgetSettingsCache());
+        static::deleted(static fn () => static::forgetSettingsCache());
+    }
+
+    /**
+     * Return raw key => value map from cache, falling back safely if schema is unavailable.
+     *
+     * @return array<string, mixed>
+     */
+    public static function allCached(): array
+    {
+        try {
+            return cache()->remember(self::CACHE_KEY, 300, function () {
+                if (! Schema::hasTable('settings')) {
+                    return [];
+                }
+
+                return static::pluck('value', 'key')->all();
+            });
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Return key => value map with all encrypted SECRET_KEYS transparently decrypted.
+     *
+     * @return array<string, mixed>
+     */
+    public static function allDecrypted(): array
+    {
+        $raw = static::allCached();
+        foreach (self::SECRET_KEYS as $secretKey) {
+            if (array_key_exists($secretKey, $raw)) {
+                $raw[$secretKey] = static::decryptSecret((string) ($raw[$secretKey] ?? ''));
+            }
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Decrypt a stored secret if encrypted, preserving legacy plaintext rows gracefully.
+     */
+    public static function decryptSecret(?string $stored): string
+    {
+        $val = (string) ($stored ?? '');
+        if ($val === '' || ! str_starts_with($val, 'enc:')) {
+            return $val;
+        }
+
+        try {
+            return Crypt::decryptString(substr($val, 4));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * Flush cached settings maps safely.
+     */
+    public static function forgetSettingsCache(): void
+    {
+        try {
+            cache()->forget(self::CACHE_KEY);
+            cache()->forget('public_settings');
+            cache()->forget('global_settings');
+            cache()->forget('maintenance_mode_flag');
+            cache()->forget('security_auth_settings');
+        } catch (\Throwable $e) {
+            // Ignore cache errors in early boot/CLI contexts
+        }
+    }
+
+    /**
+     * Get setting value by key safely (decrypting SECRET_KEYS transparently).
      */
     public static function getValue(string $key, mixed $default = null): mixed
     {
         try {
-            $setting = static::where('key', $key)->first();
-            return $setting ? $setting->value : $default;
+            $cached = static::allCached();
+            if (! array_key_exists($key, $cached)) {
+                return $default;
+            }
+
+            $val = $cached[$key];
+            if (in_array($key, self::SECRET_KEYS, true)) {
+                return static::decryptSecret((string) ($val ?? ''));
+            }
+
+            return $val;
         } catch (\Throwable $e) {
             return $default;
         }

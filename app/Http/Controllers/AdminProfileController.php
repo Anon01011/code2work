@@ -6,6 +6,7 @@ use App\Models\BlockedIp;
 use App\Models\Setting;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
+use App\Services\AdminAuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -60,6 +61,14 @@ class AdminProfileController extends Controller
         $user->fill($validated);
         $user->save();
 
+        AdminAuditService::log(
+            'admin.profile_updated',
+            "Updated own admin profile ({$user->email}).",
+            'user',
+            $user->route_key,
+            $user->email
+        );
+
         return back()->with('success', 'Admin profile information updated successfully.');
     }
 
@@ -76,6 +85,14 @@ class AdminProfileController extends Controller
         $request->user()->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        AdminAuditService::log(
+            'admin.password_changed',
+            'Changed own administrator password.',
+            'user',
+            $request->user()->route_key,
+            $request->user()->email
+        );
 
         return back()->with('success', 'Your password has been changed successfully!');
     }
@@ -94,18 +111,27 @@ class AdminProfileController extends Controller
             'password' => ['required', new StrongPasswordNotEmail($normalizedEmail), 'confirmed'],
         ]);
 
-        User::create([
+        $newAdmin = new User([
             'name'     => $validated['name'],
             'email'    => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'is_admin' => true,
         ]);
+        $newAdmin->is_admin = true;
+        $newAdmin->save();
+
+        AdminAuditService::log(
+            'admin.account_created',
+            "Created administrator account '{$newAdmin->email}'.",
+            'user',
+            $newAdmin->route_key,
+            $newAdmin->email
+        );
 
         return back()->with('success', "New admin account '{$validated['name']}' created successfully.");
     }
 
     /**
-     * Reset password for another admin user account.
+     * Reset password for another admin user account (requires actor current password).
      */
     public function updateAdminPassword(Request $request, $id)
     {
@@ -113,18 +139,27 @@ class AdminProfileController extends Controller
         $targetUser = User::where('is_admin', true)->findOrFail($resolvedId);
 
         $validated = $request->validate([
-            'password' => ['required', new StrongPasswordNotEmail($targetUser->email), 'confirmed'],
+            'current_password' => ['required', 'current_password'],
+            'password'         => ['required', new StrongPasswordNotEmail($targetUser->email), 'confirmed'],
         ]);
 
         $targetUser->update([
             'password' => Hash::make($validated['password']),
         ]);
 
+        AdminAuditService::log(
+            'admin.peer_password_reset',
+            "Reset administrator password for '{$targetUser->email}'.",
+            'user',
+            $targetUser->route_key,
+            $targetUser->email
+        );
+
         return back()->with('success', "Password for admin '{$targetUser->name}' updated successfully.");
     }
 
     /**
-     * Delete an admin account (with safety protection against self-deletion or sole admin deletion).
+     * Delete an admin account (requires actor current password; protects self & sole admin).
      */
     public function deleteAdmin(Request $request, $id)
     {
@@ -137,13 +172,28 @@ class AdminProfileController extends Controller
 
         $targetUser = User::where('is_admin', true)->findOrFail($resolvedId);
 
+        $request->validate([
+            'current_password' => ['required', 'current_password'],
+        ]);
+
         $totalAdmins = User::where('is_admin', true)->count();
         if ($totalAdmins <= 1) {
             return back()->withErrors(['user' => 'System protection: Cannot delete the primary sole admin account.']);
         }
 
+        $targetEmail = $targetUser->email;
+        $targetRouteKey = $targetUser->route_key;
+        $targetName = $targetUser->name;
         $targetUser->delete();
 
-        return back()->with('success', "Admin user '{$targetUser->name}' deleted.");
+        AdminAuditService::log(
+            'admin.account_deleted',
+            "Deleted administrator account '{$targetEmail}'.",
+            'user',
+            $targetRouteKey,
+            $targetEmail
+        );
+
+        return back()->with('success', "Admin user '{$targetName}' deleted.");
     }
 }

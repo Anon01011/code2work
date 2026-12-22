@@ -13,11 +13,13 @@ use App\Models\CourseLesson;
 use App\Models\Enrollment;
 use App\Models\Instructor;
 use App\Models\LearningMaterial;
+use App\Models\LessonProgress;
 use App\Models\MaterialProgress;
 use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
+use App\Services\AdminAuditService;
 use App\Services\CartTrackingService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
@@ -195,11 +197,10 @@ class AdminLmsController extends Controller
         ]);
 
         $student = DB::transaction(function () use ($validated) {
-            $student = User::create([
+            $student = new User([
                 'name' => $validated['name'],
                 'email' => strtolower(trim($validated['email'])),
                 'password' => Hash::make($validated['password']),
-                'is_admin' => false,
                 'email_verified_at' => now(),
                 'cohort' => ($validated['cohort'] ?? null) ?: ('Cohort ' . now()->format('M Y')),
                 'target_role' => ($validated['target_role'] ?? null) ?: 'Full Stack Developer',
@@ -209,6 +210,8 @@ class AdminLmsController extends Controller
                 'github_url' => $validated['github_url'] ?? null,
                 'linkedin_url' => $validated['linkedin_url'] ?? null,
             ]);
+            $student->is_admin = false;
+            $student->save();
 
             foreach ($validated['course_ids'] ?? [] as $courseId) {
                 $firstLessonId = CourseLesson::where('course_id', $courseId)
@@ -485,6 +488,14 @@ class AdminLmsController extends Controller
             $student->delete();
         });
 
+        AdminAuditService::log(
+            'student.deleted',
+            "Deleted student account '{$name}' ({$student->email}).",
+            'user',
+            $id,
+            $student->email
+        );
+
         return redirect()->route('admin.lms.students')
             ->with('success', "Student account '{$name}' deleted.");
     }
@@ -529,11 +540,20 @@ class AdminLmsController extends Controller
         return back()->with('success', "Course assigned to {$student->name}.");
     }
 
-    public function updateEnrollmentProgress(Request $request, string $enrollmentId)
+    public function updateEnrollmentProgress(Request $request, string $enrollmentId, LmsProgressService $progressService)
     {
         $resolvedEnrollmentId = Enrollment::resolveOpaqueId($enrollmentId);
         $enrollment = Enrollment::with('course:id,title,total_lessons')->findOrFail($resolvedEnrollmentId);
-        $totalLessons = max(1, (int) ($enrollment->course->total_lessons ?? 24));
+
+        $publishedLessons = CourseLesson::where('course_id', $enrollment->course_id)
+            ->where('is_published', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id']);
+
+        $totalLessons = $publishedLessons->isNotEmpty()
+            ? $publishedLessons->count()
+            : max(1, (int) ($enrollment->course->total_lessons ?? 24));
 
         $validated = $request->validate([
             'completed_lessons' => ['required', 'integer', 'min:0', "max:{$totalLessons}"],
@@ -541,21 +561,52 @@ class AdminLmsController extends Controller
         ]);
 
         $completed = (int) $validated['completed_lessons'];
-        $percent = (int) min(100, round(($completed / $totalLessons) * 100));
         $status = $validated['status'];
 
-        if ($status === 'completed' && $completed === $totalLessons) {
-            $percent = 100;
-        } elseif ($percent >= 100 && $status === 'active') {
-            $status = 'completed';
+        if ($publishedLessons->isNotEmpty()) {
+            $targetCount = $status === 'completed' && $completed === 0 ? $totalLessons : $completed;
+            foreach ($publishedLessons as $idx => $lesson) {
+                $markDone = $idx < $targetCount;
+                LessonProgress::updateOrCreate(
+                    [
+                        'user_id' => $enrollment->user_id,
+                        'course_lesson_id' => $lesson->id,
+                    ],
+                    [
+                        'is_completed' => $markDone,
+                        'completed_at' => $markDone ? now() : null,
+                        'last_viewed_at' => now(),
+                    ]
+                );
+            }
+
+            $synced = $progressService->syncEnrollment($enrollment);
+            if ($status === 'paused' && $synced->status !== 'completed') {
+                $synced->update(['status' => 'paused']);
+            }
+        } else {
+            $percent = (int) min(100, round(($completed / $totalLessons) * 100));
+            if ($status === 'completed' && $completed === $totalLessons) {
+                $percent = 100;
+            } elseif ($percent >= 100 && $status === 'active') {
+                $status = 'completed';
+            }
+
+            $enrollment->update([
+                'completed_lessons' => $completed,
+                'progress_percent' => $percent,
+                'status' => $status,
+                'completed_at' => $status === 'completed' ? ($enrollment->completed_at ?? now()) : null,
+            ]);
         }
 
-        $enrollment->update([
-            'completed_lessons' => $completed,
-            'progress_percent' => $percent,
-            'status' => $status,
-            'completed_at' => $status === 'completed' ? ($enrollment->completed_at ?? now()) : null,
-        ]);
+        AdminAuditService::log(
+            'enrollment.progress_updated',
+            "Updated enrollment progress for course '{$enrollment->course?->title}'.",
+            'enrollment',
+            $enrollment->route_key,
+            $enrollment->course?->title
+        );
 
         return back()->with('success', 'Student enrollment progress updated.');
     }
@@ -624,13 +675,30 @@ class AdminLmsController extends Controller
             app(StudentMailService::class)->sendCourseCompletionCertificate($issuedCert);
         }
 
+        AdminAuditService::log(
+            'certificate.issued',
+            "Issued certificate {$issuedCert->certificate_code} to {$student->email} ({$course->title}).",
+            'certificate',
+            $issuedCert->route_key,
+            $issuedCert->certificate_code
+        );
+
         return back()->with('success', "Certificate generated and emailed to {$student->name}.");
     }
 
     public function revokeCertificate(string $certificateId)
     {
         $cert = Certificate::findByRouteKeyOrFail($certificateId);
+        $code = $cert->certificate_code;
         $cert->delete();
+
+        AdminAuditService::log(
+            'certificate.revoked',
+            "Revoked certificate {$code}.",
+            'certificate',
+            $certificateId,
+            $code
+        );
 
         return back()->with('success', 'Certificate revoked.');
     }
@@ -799,7 +867,16 @@ class AdminLmsController extends Controller
     public function destroyCourse(string $id)
     {
         $course = Course::findByRouteKeyOrFail($id);
+        $title = $course->title;
         $course->delete();
+
+        AdminAuditService::log(
+            'course.deleted',
+            "Deleted course '{$title}'.",
+            'course',
+            $id,
+            $title
+        );
 
         return redirect()
             ->route('admin.lms.courses')

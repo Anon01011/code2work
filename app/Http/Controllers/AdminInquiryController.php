@@ -58,7 +58,16 @@ class AdminInquiryController extends Controller
     public function destroy($id)
     {
         $inquiry = ContactInquiry::findByRouteKeyOrFail((string) $id);
+        $email = $inquiry->email;
         $inquiry->delete();
+
+        \App\Services\AdminAuditService::log(
+            'inquiry.deleted',
+            "Deleted inquiry from '{$email}'.",
+            'inquiry',
+            (string) $id,
+            $email
+        );
 
         return redirect()->route('admin.inquiries.index')
             ->with('success', 'Inquiry deleted successfully.');

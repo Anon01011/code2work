@@ -89,7 +89,7 @@ export default function Dashboard({
             <div style={{ ...cardStyle, marginBottom: '1.25rem', padding: '1.35rem 1.45rem', background: 'linear-gradient(135deg, var(--bg-card, #ffffff) 0%, color-mix(in srgb, var(--accent-gold) 6%, var(--bg-card, #ffffff)) 100%)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
                     <div>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.22rem 0.65rem', borderRadius: '999px', background: 'var(--accent-soft-bg)', border: '1px solid var(--accent-soft-border)', color: ACCENT, fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.45rem' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.22rem 0.65rem', borderRadius: '999px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--accent-soft-border)', color: ACCENT, fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.45rem' }}>
                             <Sparkles size={11} /> Student Learning Workspace
                         </div>
                         <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, fontFamily: 'var(--font-title)' }}>

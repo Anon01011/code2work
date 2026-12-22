@@ -3,32 +3,60 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminAuditLog;
+use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\BlockedIp;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\Certificate;
+use App\Models\CertificateTemplate;
 use App\Models\ContactInquiry;
 use App\Models\Course;
 use App\Models\CourseCartItem;
+use App\Models\CourseCategory;
+use App\Models\CourseLesson;
 use App\Models\Enrollment;
 use App\Models\Event;
 use App\Models\Instructor;
+use App\Models\LearningMaterial;
 use App\Models\LoginAttempt;
+use App\Models\MobileOtpCode;
+use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Models\StudentProject;
 use App\Models\User;
+use App\Services\AdminAuditService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class AdminController extends Controller
 {
+    public const DASHBOARD_DEFAULT_CONFIG = [
+        'dashboard_show_kpis' => '1',
+        'dashboard_show_action_queue' => '1',
+        'dashboard_show_charts' => '1',
+        'dashboard_show_security_tracker' => '1',
+        'dashboard_show_live_trackers' => '1',
+        'dashboard_show_courses_events' => '1',
+        'dashboard_show_activity_feeds' => '1',
+        'dashboard_auto_refresh_seconds' => '0',
+        'dashboard_default_range' => '30d',
+    ];
+
     public function dashboard(Request $request)
     {
+        $dashboardConfig = $this->resolveDashboardConfig();
+        if (! $request->filled('range')) {
+            $request->merge(['range' => $dashboardConfig['dashboard_default_range']]);
+        }
+
         [$rangeKey, $startDate, $endDate, $prevStart, $prevEnd] = $this->resolveDateWindow($request);
         $today = now()->toDateString();
 
@@ -266,7 +294,7 @@ class AdminController extends Controller
             ->values();
 
         $recentAdminLogs = AdminAuditLog::orderByDesc('created_at')
-            ->take(6)
+            ->take(8)
             ->get(['id', 'action', 'admin_name', 'summary', 'ip_address', 'created_at'])
             ->map(fn ($log) => [
                 'id' => $log->id,
@@ -278,8 +306,107 @@ class AdminController extends Controller
             ])
             ->values();
 
+        // Cross-Module Live Trackers
+        $mediaDir = public_path('uploads/media');
+        $mediaFilesCount = File::isDirectory($mediaDir) ? count(File::files($mediaDir)) : 0;
+
+        $moduleTrackers = [
+            'lms' => [
+                'categoriesCount' => CourseCategory::count(),
+                'lessonsCount' => CourseLesson::count(),
+                'publishedLessonsCount' => CourseLesson::where('is_published', true)->count(),
+                'materialsCount' => LearningMaterial::count(),
+                'assignmentsCount' => Assignment::count(),
+                'pendingSubmissionsCount' => $pendingSubmissions,
+                'projectsTotal' => StudentProject::count(),
+                'projectsReviewPending' => StudentProject::where('status', 'submitted')->count(),
+                'certTemplatesCount' => CertificateTemplate::count(),
+                'activeCertTemplatesCount' => CertificateTemplate::where('is_active', true)->count(),
+            ],
+            'carts' => [
+                'inCartCount' => CourseCartItem::where('status', 'in_cart')->count(),
+                'checkoutStartedCount' => CourseCartItem::where('status', 'checkout_started')->count(),
+                'paymentAbandonedCount' => CourseCartItem::where('status', 'payment_abandoned')->count(),
+                'convertedCount' => CourseCartItem::where('status', 'converted')->count(),
+                'unrecoveredValue' => round((float) CourseCartItem::whereIn('status', CourseCartItem::INCOMPLETE_STATUSES)->sum('amount'), 2),
+            ],
+            'cmsAndMarketing' => [
+                'pagesPublished' => Page::whereNull('deleted_at')->where('status', 'published')->count(),
+                'pagesDraft' => Page::whereNull('deleted_at')->where('status', 'draft')->count(),
+                'pagesTrashed' => Page::onlyTrashed()->count(),
+                'blogPublished' => BlogPost::where('status', 'published')->count(),
+                'blogDraft' => BlogPost::where('status', '!=', 'published')->count(),
+                'blogCategoriesCount' => BlogCategory::count(),
+                'newsletterSubscribers' => NewsletterSubscriber::count(),
+                'mediaFilesCount' => $mediaFilesCount,
+                'sitemapExists' => file_exists(storage_path('app/sitemap.xml')),
+                'sitemapUpdatedAt' => file_exists(storage_path('app/sitemap.xml')) ? date('Y-m-d H:i', (int) filemtime(storage_path('app/sitemap.xml'))) : null,
+            ],
+            'inquiriesAndEvents' => [
+                'unreadInquiries' => $pendingInquiries,
+                'enrolledInquiries' => ContactInquiry::where('status', 'enrolled')->count(),
+                'upcomingEvents' => $upcomingEventsCount,
+                'draftEvents' => Event::where('status', '!=', 'published')->count(),
+                'rsvpCount' => $workshopRsvpTotal,
+            ],
+        ];
+
+        // Live Security, OTP & Infrastructure Posture Tracker
+        $allSettings = Setting::allCached();
+        $customSlug = trim((string) ($allSettings['custom_admin_slug'] ?? ''), "/ \t\n\r\0\x0B");
+        $razorpayToggle = ($allSettings['razorpay_enabled'] ?? '0') === '1';
+        $razorpayConfigured = trim((string) ($allSettings['razorpay_key_id'] ?? '')) !== ''
+            && trim((string) ($allSettings['razorpay_key_secret'] ?? '')) !== '';
+
+        $securityMonitor = [
+            'attemptsInPeriod' => LoginAttempt::whereBetween('created_at', [$startDate, $endDate])->count(),
+            'successLoginsPeriod' => LoginAttempt::where('status', 'success')->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'failedLoginsPeriod' => LoginAttempt::whereIn('status', ['failed', 'locked'])->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'lockedLoginsPeriod' => LoginAttempt::where('status', 'locked')->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'botAttemptsPeriod' => LoginAttempt::where('is_bot_suspected', true)->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'blockedIpsCount' => BlockedIp::count(),
+            'activeOtpCount' => MobileOtpCode::whereNull('consumed_at')->where('expires_at', '>', now())->count(),
+            'otpRequestsPeriod' => MobileOtpCode::whereBetween('created_at', [$startDate, $endDate])->count(),
+            'unverifiedStudentsCount' => User::where('is_admin', false)->whereNull('email_verified_at')->count(),
+            'adminAccountsCount' => User::where('is_admin', true)->count(),
+            'recentThreatAttempts' => LoginAttempt::where(function ($q) {
+                $q->whereIn('status', ['failed', 'locked'])->orWhere('is_bot_suspected', true);
+            })
+                ->orderByDesc('created_at')
+                ->take(8)
+                ->get(['id', 'email', 'ip_address', 'city', 'country', 'status', 'failure_reason', 'is_bot_suspected', 'created_at'])
+                ->map(fn ($attempt) => [
+                    'id' => $attempt->id,
+                    'email' => $attempt->email,
+                    'ip_address' => $attempt->ip_address,
+                    'location' => trim(implode(', ', array_filter([$attempt->city, $attempt->country]))) ?: 'Unknown',
+                    'status' => $attempt->status,
+                    'failure_reason' => $attempt->failure_reason ?: ($attempt->is_bot_suspected ? 'Bot honeypot detected' : 'Authentication failed'),
+                    'is_bot_suspected' => (bool) $attempt->is_bot_suspected,
+                    'time' => $attempt->created_at,
+                ])
+                ->values(),
+            'posture' => [
+                'maintenance_mode' => ($allSettings['maintenance_mode'] ?? '0') === '1',
+                'custom_admin_slug' => $customSlug !== '' && $customSlug !== 'admin',
+                'admin_login_key' => trim((string) ($allSettings['admin_login_key'] ?? '')) !== '',
+                'honeypot_enabled' => ($allSettings['enable_honeypot_bot_trap'] ?? '1') !== '0',
+                'email_verification_required' => ($allSettings['require_email_verification'] ?? '0') === '1',
+                'mobile_otp_enabled' => ($allSettings['enable_mobile_otp_login'] ?? '0') === '1',
+                'email_otp_enabled' => ($allSettings['enable_email_otp_login'] ?? '0') === '1',
+                'razorpay_status' => ($razorpayToggle && $razorpayConfigured) ? (($allSettings['razorpay_mode'] ?? 'test') === 'live' ? 'live' : 'test') : 'disabled',
+                'offline_payment_enabled' => ($allSettings['offline_payment_enabled'] ?? '1') !== '0',
+                'smtp_configured' => trim((string) ($allSettings['smtp_host'] ?? '')) !== '',
+                'storage_linked' => is_link(public_path('storage')) || is_dir(public_path('storage')),
+                'app_debug' => (bool) config('app.debug', false),
+            ],
+        ];
+
         return Inertia::render('Admin/Dashboard', [
             'stats' => $stats,
+            'dashboardConfig' => $dashboardConfig,
+            'moduleTrackers' => $moduleTrackers,
+            'securityMonitor' => $securityMonitor,
             'filters' => [
                 'range' => $rangeKey,
                 'start_date' => $startDate->toDateString(),
@@ -297,6 +424,54 @@ class AdminController extends Controller
             'upcomingEventsList' => $upcomingEventsList,
             'recentAdminLogs' => $recentAdminLogs,
         ]);
+    }
+
+    /**
+     * Save Admin Dashboard visibility & live auto-refresh preferences directly from Dashboard or Settings.
+     */
+    public function updatePreferences(Request $request)
+    {
+        $validated = $request->validate([
+            'dashboard_show_kpis' => 'required|in:0,1',
+            'dashboard_show_action_queue' => 'required|in:0,1',
+            'dashboard_show_charts' => 'required|in:0,1',
+            'dashboard_show_security_tracker' => 'required|in:0,1',
+            'dashboard_show_live_trackers' => 'required|in:0,1',
+            'dashboard_show_courses_events' => 'required|in:0,1',
+            'dashboard_show_activity_feeds' => 'required|in:0,1',
+            'dashboard_auto_refresh_seconds' => 'required|in:0,15,30,60',
+            'dashboard_default_range' => 'required|in:today,7d,30d,90d,year',
+        ]);
+
+        foreach ($validated as $key => $value) {
+            Setting::setValue($key, (string) $value);
+        }
+
+        AdminAuditService::log(
+            'dashboard.preferences_updated',
+            'Updated Admin Dashboard widget visibility and live tracker preferences.',
+            'setting',
+            null,
+            'Admin Dashboard Preferences',
+            $validated
+        );
+
+        return back()->with('success', 'Dashboard layout and live tracker preferences saved.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function resolveDashboardConfig(): array
+    {
+        $stored = Setting::allCached();
+        $resolved = [];
+        foreach (self::DASHBOARD_DEFAULT_CONFIG as $key => $default) {
+            $val = isset($stored[$key]) ? trim((string) $stored[$key]) : '';
+            $resolved[$key] = $val !== '' ? $val : $default;
+        }
+
+        return $resolved;
     }
 
     /**
@@ -408,6 +583,7 @@ class AdminController extends Controller
                 'registrations' => 0,
                 'enrollments' => 0,
                 'inquiries' => 0,
+                'failed_logins' => 0,
                 'revenue' => 0.0,
             ];
         }
@@ -437,6 +613,16 @@ class AdminController extends Controller
                 $k = $row->created_at?->format($bucketFormat);
                 if ($k && isset($buckets[$k])) {
                     $buckets[$k]['inquiries']++;
+                }
+            });
+
+        LoginAttempt::whereIn('status', ['failed', 'locked'])
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->get(['created_at'])
+            ->each(function ($row) use (&$buckets, $bucketFormat) {
+                $k = $row->created_at?->format($bucketFormat);
+                if ($k && isset($buckets[$k])) {
+                    $buckets[$k]['failed_logins']++;
                 }
             });
 

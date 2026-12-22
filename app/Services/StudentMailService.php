@@ -57,7 +57,7 @@ class StudentMailService
      */
     public function applyDynamicMailerConfig(): array
     {
-        $settings = Setting::pluck('value', 'key')->all();
+        $settings = Setting::allDecrypted();
 
         if (! app()->environment('testing') && ! empty($settings['smtp_host']) && ! empty($settings['smtp_username'])) {
             Config::set('mail.default', 'smtp');

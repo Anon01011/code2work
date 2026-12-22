@@ -89,17 +89,18 @@ class RegisteredUserController extends Controller
 
         $rawPhone = trim((string) ($request->input('phone') ?? ''));
 
-        $user = User::create([
+        $user = new User([
             'name' => trim((string) $request->name),
             'email' => $normalizedEmail,
             'password' => Hash::make($request->password),
-            'is_admin' => false,
             'phone' => $rawPhone !== '' ? $rawPhone : null,
             'phone_normalized' => PhoneHelper::normalize($rawPhone),
             'cohort' => 'Cohort ' . now()->format('M Y'),
             'target_role' => $request->input('target_role') ?: 'Full Stack Developer',
             'legal_accepted_at' => $requireLegalAcceptance ? now() : null,
         ]);
+        $user->is_admin = false;
+        $user->save();
 
         // Students start with zero course enrollments until assigned by an Admin
         // (or self-enrolled when enabled in Settings).

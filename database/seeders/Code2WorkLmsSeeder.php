@@ -37,7 +37,6 @@ class Code2WorkLmsSeeder extends Seeder
             [
                 'name' => 'Alex Rivera',
                 'password' => bcrypt('password'),
-                'is_admin' => false,
                 'phone' => '+1 (415) 555-0184',
                 'cohort' => 'Full Stack Cohort — Spring 2026',
                 'target_role' => 'Full Stack Software Engineer',
@@ -46,6 +45,10 @@ class Code2WorkLmsSeeder extends Seeder
                 'linkedin_url' => 'https://linkedin.com/in/alex-rivera-dev',
             ]
         );
+        if ($student->is_admin) {
+            $student->is_admin = false;
+            $student->save();
+        }
 
         // ── 2. Faculty Instructors ────────────────────────────────────────────
         $rohanInstructor = Instructor::updateOrCreate(

@@ -34,18 +34,18 @@ class GeoIPService
 
         return Cache::remember('geoip_' . md5($ip), 86400 * 7, function () use ($ip, $default) {
             try {
-                $response = Http::timeout(2)->get('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,country,countryCode,regionName,city,lat,lon,isp');
+                $response = Http::timeout(2)->get('https://ipwho.is/' . rawurlencode($ip));
 
-                if ($response->successful() && $response->json('status') === 'success') {
+                if ($response->successful() && $response->json('success') === true) {
                     $data = $response->json();
                     return [
                         'country'      => $data['country'] ?? 'Unknown',
-                        'country_code' => $data['countryCode'] ?? 'XX',
-                        'region'       => $data['regionName'] ?? 'Unknown',
+                        'country_code' => $data['country_code'] ?? 'XX',
+                        'region'       => $data['region'] ?? 'Unknown',
                         'city'         => $data['city'] ?? 'Unknown',
-                        'latitude'     => $data['lat'] ?? null,
-                        'longitude'    => $data['lon'] ?? null,
-                        'isp'          => $data['isp'] ?? 'Unknown',
+                        'latitude'     => $data['latitude'] ?? null,
+                        'longitude'    => $data['longitude'] ?? null,
+                        'isp'          => data_get($data, 'connection.isp') ?? 'Unknown',
                     ];
                 }
             } catch (\Throwable $e) {

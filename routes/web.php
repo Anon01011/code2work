@@ -148,6 +148,7 @@ Route::middleware(['auth', 'email.verified.optional'])->prefix('student')->name(
 // ─── Admin Panel Routes (Protected by Auth + Admin Role Check) ───────────────
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::patch('/dashboard/preferences', [AdminController::class, 'updatePreferences'])->name('dashboard.preferences');
 
     // Pages Content Manager
     Route::get('/pages', [AdminPageController::class, 'index'])->name('pages.index');

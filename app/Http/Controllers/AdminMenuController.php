@@ -43,6 +43,14 @@ class AdminMenuController extends Controller
 
         cache()->forget('global_menus');
 
+        \App\Services\AdminAuditService::log(
+            'menu.updated',
+            "Updated navigation menu for location '{$menu->location}'.",
+            'menu',
+            $menu->route_key,
+            $menu->location
+        );
+
         return back()->with('success', "Menu layout for location '{$menu->location}' updated successfully.");
     }
 }
