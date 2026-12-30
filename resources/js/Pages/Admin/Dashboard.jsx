@@ -354,6 +354,7 @@ export default function Dashboard({
 
     const actionQueueItems = [
         { label: 'Offline Payment Verifications', count: stats.pendingPayments ?? 0, href: '/admin/lms/payments?status=pending_verification', tone: '#ea580c' },
+        { label: 'Installments Due (<=7d / Overdue)', count: stats.installmentsDueCount ?? 0, href: '/admin/lms/installments', tone: '#dc2626' },
         { label: 'Ungraded Assignments', count: lms.pendingSubmissionsCount ?? stats.pendingSubmissions ?? 0, href: '/admin/lms/assignments', tone: '#d97706' },
         { label: 'Pending Project Reviews', count: lms.projectsReviewPending ?? 0, href: '/admin/lms/assignments', tone: '#7c3aed' },
         { label: 'Unread Admissions Inquiries', count: stats.pendingInquiries ?? 0, href: '/admin/inquiries', tone: '#dc2626' },

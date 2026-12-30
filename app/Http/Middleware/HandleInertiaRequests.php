@@ -47,6 +47,8 @@ class HandleInertiaRequests extends Middleware
         'enable_terms_page', 'enable_privacy_page', 'enable_refund_page', 'enable_cookie_page',
         'payment_currency', 'razorpay_enabled', 'razorpay_mode', 'razorpay_key_id',
         'offline_payment_enabled', 'offline_payment_title', 'offline_payment_instructions', 'offline_require_proof',
+        'allow_installment_payments', 'installment_default_interval', 'installment_unlock_policy',
+        'installment_grace_days', 'installment_certificate_policy', 'installment_suspend_overdue_access',
     ];
 
     /**
@@ -267,6 +269,9 @@ class HandleInertiaRequests extends Middleware
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
             ],
+            'adminNotifications' => ($request->user()?->is_admin ?? false)
+                ? app(\App\Services\AdminNotificationService::class)->recentForHeader(8)
+                : ['unread_count' => 0, 'items' => []],
         ];
     }
 }

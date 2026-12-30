@@ -120,6 +120,16 @@ export default function Courses({
                                             Up next: <strong style={{ color: 'var(--text-primary)' }}>{en.current_lesson.title}</strong>
                                         </div>
                                     )}
+                                    {en.installment_summary && en.installment_summary.remaining_balance > 0 && (
+                                        <div style={{ marginTop: '0.6rem', padding: '0.55rem 0.72rem', borderRadius: '8px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.74rem' }}>
+                                            <span style={{ color: '#b45309', fontWeight: 700 }}>
+                                                Installment Balance: {formatCoursePrice(en.installment_summary.remaining_balance, paymentCurrency)}
+                                            </span>
+                                            <Link href={`/student/courses/${en.course_route_key || en.course?.route_key}/checkout`} style={{ color: 'var(--accent-gold)', fontWeight: 800, textDecoration: 'underline' }}>
+                                                Pay Next Installment &rarr;
+                                            </Link>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -183,6 +193,11 @@ export default function Courses({
                                         </div>
                                     )}
                                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, flex: 1 }}>{c.description}</p>
+                                    {c.installment_preview?.enabled && effectivePrice > 0 && (
+                                        <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#059669', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.28)', padding: '0.32rem 0.6rem', borderRadius: '7px' }}>
+                                            Installments available: {c.installment_preview.count} × from {formatCoursePrice(c.installment_preview.first_installment_amount, paymentCurrency)}
+                                        </div>
+                                    )}
 
                                     {pendingPay ? (
                                         <Link

@@ -39,6 +39,10 @@ class Payment extends Model
         'payment_method_label',
         'amount',
         'currency',
+        'payment_plan',
+        'installment_number',
+        'total_installments',
+        'due_date',
         'status',
         'gateway_order_id',
         'gateway_payment_id',
@@ -68,6 +72,9 @@ class Payment extends Model
     {
         return [
             'amount' => 'float',
+            'installment_number' => 'integer',
+            'total_installments' => 'integer',
+            'due_date' => 'date',
             'meta' => 'array',
             'verified_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -97,6 +104,16 @@ class Payment extends Model
     public function verifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function invoice(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Invoice::class)->where('type', '!=', 'credit_note');
+    }
+
+    public function invoices(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     public static function generateReceiptNumber(): string

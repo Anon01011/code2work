@@ -4,23 +4,11 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import AdminBackButton from '@/Components/AdminBackButton';
 import { useConfirmDialog } from '@/Components/ConfirmDialog';
 import { pageTitle } from '@/lib/branding';
+import { formatMoney } from '@/lib/currency';
 import {
     CheckCircle2, Clock, CreditCard, Download, Eye, Landmark, Mail,
     Plus, Search, Settings as SettingsIcon, ShieldCheck, X, XCircle
 } from 'lucide-react';
-
-function formatMoney(amount, currency = 'INR') {
-    const val = Number(amount || 0);
-    try {
-        return new Intl.NumberFormat('en-IN', {
-            style: 'currency',
-            currency: currency || 'INR',
-            maximumFractionDigits: val % 1 === 0 ? 0 : 2,
-        }).format(val);
-    } catch {
-        return `${currency || 'INR'} ${val.toFixed(2)}`;
-    }
-}
 
 function StatusBadge({ status }) {
     const map = {
@@ -57,12 +45,18 @@ export default function Payments({
     const [gatewayFilter, setGatewayFilter] = useState(filters?.gateway || 'all');
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejectReason, setRejectReason] = useState('');
+    const [refundTarget, setRefundTarget] = useState(null);
+    const [refundAmount, setRefundAmount] = useState('');
+    const [refundReason, setRefundReason] = useState('');
     const [manualOpen, setManualOpen] = useState(false);
     const { askConfirm, confirmModal } = useConfirmDialog();
 
     const manualForm = useForm({
         user_id: students[0]?.id ? String(students[0].id) : '',
         course_id: courses[0]?.id ? String(courses[0].id) : '',
+        payment_plan: 'full',
+        installment_number: 1,
+        total_installments: 2,
         amount: '',
         payment_method_label: 'Offline Bank Transfer / NEFT',
         offline_reference: '',
@@ -133,6 +127,12 @@ export default function Payments({
                     </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <Link href="/admin/lms/installments" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <Clock size={14} /> Due &amp; Upcoming Installments
+                    </Link>
+                    <Link href="/admin/reports" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <Eye size={14} /> Revenue Reports
+                    </Link>
                     <Link href="/admin/settings" className="btn btn-secondary btn-small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <SettingsIcon size={14} /> Gateway Settings
                     </Link>
@@ -327,7 +327,12 @@ export default function Payments({
                                         )}
                                     </td>
                                     <td style={{ fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-                                        {formatMoney(p.amount, p.currency)}
+                                        <div>{formatMoney(p.amount, p.currency)}</div>
+                                        {p.payment_plan === 'installment' && p.installment_number && (
+                                            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#2563eb' }}>
+                                                Inst #{p.installment_number}{p.total_installments ? `/${p.total_installments}` : ''}
+                                            </div>
+                                        )}
                                     </td>
                                     <td><StatusBadge status={p.status} /></td>
                                     <td>
@@ -348,14 +353,29 @@ export default function Payments({
                                                 </>
                                             )}
                                             {p.status === 'paid' && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => router.post(`/admin/lms/payments/${p.route_key}/send-invoice`, {}, { preserveScroll: true })}
-                                                    className="btn btn-secondary btn-small"
-                                                    title="Email Paid Invoice to Student"
-                                                >
-                                                    <Mail size={12} /> Invoice
-                                                </button>
+                                                <>
+                                                    {p.invoice?.route_key && (
+                                                        <a href={`/admin/lms/invoices/${p.invoice.route_key}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-small" title="View / Print Invoice">
+                                                            <Eye size={12} /> View Inv
+                                                        </a>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => router.post(`/admin/lms/payments/${p.route_key}/send-invoice`, {}, { preserveScroll: true })}
+                                                        className="btn btn-secondary btn-small"
+                                                        title="Email Paid Invoice to Student"
+                                                    >
+                                                        <Mail size={12} /> Email Inv
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setRefundTarget(p); setRefundAmount(String(p.amount)); setRefundReason(''); }}
+                                                        className="btn btn-danger btn-small"
+                                                        title="Issue Refund & Credit Note"
+                                                    >
+                                                        Refund
+                                                    </button>
+                                                </>
                                             )}
                                             <Link href={`/admin/lms/students/${p.user_route_key || p.user?.route_key}`} className="btn btn-secondary btn-small">
                                                 <Eye size={12} /> Student
@@ -368,6 +388,46 @@ export default function Payments({
                     </table>
                 </div>
             </div>
+
+            {/* Refund Modal */}
+            {refundTarget && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            router.post(`/admin/lms/payments/${refundTarget.route_key}/refund`, {
+                                refund_amount: refundAmount,
+                                reason: refundReason,
+                            }, {
+                                preserveScroll: true,
+                                onSuccess: () => setRefundTarget(null),
+                            });
+                        }}
+                        className="card"
+                        style={{ maxWidth: '460px', width: '100%', padding: '1.35rem' }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                            <h3 style={{ margin: 0, fontWeight: 800 }}>Issue Refund &amp; Credit Note</h3>
+                            <button type="button" onClick={() => setRefundTarget(null)} className="btn btn-secondary btn-small"><X size={14} /></button>
+                        </div>
+                        <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 0 }}>
+                            Receipt: <strong>{refundTarget.receipt_number}</strong> • Max Refundable: <strong>{formatMoney(refundTarget.amount, refundTarget.currency)}</strong>
+                        </p>
+                        <div className="form-group">
+                            <label className="form-label">Refund Amount ({refundTarget.currency}) *</label>
+                            <input type="number" step="0.01" min="0.01" max={refundTarget.amount} required className="form-control" value={refundAmount} onChange={e => setRefundAmount(e.target.value)} />
+                        </div>
+                        <div className="form-group">
+                            <label className="form-label">Refund Reason *</label>
+                            <textarea required rows={3} className="form-control" value={refundReason} onChange={e => setRefundReason(e.target.value)} placeholder="e.g., Duplicate payment or student withdrawal." />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                            <button type="button" onClick={() => setRefundTarget(null)} className="btn btn-secondary btn-small">Cancel</button>
+                            <button type="submit" className="btn btn-danger btn-small">Confirm Refund</button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {/* Reject Reason Modal */}
             {rejectTarget && (
@@ -422,6 +482,27 @@ export default function Payments({
                                     </option>
                                 ))}
                             </select>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.65rem' }}>
+                            <div className="form-group">
+                                <label className="form-label">Plan Type</label>
+                                <select className="form-control" value={manualForm.data.payment_plan} onChange={e => manualForm.setData('payment_plan', e.target.value)}>
+                                    <option value="full">Full Payment</option>
+                                    <option value="installment">Installment</option>
+                                </select>
+                            </div>
+                            {manualForm.data.payment_plan === 'installment' && (
+                                <>
+                                    <div className="form-group">
+                                        <label className="form-label">Inst #</label>
+                                        <input type="number" min="1" max="12" className="form-control" value={manualForm.data.installment_number} onChange={e => manualForm.setData('installment_number', parseInt(e.target.value || '1', 10))} />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">Total Inst</label>
+                                        <input type="number" min="2" max="12" className="form-control" value={manualForm.data.total_installments} onChange={e => manualForm.setData('total_installments', parseInt(e.target.value || '2', 10))} />
+                                    </div>
+                                </>
+                            )}
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                             <div className="form-group">

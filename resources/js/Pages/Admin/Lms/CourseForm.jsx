@@ -6,6 +6,67 @@ import MediaPickerModal from '@/Components/MediaPickerModal';
 import { getSiteName, pageTitle } from '@/lib/branding';
 import { ArrowDown, ArrowLeft, ArrowUp, FolderKanban, Image, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
 
+function parseDurationDaysJS(duration) {
+    const raw = String(duration || '').toLowerCase().trim();
+    if (!raw || raw.includes('self')) return 90;
+    const m = raw.match(/(\d+(?:\.\d+)?)\s*(day|days|week|weeks|wk|wks|month|months|mo|mos|year|years|yr|yrs)/i);
+    if (m) {
+        const qty = parseFloat(m[1]) || 1;
+        const unit = m[2].toLowerCase();
+        if (unit.startsWith('day')) return Math.max(7, Math.round(qty));
+        if (unit.startsWith('week') || unit.startsWith('wk')) return Math.max(7, Math.round(qty * 7));
+        if (unit.startsWith('month') || unit.startsWith('mo')) return Math.max(14, Math.round(qty * 30));
+        if (unit.startsWith('year') || unit.startsWith('yr')) return Math.max(30, Math.round(qty * 365));
+    }
+    return 90;
+}
+
+function recommendForDurationJS(duration, defaultInterval = 'auto_duration') {
+    const days = parseDurationDaysJS(duration);
+    let count = 3;
+    let frequency = 'monthly';
+    let interval_days = 30;
+    if (days <= 21) {
+        count = 2; frequency = 'weekly'; interval_days = 7;
+    } else if (days <= 45) {
+        count = 2; frequency = 'biweekly'; interval_days = 14;
+    } else if (days <= 75) {
+        count = 3; frequency = 'auto_duration'; interval_days = Math.max(14, Math.floor(days / 3));
+    } else if (days <= 105) {
+        count = 3; frequency = 'monthly'; interval_days = 30;
+    } else if (days <= 150) {
+        count = 4; frequency = 'monthly'; interval_days = 30;
+    } else if (days <= 210) {
+        count = 6; frequency = 'monthly'; interval_days = 30;
+    } else {
+        count = Math.min(12, Math.max(6, Math.floor(days / 30)));
+        frequency = 'monthly';
+        interval_days = 30;
+    }
+    if (defaultInterval && defaultInterval !== 'auto_duration') {
+        frequency = defaultInterval;
+        interval_days = defaultInterval === 'weekly' ? 7 : (defaultInterval === 'biweekly' ? 14 : 30);
+    }
+    return { duration_days: days, count, frequency, interval_days };
+}
+
+function buildEqualSplitRowsJS(totalAmount, count, intervalDays) {
+    const safeCount = Math.max(2, Math.min(12, Number(count) || 2));
+    const totalSubunits = Math.max(0, Math.round(Number(totalAmount || 0) * 100));
+    const base = Math.floor(totalSubunits / safeCount);
+    const rem = totalSubunits - (base * safeCount);
+    const rows = [];
+    for (let i = 0; i < safeCount; i++) {
+        const sub = base + (i === safeCount - 1 ? rem : 0);
+        rows.push({
+            label: i === 0 ? 'Installment 1 (Enroll Today)' : `Installment ${i + 1} of ${safeCount}`,
+            amount: Number((sub / 100).toFixed(2)),
+            due_days: i * intervalDays,
+        });
+    }
+    return rows;
+}
+
 export default function CourseForm({
     course = null,
     instructors = [],
@@ -13,12 +74,16 @@ export default function CourseForm({
     categories = [],
     levels = [],
     durations = [],
+    installmentPolicy = {},
 }) {
     const { settings } = usePage().props;
     const siteName = getSiteName(settings);
     const isEdit = Boolean(course?.id);
     const [mediaOpen, setMediaOpen] = useState(false);
     const [newModule, setNewModule] = useState('');
+    const [useCustomSplits, setUseCustomSplits] = useState(
+        () => Array.isArray(course?.installment_plan_json) && course.installment_plan_json.length > 0
+    );
 
     const [categoryOptions, setCategoryOptions] = useState(() => categories);
     const [levelOptions, setLevelOptions] = useState(() => {
@@ -59,6 +124,11 @@ export default function CourseForm({
         price: course?.price ?? 29999,
         discount_price: course?.discount_price ?? '',
         is_free: Boolean(course?.is_free),
+        allow_installments: Boolean(course?.allow_installments),
+        installment_count: course?.installment_count || recommendForDurationJS(course?.duration || '24 Weeks', installmentPolicy.default_interval).count,
+        installment_frequency: course?.installment_frequency || recommendForDurationJS(course?.duration || '24 Weeks', installmentPolicy.default_interval).frequency,
+        installment_interval_days: course?.installment_interval_days || recommendForDurationJS(course?.duration || '24 Weeks', installmentPolicy.default_interval).interval_days,
+        installment_plan_json: Array.isArray(course?.installment_plan_json) ? course.installment_plan_json : [],
         thumbnail: course?.thumbnail || '',
         modules: Array.isArray(course?.modules) ? course.modules : [],
         status: course?.status || 'published',
@@ -492,6 +562,278 @@ export default function CourseForm({
                                     </div>
                                 </div>
                             )}
+
+                            {/* Course-Specific Installment Plan Configuration */}
+                            {!form.data.is_free && (() => {
+                                const regularNum = Number(form.data.price || 0);
+                                const discNum = form.data.discount_price !== '' && form.data.discount_price !== null ? Number(form.data.discount_price) : null;
+                                const effectiveFee = (discNum !== null && discNum > 0 && discNum < regularNum) ? discNum : regularNum;
+                                const durDays = parseDurationDaysJS(form.data.duration);
+                                const count = Math.max(2, Math.min(12, Number(form.data.installment_count || 2)));
+                                const intervalDays = form.data.installment_frequency === 'weekly'
+                                    ? 7
+                                    : form.data.installment_frequency === 'biweekly'
+                                        ? 14
+                                        : form.data.installment_frequency === 'monthly'
+                                            ? 30
+                                            : form.data.installment_frequency === 'auto_duration'
+                                                ? Math.max(7, Math.floor(durDays / count))
+                                                : Math.max(1, Math.min(365, Number(form.data.installment_interval_days || 30)));
+                                const autoRows = buildEqualSplitRowsJS(effectiveFee, count, intervalDays);
+                                const activeRows = useCustomSplits && Array.isArray(form.data.installment_plan_json) && form.data.installment_plan_json.length === count
+                                    ? form.data.installment_plan_json
+                                    : autoRows;
+                                const customSum = activeRows.reduce((s, r) => s + Number(r.amount || 0), 0);
+                                const sumDiff = Number((effectiveFee - customSum).toFixed(2));
+
+                                const syncCustomSplitRows = (nextCount, nextIntervalDays) => {
+                                    const fresh = buildEqualSplitRowsJS(effectiveFee, nextCount, nextIntervalDays);
+                                    form.setData('installment_plan_json', fresh);
+                                };
+
+                                return (
+                                    <div style={{ marginTop: '0.95rem', padding: '0.9rem', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer', color: 'var(--text-primary)' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(form.data.allow_installments)}
+                                                    onChange={e => {
+                                                        const enabled = e.target.checked;
+                                                        if (enabled) {
+                                                            const rec = recommendForDurationJS(form.data.duration, installmentPolicy.default_interval);
+                                                            form.setData(prev => ({
+                                                                ...prev,
+                                                                allow_installments: true,
+                                                                installment_count: prev.installment_count || rec.count,
+                                                                installment_frequency: prev.installment_frequency || rec.frequency,
+                                                                installment_interval_days: prev.installment_interval_days || rec.interval_days,
+                                                            }));
+                                                        } else {
+                                                            form.setData('allow_installments', false);
+                                                        }
+                                                    }}
+                                                />
+                                                Allow Installment Payments
+                                            </label>
+                                            {installmentPolicy.global_enabled === false && (
+                                                <Link href="/admin/settings" style={{ fontSize: '0.7rem', color: '#d97706', fontWeight: 700, textDecoration: 'underline' }}>
+                                                    Global setting disabled in Settings
+                                                </Link>
+                                            )}
+                                        </div>
+
+                                        {form.data.allow_installments && (
+                                            <div style={{ marginTop: '0.85rem', display: 'grid', gap: '0.75rem' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                                        Duration detected: <strong>{form.data.duration} (~{durDays} days)</strong>
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const rec = recommendForDurationJS(form.data.duration, 'auto_duration');
+                                                            form.setData(prev => ({
+                                                                ...prev,
+                                                                installment_count: rec.count,
+                                                                installment_frequency: rec.frequency,
+                                                                installment_interval_days: rec.interval_days,
+                                                                installment_plan_json: useCustomSplits
+                                                                    ? buildEqualSplitRowsJS(effectiveFee, rec.count, rec.interval_days)
+                                                                    : [],
+                                                            }));
+                                                        }}
+                                                        style={{
+                                                            padding: '0.24rem 0.58rem', borderRadius: '6px',
+                                                            border: '1px solid var(--accent-soft-border)', background: 'var(--accent-gold-subtle)',
+                                                            color: 'var(--accent-gold)', fontSize: '0.71rem', fontWeight: 700, cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        Auto-Match to Duration
+                                                    </button>
+                                                </div>
+
+                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '0.6rem' }}>
+                                                    <div>
+                                                        <label style={labelStyle}>No. of Installments</label>
+                                                        <select
+                                                            value={count}
+                                                            onChange={e => {
+                                                                const nc = Number(e.target.value);
+                                                                const ni = form.data.installment_frequency === 'auto_duration'
+                                                                    ? Math.max(7, Math.floor(durDays / nc))
+                                                                    : intervalDays;
+                                                                form.setData(prev => ({
+                                                                    ...prev,
+                                                                    installment_count: nc,
+                                                                    installment_interval_days: ni,
+                                                                    installment_plan_json: useCustomSplits
+                                                                        ? buildEqualSplitRowsJS(effectiveFee, nc, ni)
+                                                                        : [],
+                                                                }));
+                                                            }}
+                                                            style={{ ...inputStyle, padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
+                                                        >
+                                                            {[2, 3, 4, 5, 6, 8, 9, 10, 12].map(n => (
+                                                                <option key={n} value={n}>{n} Installments</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label style={labelStyle}>Spacing / Frequency</label>
+                                                        <select
+                                                            value={form.data.installment_frequency || 'monthly'}
+                                                            onChange={e => {
+                                                                const nf = e.target.value;
+                                                                const ni = nf === 'weekly' ? 7 : nf === 'biweekly' ? 14 : nf === 'monthly' ? 30 : nf === 'auto_duration' ? Math.max(7, Math.floor(durDays / count)) : intervalDays;
+                                                                form.setData(prev => ({
+                                                                    ...prev,
+                                                                    installment_frequency: nf,
+                                                                    installment_interval_days: ni,
+                                                                    installment_plan_json: useCustomSplits
+                                                                        ? buildEqualSplitRowsJS(effectiveFee, count, ni)
+                                                                        : [],
+                                                                }));
+                                                            }}
+                                                            style={{ ...inputStyle, padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
+                                                        >
+                                                            <option value="auto_duration">Auto by Duration (Every {Math.max(7, Math.floor(durDays / count))}d)</option>
+                                                            <option value="monthly">Monthly (Every 30 Days)</option>
+                                                            <option value="biweekly">Bi-Weekly (Every 14 Days)</option>
+                                                            <option value="weekly">Weekly (Every 7 Days)</option>
+                                                            <option value="custom_days">Custom Day Interval</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                {form.data.installment_frequency === 'custom_days' && (
+                                                    <div>
+                                                        <label style={labelStyle}>Days Between Installments (1–365)</label>
+                                                        <input
+                                                            type="number"
+                                                            min={1}
+                                                            max={365}
+                                                            value={form.data.installment_interval_days || 30}
+                                                            onChange={e => {
+                                                                const ni = Math.max(1, Math.min(365, parseInt(e.target.value || '1', 10)));
+                                                                form.setData(prev => ({
+                                                                    ...prev,
+                                                                    installment_interval_days: ni,
+                                                                    installment_plan_json: useCustomSplits
+                                                                        ? buildEqualSplitRowsJS(effectiveFee, count, ni)
+                                                                        : [],
+                                                                }));
+                                                            }}
+                                                            style={{ ...inputStyle, padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
+                                                        />
+                                                    </div>
+                                                )}
+
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-color)' }}>
+                                                    <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                                        {useCustomSplits ? 'Custom Split Amounts' : `Equal Split (${count} × ~${Math.round(effectiveFee / count).toLocaleString()})`}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const nextCustom = !useCustomSplits;
+                                                            setUseCustomSplits(nextCustom);
+                                                            if (nextCustom) {
+                                                                syncCustomSplitRows(count, intervalDays);
+                                                            } else {
+                                                                form.setData('installment_plan_json', []);
+                                                            }
+                                                        }}
+                                                        style={{
+                                                            padding: '0.22rem 0.55rem', borderRadius: '6px',
+                                                            border: '1px solid var(--border-color)', background: 'var(--bg-card)',
+                                                            color: 'var(--text-primary)', fontSize: '0.71rem', fontWeight: 700, cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {useCustomSplits ? 'Switch to Equal Auto-Split' : 'Customize Split Amounts & Dates'}
+                                                    </button>
+                                                </div>
+
+                                                {useCustomSplits ? (
+                                                    <div style={{ display: 'grid', gap: '0.45rem' }}>
+                                                        {activeRows.map((row, rIdx) => (
+                                                            <div key={rIdx} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.9fr 66px', gap: '0.35rem', alignItems: 'center' }}>
+                                                                <input
+                                                                    type="text"
+                                                                    value={row.label || ''}
+                                                                    onChange={e => {
+                                                                        const next = activeRows.map((item, j) => j === rIdx ? { ...item, label: e.target.value } : item);
+                                                                        form.setData('installment_plan_json', next);
+                                                                    }}
+                                                                    placeholder={`Installment ${rIdx + 1}`}
+                                                                    style={{ ...inputStyle, padding: '0.36rem 0.5rem', fontSize: '0.76rem' }}
+                                                                />
+                                                                <input
+                                                                    type="number"
+                                                                    min={1}
+                                                                    step="0.01"
+                                                                    value={row.amount}
+                                                                    onChange={e => {
+                                                                        const next = activeRows.map((item, j) => j === rIdx ? { ...item, amount: Number(e.target.value || 0) } : item);
+                                                                        form.setData('installment_plan_json', next);
+                                                                    }}
+                                                                    style={{ ...inputStyle, padding: '0.36rem 0.5rem', fontSize: '0.76rem' }}
+                                                                />
+                                                                <input
+                                                                    type="number"
+                                                                    min={0}
+                                                                    max={730}
+                                                                    title="Due Day Offset"
+                                                                    value={row.due_days ?? rIdx * intervalDays}
+                                                                    onChange={e => {
+                                                                        const next = activeRows.map((item, j) => j === rIdx ? { ...item, due_days: parseInt(e.target.value || '0', 10) } : item);
+                                                                        form.setData('installment_plan_json', next);
+                                                                    }}
+                                                                    style={{ ...inputStyle, padding: '0.36rem 0.45rem', fontSize: '0.74rem' }}
+                                                                />
+                                                            </div>
+                                                        ))}
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', fontWeight: 700, color: Math.abs(sumDiff) <= 0.05 ? '#059669' : '#dc2626' }}>
+                                                            <span>
+                                                                Sum: {customSum.toLocaleString()} / {effectiveFee.toLocaleString()}
+                                                                {Math.abs(sumDiff) > 0.05 && ` (Diff: ${sumDiff > 0 ? '+' : ''}${sumDiff})`}
+                                                            </span>
+                                                            {Math.abs(sumDiff) > 0.05 && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        const next = [...activeRows];
+                                                                        const lastIdx = next.length - 1;
+                                                                        next[lastIdx] = {
+                                                                            ...next[lastIdx],
+                                                                            amount: Math.max(1, Number((Number(next[lastIdx].amount || 0) + sumDiff).toFixed(2))),
+                                                                        };
+                                                                        form.setData('installment_plan_json', next);
+                                                                    }}
+                                                                    style={{ background: 'none', border: 'none', color: 'var(--accent-gold)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', fontSize: '0.71rem' }}
+                                                                >
+                                                                    Balance Last Installment
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                                                        {autoRows.map((row, idx) => (
+                                                            <span key={idx} style={{ fontSize: '0.7rem', padding: '0.22rem 0.5rem', borderRadius: '6px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
+                                                                #{idx + 1} Day {row.due_days}: <strong style={{ color: 'var(--text-primary)' }}>{Number(row.amount).toLocaleString()}</strong>
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {form.errors.installment_plan_json && (
+                                                    <p style={{ color: '#ef4444', fontSize: '0.74rem', margin: 0 }}>{form.errors.installment_plan_json}</p>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })()}
                         </div>
 
                         <div>

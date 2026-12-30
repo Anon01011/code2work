@@ -59,19 +59,30 @@ class LmsProgressService
         ]);
 
         if ($isDone) {
-            $tpl = CertificateTemplate::resolveForCourse($course);
-            $cert = Certificate::firstOrCreate(
-                ['user_id' => $enrollment->user_id, 'course_id' => $course->id],
-                [
-                    'certificate_template_id' => $tpl?->id,
-                    'certificate_code' => 'C2W-' . strtoupper(Str::random(8)),
-                    'title' => $course->title . ' — Verified Completion',
-                    'issued_at' => now(),
-                ]
-            );
+            $certAllowed = true;
+            $certPolicy = (string) \App\Models\Setting::getValue('installment_certificate_policy', 'require_full_payment');
+            if ($certPolicy === 'require_full_payment' && $course->effective_price > 0) {
+                $paySummary = app(InstallmentPlanService::class)->studentCoursePaymentSummary($enrollment->user_id, $course, null, $enrollment);
+                if (($paySummary['is_installment_enrollment'] || $paySummary['has_started_payments']) && ! ($paySummary['is_fully_paid'] ?? false)) {
+                    $certAllowed = false;
+                }
+            }
 
-            if ($cert->wasRecentlyCreated) {
-                app(StudentMailService::class)->sendCourseCompletionCertificate($cert);
+            if ($certAllowed) {
+                $tpl = CertificateTemplate::resolveForCourse($course);
+                $cert = Certificate::firstOrCreate(
+                    ['user_id' => $enrollment->user_id, 'course_id' => $course->id],
+                    [
+                        'certificate_template_id' => $tpl?->id,
+                        'certificate_code' => 'C2W-' . strtoupper(Str::random(8)),
+                        'title' => $course->title . ' — Verified Completion',
+                        'issued_at' => now(),
+                    ]
+                );
+
+                if ($cert->wasRecentlyCreated) {
+                    app(StudentMailService::class)->sendCourseCompletionCertificate($cert);
+                }
             }
         }
 

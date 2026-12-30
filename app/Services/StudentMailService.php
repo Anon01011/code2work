@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Mail\CartReminderMail;
 use App\Mail\CourseCompletionCertificateMail;
+use App\Mail\InstallmentReminderMail;
 use App\Mail\MobileOtpMail;
 use App\Mail\PaymentInvoiceMail;
 use App\Models\Certificate;
+use App\Models\Course;
 use App\Models\CourseCartItem;
 use App\Models\Payment;
 use App\Models\Setting;
@@ -175,6 +177,70 @@ class StudentMailService
             Log::warning('Login OTP email dispatch failed.', [
                 'user_id' => $user->id,
                 'method' => $otpMethod,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    public function sendInstallmentReminder(User $student, Course $course, array $summary, string $currency = 'INR', ?string $customNote = null): bool
+    {
+        $email = trim((string) ($student->email ?? ''));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        $this->applyDynamicMailerConfig();
+
+        try {
+            Mail::to($email)->send(new InstallmentReminderMail($student, $course, $summary, $currency, $customNote, $this->brandContext()));
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Installment reminder email dispatch failed.', [
+                'student_id' => $student->id,
+                'course_id' => $course->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Send any branded installment lifecycle email using dynamic SMTP and brand context.
+     * Throws on transport failure so callers (such as queued reminder logs) can record & retry.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function sendInstallmentLifecycleEmail(string $recipientEmail, string $eventType, array $payload): bool
+    {
+        $email = trim($recipientEmail);
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        $this->applyDynamicMailerConfig();
+
+        Mail::to($email)->send(new \App\Mail\InstallmentLifecycleMail($eventType, $payload, $this->brandContext()));
+
+        return true;
+    }
+
+    /**
+     * Safely dispatch an installment lifecycle notification without interrupting payment transactions.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function dispatchInstallmentEventSafely(string $recipientEmail, string $eventType, array $payload): bool
+    {
+        try {
+            return $this->sendInstallmentLifecycleEmail($recipientEmail, $eventType, $payload);
+        } catch (\Throwable $e) {
+            Log::warning('Installment lifecycle email dispatch failed.', [
+                'event_type' => $eventType,
+                'recipient' => $recipientEmail,
                 'error' => $e->getMessage(),
             ]);
 

@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
 use App\Services\AdminAuditService;
 use App\Services\CartTrackingService;
+use App\Services\InstallmentPlanService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
 use App\Services\StudentMailService;
@@ -755,6 +756,7 @@ class AdminLmsController extends Controller
             'categories' => $meta['categories'],
             'levels' => $meta['levels'],
             'durations' => $meta['durations'],
+            'installmentPolicy' => app(InstallmentPlanService::class)->globalPolicy(),
         ]);
     }
 
@@ -814,6 +816,7 @@ class AdminLmsController extends Controller
             'categories' => $meta['categories'],
             'levels' => $meta['levels'],
             'durations' => $meta['durations'],
+            'installmentPolicy' => app(InstallmentPlanService::class)->globalPolicy(),
         ]);
     }
 
@@ -1017,6 +1020,14 @@ class AdminLmsController extends Controller
             'price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'discount_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'is_free' => ['nullable', 'boolean'],
+            'allow_installments' => ['nullable', 'boolean'],
+            'installment_count' => ['nullable', 'integer', 'min:2', 'max:12'],
+            'installment_frequency' => ['nullable', 'in:auto_duration,weekly,biweekly,monthly,custom_days'],
+            'installment_interval_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'installment_plan_json' => ['nullable', 'array', 'max:12'],
+            'installment_plan_json.*.label' => ['nullable', 'string', 'max:80'],
+            'installment_plan_json.*.amount' => ['nullable', 'numeric', 'min:1', 'max:9999999'],
+            'installment_plan_json.*.due_days' => ['nullable', 'integer', 'min:0', 'max:730'],
             'thumbnail' => ['nullable', 'string', 'max:500', 'regex:/^(\/(storage|uploads)\/.*|https?:\/\/.*)$/i'],
             'modules' => $modulesRule,
             'modules.*' => ['string', 'max:200'],
@@ -1063,6 +1074,51 @@ class AdminLmsController extends Controller
         $validated['discount_price'] = (! $validated['is_free'] && $rawDiscount !== null && $rawDiscount !== '' && (float) $rawDiscount > 0 && (float) $rawDiscount < $validated['price'])
             ? round((float) $rawDiscount, 2)
             : null;
+
+        $effectivePrice = $validated['is_free']
+            ? 0.0
+            : ($validated['discount_price'] ?? $validated['price']);
+
+        $installmentService = app(InstallmentPlanService::class);
+        $recommended = $installmentService->recommendPlanForDuration($validated['duration'] ?? null);
+
+        $allowInstallments = ! $validated['is_free'] && $effectivePrice > 0 && $request->boolean('allow_installments');
+        $validated['allow_installments'] = $allowInstallments;
+
+        if ($allowInstallments) {
+            $count = max(2, min(12, (int) ($validated['installment_count'] ?: $recommended['count'])));
+            $frequency = $validated['installment_frequency'] ?: $recommended['frequency'];
+            $intervalDays = match ($frequency) {
+                'weekly' => 7,
+                'biweekly' => 14,
+                'monthly' => 30,
+                'auto_duration' => max(7, (int) floor($recommended['duration_days'] / $count)),
+                'custom_days' => max(1, min(365, (int) ($validated['installment_interval_days'] ?: $recommended['interval_days']))),
+                default => 30,
+            };
+
+            $validated['installment_count'] = $count;
+            $validated['installment_frequency'] = $frequency;
+            $validated['installment_interval_days'] = $intervalDays;
+
+            $rawCustom = $request->input('installment_plan_json');
+            if (is_array($rawCustom) && count($rawCustom) > 0) {
+                $normalizedPlan = $installmentService->normalizeCustomPlanRows($rawCustom, $effectivePrice, $count, $intervalDays);
+                if ($normalizedPlan === null) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'installment_plan_json' => "Custom installment amounts must include {$count} tranches and sum exactly to the effective course fee (" . number_format($effectivePrice, 2) . ').',
+                    ]);
+                }
+                $validated['installment_plan_json'] = $normalizedPlan;
+            } else {
+                $validated['installment_plan_json'] = null;
+            }
+        } else {
+            $validated['installment_count'] = null;
+            $validated['installment_frequency'] = null;
+            $validated['installment_interval_days'] = null;
+            $validated['installment_plan_json'] = null;
+        }
 
         return $validated;
     }

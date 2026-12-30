@@ -52,6 +52,12 @@
                     <td style="padding:6px 0; color:#64748b;">Payment Method</td>
                     <td style="padding:6px 0; font-weight:600;">{{ $payment->payment_method_label ?: ucfirst($payment->gateway) }}</td>
                 </tr>
+                @if($payment->payment_plan === 'installment' && $payment->installment_number)
+                <tr>
+                    <td style="padding:6px 0; color:#64748b;">Installment Plan</td>
+                    <td style="padding:6px 0; font-weight:700; color:#0f172a;">Installment {{ $payment->installment_number }}{{ $payment->total_installments ? ' of ' . $payment->total_installments : '' }}</td>
+                </tr>
+                @endif
                 <tr>
                     <td style="padding:6px 0; color:#64748b;">Transaction Reference</td>
                     <td style="padding:6px 0; font-family:monospace; font-weight:600;">{{ $gatewayRef }}</td>

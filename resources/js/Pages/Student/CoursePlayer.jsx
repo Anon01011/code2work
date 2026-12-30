@@ -19,6 +19,7 @@ export default function CoursePlayer({
     materials = [],
     assignments = [],
     certificate = null,
+    installmentSummary = null,
 }) {
     const [tab, setTab] = useState('lesson'); // lesson | materials | assignments
     const [submitting, setSubmitting] = useState(false);
@@ -88,6 +89,19 @@ export default function CoursePlayer({
                             }}
                         >
                             <Award size={14} /> View Certificate
+                        </Link>
+                    )}
+                    {!certificate && progressPct >= 100 && installmentSummary?.is_installment_enrollment && !installmentSummary?.is_fully_paid && (
+                        <Link
+                            href={`/student/courses/${course.route_key}/checkout`}
+                            style={{
+                                display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                padding: '0.45rem 0.85rem', borderRadius: '8px',
+                                background: 'rgba(245,158,11,0.15)', color: '#b45309',
+                                fontWeight: 700, fontSize: '0.78rem', textDecoration: 'none',
+                            }}
+                        >
+                            Complete Balance ({installmentSummary.currency} {Number(installmentSummary.remaining_balance).toLocaleString()}) to Unlock Certificate
                         </Link>
                     )}
                 </div>

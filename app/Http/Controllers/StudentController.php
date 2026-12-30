@@ -20,6 +20,7 @@ use App\Models\StudentProject;
 use App\Models\User;
 use App\Rules\StrongPasswordNotEmail;
 use App\Services\CartTrackingService;
+use App\Services\InstallmentPlanService;
 use App\Services\LmsFileService;
 use App\Services\LmsProgressService;
 use App\Support\OpaqueId;
@@ -156,6 +157,87 @@ class StudentController extends Controller
         $activeCoursesCount = $enrollments->where('status', 'active')->count();
         $completedCoursesCount = $enrollments->where('status', 'completed')->count();
 
+        // Installment Reminder Centre data derived strictly from verified Payment & Invoice records
+        $currency = strtoupper(trim((string) Setting::getValue('payment_currency', 'INR')) ?: 'INR');
+        $installmentService = app(\App\Services\InstallmentPlanService::class);
+        $paidCourseIds = Payment::where('user_id', $user->id)
+            ->whereIn('status', ['paid', 'pending_verification'])
+            ->pluck('course_id')
+            ->unique();
+
+        $installmentCourses = $paidCourseIds->isEmpty()
+            ? collect()
+            : Course::whereIn('id', $paidCourseIds)->get();
+
+        $installmentItems = collect();
+        $totalOutstanding = 0.0;
+        $nextDueOverall = null;
+
+        foreach ($installmentCourses as $ic) {
+            $summary = $installmentService->studentCoursePaymentSummary($user->id, $ic);
+            if (! ($summary['is_installment_enrollment'] ?? false) && ($summary['remaining_balance'] ?? 0) <= 0) {
+                continue;
+            }
+            $totalOutstanding += (float) ($summary['remaining_balance'] ?? 0);
+            $next = $summary['next_installment'] ?? null;
+            if ($next) {
+                $isPendingVerify = ($next['status'] ?? '') === 'pending_verification';
+                $installmentItems->push([
+                    'course_id' => $ic->id,
+                    'course_route_key' => $ic->route_key,
+                    'course_title' => $ic->title,
+                    'installment_number' => $next['number'],
+                    'total_installments' => $summary['total_installments_count'] ?? 1,
+                    'amount_due' => (float) $next['amount_due'],
+                    'due_date' => $next['due_date'] ?? null,
+                    'status' => $next['status'] ?? 'upcoming',
+                    'is_pending_verification' => $isPendingVerify,
+                    'is_overdue' => ! $isPendingVerify && (bool) ($next['is_overdue'] ?? false),
+                    'is_due_today' => ! $isPendingVerify && (($next['due_date'] ?? null) === now()->toDateString()),
+                    'days_overdue' => ! $isPendingVerify ? (int) ($next['days_overdue'] ?? 0) : 0,
+                    'remaining_balance' => (float) $summary['remaining_balance'],
+                    'currency' => (string) ($summary['currency'] ?? $currency),
+                ]);
+                if ($nextDueOverall === null || (($next['due_date'] ?? '9999-12-31') < $nextDueOverall)) {
+                    $nextDueOverall = $next['due_date'] ?? null;
+                }
+            }
+        }
+
+        $recentInvoices = \App\Models\Invoice::with('course:id,title')
+            ->where('user_id', $user->id)
+            ->orderByDesc('issued_at')
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get()
+            ->map(fn ($inv) => [
+                'route_key' => $inv->route_key,
+                'invoice_number' => $inv->invoice_number,
+                'course_title' => $inv->course?->title ?? 'Course',
+                'status' => $inv->status,
+                'type' => $inv->invoice_type,
+                'currency' => $inv->currency,
+                'amount' => (float) $inv->current_amount,
+                'is_receipt' => $inv->status === 'paid' && $inv->invoice_type !== 'credit_note',
+                'issued_at' => $inv->issued_at?->toDateString(),
+            ])
+            ->values();
+
+        $recentReminders = \App\Models\InstallmentReminderLog::with('course:id,title')
+            ->where('user_id', $user->id)
+            ->where('delivery_status', 'sent')
+            ->orderByDesc('sent_at')
+            ->limit(6)
+            ->get()
+            ->map(fn ($rl) => [
+                'id' => $rl->id,
+                'course_title' => $rl->course?->title ?? 'Course',
+                'installment_number' => $rl->installment_number,
+                'reminder_type' => $rl->reminder_type,
+                'sent_at' => $rl->sent_at?->toDateString(),
+            ])
+            ->values();
+
         return Inertia::render('Student/Dashboard', [
             'enrollments' => $enrollments,
             'upcomingAssignments' => $upcomingAssignments,
@@ -164,6 +246,14 @@ class StudentController extends Controller
             'recentLessons' => $recentLessons,
             'pendingVerifications' => $pendingVerifications,
             'upcomingEvents' => $upcomingEvents,
+            'installmentCenter' => [
+                'currency' => $currency,
+                'totalOutstanding' => round($totalOutstanding, 2),
+                'nextDueDate' => $nextDueOverall,
+                'dueItems' => $installmentItems->values(),
+                'recentInvoices' => $recentInvoices,
+                'recentReminders' => $recentReminders,
+            ],
             'stats' => [
                 'enrolledCourses' => $enrollments->count(),
                 'activeCourses' => $activeCoursesCount,
@@ -201,22 +291,27 @@ class StudentController extends Controller
             ->pluck('id', 'course_id')
             ->all();
 
-        $enrollments->each(function ($en) use ($certificatesByCourse) {
+        $enrollments->each(function ($en) use ($certificatesByCourse, $user) {
             $en->certificate_id = $certificatesByCourse[$en->course_id] ?? null;
             $en->certificate_route_key = isset($certificatesByCourse[$en->course_id])
                 ? OpaqueId::encode('certificate', (int) $certificatesByCourse[$en->course_id])
+                : null;
+            $en->installment_summary = $en->course
+                ? app(InstallmentPlanService::class)->studentCoursePaymentSummary($user->id, $en->course)
                 : null;
         });
 
         $enrolledIds = $enrollments->pluck('course_id')->all();
 
         $canSelfEnroll = Setting::getValue('allow_student_self_enroll', '0') === '1';
+        $allowInstallmentsGlobal = Setting::getValue('allow_installment_payments', '1') === '1';
         $razorpayReady = Setting::getValue('razorpay_enabled', '0') === '1'
             && trim((string) Setting::getValue('razorpay_key_id', '')) !== ''
             && trim((string) Setting::getValue('razorpay_key_secret', '')) !== '';
         $offlineEnabled = Setting::getValue('offline_payment_enabled', '1') === '1';
         $gatewayCheckoutEnabled = $razorpayReady || $offlineEnabled;
 
+        $installmentService = app(InstallmentPlanService::class);
         $availableCourses = ($canSelfEnroll || $gatewayCheckoutEnabled)
             ? Course::with('instructor:id,name,title,company,avatar_url')
                 ->withCount(['lessons as published_lessons_count' => fn ($lq) => $lq->where('is_published', true)])
@@ -224,6 +319,10 @@ class StudentController extends Controller
                 ->whereNotIn('id', $enrolledIds)
                 ->orderBy('id')
                 ->get()
+                ->map(function ($course) use ($installmentService) {
+                    $course->installment_preview = $installmentService->buildCourseSchedule($course);
+                    return $course;
+                })
             : collect();
 
         $pendingPaymentsByCourse = \App\Models\Payment::where('user_id', $user->id)
@@ -235,6 +334,7 @@ class StudentController extends Controller
             'enrollments' => $enrollments,
             'availableCourses' => $availableCourses,
             'canSelfEnroll' => $canSelfEnroll,
+            'allowInstallmentsGlobal' => $allowInstallmentsGlobal,
             'gatewayCheckoutEnabled' => $gatewayCheckoutEnabled,
             'pendingPaymentsByCourse' => $pendingPaymentsByCourse,
             'paymentCurrency' => strtoupper(trim((string) Setting::getValue('payment_currency', 'INR')) ?: 'INR'),
@@ -256,6 +356,12 @@ class StudentController extends Controller
         $course = Course::with([
             'instructor:id,name,title,company,bio,avatar_url,linkedin_url,github_url',
         ])->findOrFail($resolvedCourseId);
+
+        $installmentSummary = app(InstallmentPlanService::class)->studentCoursePaymentSummary($user->id, $course, null, $enrollment);
+        if (! empty($installmentSummary['overdue_access_suspended'])) {
+            return redirect()->route('student.courses.checkout', $course->route_key)
+                ->with('error', 'Your installment payment is overdue past the grace period. Please pay the due installment to resume course access.');
+        }
 
         $lessons = CourseLesson::with('learningMaterial')
             ->where('course_id', $course->id)
@@ -334,6 +440,12 @@ class StudentController extends Controller
             'materials' => $materials,
             'assignments' => $assignments,
             'certificate' => $certificate,
+            'installmentSummary' => [
+                'is_installment_enrollment' => (bool) ($installmentSummary['is_installment_enrollment'] ?? false),
+                'is_fully_paid' => (bool) ($installmentSummary['is_fully_paid'] ?? true),
+                'remaining_balance' => (float) ($installmentSummary['remaining_balance'] ?? 0),
+                'currency' => (string) ($installmentSummary['currency'] ?? 'INR'),
+            ],
         ]);
     }
 
@@ -349,6 +461,12 @@ class StudentController extends Controller
         $enrollment = Enrollment::where('user_id', $user->id)
             ->where('course_id', $resolvedCourseId)
             ->firstOrFail();
+
+        $course = Course::findOrFail($resolvedCourseId);
+        $installmentSummary = app(InstallmentPlanService::class)->studentCoursePaymentSummary($user->id, $course, null, $enrollment);
+        if (! empty($installmentSummary['overdue_access_suspended'])) {
+            return back()->with('error', 'Your installment payment is overdue past the grace period. Please settle the due installment to continue.');
+        }
 
         $lesson = CourseLesson::where('course_id', $resolvedCourseId)
             ->where('is_published', true)

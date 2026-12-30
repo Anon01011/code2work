@@ -19,6 +19,8 @@ class Course extends Model
         'slug', 'course_category_id', 'title', 'category', 'level', 'duration',
         'description', 'instructor_id', 'instructor_name', 'total_lessons',
         'price', 'discount_price', 'is_free',
+        'allow_installments', 'installment_count', 'installment_frequency',
+        'installment_interval_days', 'installment_plan_json',
         'thumbnail', 'modules', 'status', 'certificate_template_id',
     ];
 
@@ -36,6 +38,10 @@ class Course extends Model
             'price' => 'float',
             'discount_price' => 'float',
             'is_free' => 'boolean',
+            'allow_installments' => 'boolean',
+            'installment_count' => 'integer',
+            'installment_interval_days' => 'integer',
+            'installment_plan_json' => 'array',
             'certificate_template_id' => 'integer',
         ];
     }

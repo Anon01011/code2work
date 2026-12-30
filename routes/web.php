@@ -13,6 +13,7 @@ use App\Http\Controllers\AdminMenuController;
 use App\Http\Controllers\AdminPageController;
 use App\Http\Controllers\AdminPaymentController;
 use App\Http\Controllers\AdminProfileController;
+use App\Http\Controllers\AdminReportController;
 use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\AdminSeoController;
 use App\Http\Controllers\AdminSettingController;
@@ -120,6 +121,8 @@ Route::middleware(['auth', 'email.verified.optional'])->prefix('student')->name(
     Route::get('/payments/{paymentId}/proof', [PaymentController::class, 'downloadStudentProof'])
         ->middleware('throttle:30,1')
         ->name('payments.proof');
+    Route::get('/invoices/{invoiceId}', [PaymentController::class, 'viewInvoice'])->name('invoices.show');
+    Route::get('/invoices/{invoiceId}/download', [PaymentController::class, 'downloadInvoice'])->name('invoices.download');
     Route::post('/courses/{courseId}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson'])->name('courses.lessons.toggle');
     Route::patch('/enrollments/{enrollmentId}/progress', [StudentController::class, 'updateCourseProgress'])->name('courses.progress');
 
@@ -230,6 +233,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/payments/{id}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
         Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'downloadProof'])->name('payments.proof');
         Route::post('/payments/{id}/send-invoice', [AdminPaymentController::class, 'sendInvoice'])->name('payments.sendInvoice');
+        Route::post('/payments/{id}/refund', [AdminPaymentController::class, 'refund'])->name('payments.refund');
+        Route::get('/invoices/{invoiceId}', [AdminPaymentController::class, 'viewInvoice'])->name('invoices.show');
+        Route::get('/invoices/{invoiceId}/download', [AdminPaymentController::class, 'downloadInvoice'])->name('invoices.download');
+        Route::get('/installments', [AdminReportController::class, 'installments'])->name('installments.index');
+        Route::post('/installments/remind', [AdminReportController::class, 'sendInstallmentReminder'])->name('installments.remind');
+        Route::post('/installments/reminders/{id}/retry', [AdminReportController::class, 'retryInstallmentReminder'])->name('installments.reminders.retry');
         Route::get('/cart-checkouts', [AdminCartCheckoutController::class, 'index'])->name('cartCheckouts');
         Route::patch('/cart-checkouts/{id}', [AdminCartCheckoutController::class, 'update'])->name('cartCheckouts.update');
         Route::post('/cart-checkouts/{id}/send-reminder', [AdminCartCheckoutController::class, 'sendReminder'])->name('cartCheckouts.sendReminder');
@@ -290,6 +299,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     });
 
     // SEO & Sitemap Manager
+    Route::get('/reports', [AdminReportController::class, 'reports'])->name('reports.index');
+    Route::get('/reports/export', [AdminReportController::class, 'exportCsv'])->name('reports.export');
+    Route::post('/notifications/{id}/read', [AdminReportController::class, 'markNotificationRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [AdminReportController::class, 'markAllNotificationsRead'])->name('notifications.readAll');
+
     Route::get('/seo', [AdminSeoController::class, 'index'])->name('seo.index');
     Route::post('/seo/sitemap/generate', [AdminSeoController::class, 'generateSitemap'])->name('seo.sitemap.generate');
     Route::put('/seo/robots', [AdminSeoController::class, 'updateRobots'])->name('seo.robots');

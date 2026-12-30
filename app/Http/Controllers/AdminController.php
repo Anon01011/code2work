@@ -31,6 +31,7 @@ use App\Models\Setting;
 use App\Models\StudentProject;
 use App\Models\User;
 use App\Services\AdminAuditService;
+use App\Services\InstallmentPlanService;
 use App\Support\LegalPages;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -125,6 +126,10 @@ class AdminController extends Controller
         $workshopRsvpTotal = ContactInquiry::where('subject', 'like', '[Workshop RSVP]%')->count();
         $abandonedCartCount = CourseCartItem::where('status', 'in_cart')->count();
 
+        $receivables = collect(app(InstallmentPlanService::class)->collectInstallmentReceivables());
+        $installmentsDueCount = $receivables->filter(fn ($r) => $r['is_overdue'] || in_array($r['due_status'], ['due_today', 'upcoming_7d'], true))->count();
+        $installmentsReceivable = round((float) $receivables->sum('remaining_balance'), 2);
+
         $stats = [
             'totalStudents' => $totalStudents,
             'activeStudents' => $activeStudents,
@@ -171,6 +176,8 @@ class AdminController extends Controller
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->count(),
             'blockedIpsCount' => BlockedIp::count(),
+            'installmentsDueCount' => $installmentsDueCount,
+            'installmentsReceivable' => $installmentsReceivable,
         ];
 
         // Time-series trend buckets (daily for <= 92 days, monthly beyond)

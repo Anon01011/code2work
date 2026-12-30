@@ -26,6 +26,7 @@ export default function Dashboard({
     recentLessons = [],
     pendingVerifications = [],
     upcomingEvents = [],
+    installmentCenter = null,
     stats = {},
 }) {
     const { auth } = usePage().props;
@@ -363,6 +364,96 @@ export default function Dashboard({
                     </div>
                 </div>
             </div>
+
+            {/* Installment Reminder & Invoice Centre */}
+            {installmentCenter && ((installmentCenter.dueItems?.length > 0) || (installmentCenter.recentInvoices?.length > 0)) && (
+                <div style={{ ...cardStyle, marginTop: '1.1rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.9rem' }}>
+                        <div>
+                            <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                                Installment Reminder &amp; Invoice Centre
+                            </h3>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                                Outstanding Balance: <strong style={{ color: 'var(--text-primary)' }}>{installmentCenter.currency} {Number(installmentCenter.totalOutstanding || 0).toLocaleString()}</strong>
+                                {installmentCenter.nextDueDate ? ` • Next Due: ${installmentCenter.nextDueDate}` : ''}
+                            </div>
+                        </div>
+                        <Link href="/student/payments" style={{ fontSize: '0.75rem', fontWeight: 700, color: ACCENT, textDecoration: 'none' }}>
+                            Payment History &amp; Invoices &rarr;
+                        </Link>
+                    </div>
+
+                    {installmentCenter.dueItems?.length > 0 && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '0.75rem', marginBottom: '0.9rem' }}>
+                            {installmentCenter.dueItems.map((item) => (
+                                <div key={`${item.course_id}-${item.installment_number}`} style={{
+                                    padding: '0.85rem', borderRadius: '10px',
+                                    border: `1px solid ${item.is_pending_verification ? '#fde68a' : (item.is_overdue ? '#fecaca' : 'var(--border-color)')}`,
+                                    background: item.is_pending_verification ? '#fffbeb' : (item.is_overdue ? '#fef2f2' : 'var(--bg-secondary)'),
+                                }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                                        <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: item.is_pending_verification ? '#b45309' : (item.is_overdue ? '#dc2626' : (item.is_due_today ? '#d97706' : '#2563eb')) }}>
+                                            {item.is_pending_verification
+                                                ? 'Pending Verification'
+                                                : (item.is_overdue ? `Overdue (${item.days_overdue}d)` : (item.is_due_today ? 'Due Today' : 'Upcoming'))}
+                                        </span>
+                                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                            Installment {item.installment_number} of {item.total_installments}
+                                        </span>
+                                    </div>
+                                    <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)', marginTop: '0.3rem' }}>
+                                        {item.course_title}
+                                    </div>
+                                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
+                                        {item.is_pending_verification ? 'Submitted Amount: ' : 'Amount Due: '}
+                                        {item.currency} {Number(item.amount_due).toLocaleString()}
+                                    </div>
+                                    <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                                        Due Date: {item.due_date || '—'} • Remaining: {item.currency} {Number(item.remaining_balance).toLocaleString()}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem', flexWrap: 'wrap' }}>
+                                        {item.is_pending_verification ? (
+                                            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#b45309', padding: '0.3rem 0.65rem', borderRadius: '6px', background: 'rgba(245,158,11,0.14)' }}>
+                                                Awaiting Admin Review
+                                            </span>
+                                        ) : (
+                                            <Link href={`/student/courses/${item.course_route_key}/checkout`} className="btn btn-primary btn-small" style={{ textDecoration: 'none' }}>
+                                                Pay Now
+                                            </Link>
+                                        )}
+                                        <Link href="/student/payments" className="btn btn-secondary btn-small" style={{ textDecoration: 'none' }}>
+                                            View Ledger
+                                        </Link>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {installmentCenter.recentInvoices?.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+                            {installmentCenter.recentInvoices.map((inv) => (
+                                <a
+                                    key={inv.route_key}
+                                    href={`/student/invoices/${inv.route_key}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                        display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                                        padding: '0.42rem 0.72rem', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700,
+                                        background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
+                                        color: 'var(--text-primary)', textDecoration: 'none',
+                                    }}
+                                >
+                                    <span>{inv.invoice_number}</span>
+                                    <span style={{ color: 'var(--text-secondary)' }}>• {inv.currency} {Number(inv.amount).toLocaleString()}</span>
+                                    <span style={{ color: inv.status === 'paid' ? '#059669' : '#d97706', textTransform: 'uppercase', fontSize: '0.68rem' }}>{inv.status}</span>
+                                </a>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
         </StudentLayout>
     );
 }

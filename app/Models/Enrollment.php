@@ -29,6 +29,7 @@ class Enrollment extends Model
     protected $fillable = [
         'user_id', 'course_id', 'progress_percent',
         'completed_lessons', 'current_lesson_id', 'status',
+        'agreed_fee', 'agreed_currency', 'agreed_installment_count', 'agreed_schedule_json',
         'enrolled_at', 'completed_at', 'last_accessed_at',
     ];
 
@@ -38,6 +39,9 @@ class Enrollment extends Model
             'progress_percent' => 'integer',
             'completed_lessons' => 'integer',
             'current_lesson_id' => 'integer',
+            'agreed_fee' => 'float',
+            'agreed_installment_count' => 'integer',
+            'agreed_schedule_json' => 'array',
             'enrolled_at' => 'datetime',
             'completed_at' => 'datetime',
             'last_accessed_at' => 'datetime',

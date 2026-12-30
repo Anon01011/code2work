@@ -159,7 +159,7 @@ class AdminSettingController extends Controller
             'otp_webhook_secret'        => 'nullable|string|max:255',
 
             // Payment Gateways (Razorpay Online + Offline Verification)
-            'payment_currency'              => 'nullable|string|in:INR,USD,EUR,GBP,AUD,CAD,SGD,AED',
+            'payment_currency'              => 'nullable|string|in:INR,USD,EUR,GBP,AUD,CAD,SGD,AED,LKR,MYR,ZAR',
             'razorpay_enabled'              => 'nullable|in:0,1',
             'razorpay_mode'                 => 'nullable|in:test,live',
             'razorpay_key_id'               => 'nullable|string|max:120',
@@ -169,6 +169,34 @@ class AdminSettingController extends Controller
             'offline_payment_title'         => 'nullable|string|max:120',
             'offline_payment_instructions'  => 'nullable|string|max:2000',
             'offline_require_proof'         => 'nullable|in:0,1',
+            'allow_installment_payments'    => 'nullable|in:0,1',
+            'installment_default_interval'  => 'nullable|in:auto_duration,weekly,biweekly,monthly',
+            'installment_unlock_policy'     => 'nullable|in:on_first_payment,on_full_payment',
+            'installment_certificate_policy' => 'nullable|in:require_full_payment,allow_with_balance',
+            'installment_suspend_overdue_access' => 'nullable|in:0,1',
+            'installment_grace_days'        => 'nullable|integer|min:0|max:60',
+
+            // Installment Invoicing, Automated Reminders & Admin Alerts
+            'invoice_number_prefix'          => 'nullable|string|alpha_dash|max:12',
+            'invoice_tax_id'                 => 'nullable|string|max:80',
+            'invoice_footer_note'            => 'nullable|string|max:300',
+            'auto_reminders_enabled'         => 'nullable|in:0,1',
+            'reminder_days_before'           => ['nullable', 'string', 'max:40', 'regex:/^(\d{1,3})(\s*,\s*\d{1,3})*$/'],
+            'reminder_send_due_today'        => 'nullable|in:0,1',
+            'auto_overdue_reminders_enabled' => 'nullable|in:0,1',
+            'reminder_days_after'            => ['nullable', 'string', 'max:40', 'regex:/^(\d{1,3})(\s*,\s*\d{1,3})*$/'],
+            'reminder_max_count'             => 'nullable|integer|min:1|max:20',
+            'reminder_frequency_hours'       => 'nullable|integer|min:1|max:168',
+            'reminder_timezone'              => 'nullable|timezone|max:64',
+            'reminder_attach_invoice_link'   => 'nullable|in:0,1',
+            'admin_notifications_enabled'    => 'nullable|in:0,1',
+            'admin_notify_installment_enrolled' => 'nullable|in:0,1',
+            'admin_notify_payment_paid'         => 'nullable|in:0,1',
+            'admin_notify_payment_failed'       => 'nullable|in:0,1',
+            'admin_notify_offline_submitted'    => 'nullable|in:0,1',
+            'admin_notify_installment_overdue'  => 'nullable|in:0,1',
+            'admin_notify_reminder_failed'      => 'nullable|in:0,1',
+            'admin_notify_payment_refunded'     => 'nullable|in:0,1',
 
             // Explicit secret clear actions
             'clear_smtp_password'           => 'nullable|in:0,1',

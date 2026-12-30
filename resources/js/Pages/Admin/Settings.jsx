@@ -37,7 +37,7 @@ const TABS = [
 const TAB_ERROR_FIELDS = {
     general: ['site_name', 'site_tagline', 'contact_email', 'contact_phone', 'address', 'working_hours', 'footer_text', 'footer_description', 'header_logo', 'footer_logo', 'site_favicon'],
     theme: ['site_theme', 'primary_color', 'global_text_color', 'global_heading_color', 'global_button_bg', 'global_button_text', 'global_bg_color', 'h1_size', 'h2_size', 'h3_size', 'h4_size', 'h5_size', 'h6_size'],
-    payments: ['payment_currency', 'razorpay_enabled', 'razorpay_mode', 'razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'offline_payment_enabled', 'offline_payment_title', 'offline_payment_instructions', 'offline_require_proof'],
+    payments: ['payment_currency', 'razorpay_enabled', 'razorpay_mode', 'razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'offline_payment_enabled', 'offline_payment_title', 'offline_payment_instructions', 'offline_require_proof', 'allow_installment_payments', 'installment_default_interval', 'installment_unlock_policy', 'installment_certificate_policy', 'installment_suspend_overdue_access', 'installment_grace_days', 'invoice_number_prefix', 'invoice_tax_id', 'invoice_footer_note', 'auto_reminders_enabled', 'reminder_days_before', 'reminder_send_due_today', 'auto_overdue_reminders_enabled', 'reminder_days_after', 'reminder_max_count', 'reminder_frequency_hours', 'reminder_timezone', 'reminder_attach_invoice_link', 'admin_notifications_enabled', 'admin_notify_installment_enrolled', 'admin_notify_payment_paid', 'admin_notify_payment_failed', 'admin_notify_offline_submitted', 'admin_notify_installment_overdue', 'admin_notify_reminder_failed', 'admin_notify_payment_refunded'],
     email: ['smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_encryption', 'smtp_from_email', 'smtp_from_name'],
     seo: ['default_meta_title', 'default_meta_description', 'default_meta_keywords', 'google_analytics_id', 'google_search_console'],
     social: ['facebook_link', 'instagram_link', 'linkedin_link', 'youtube_link', 'twitter_link'],
@@ -178,6 +178,34 @@ export default function Settings({ settingsData, legalPagesSummary = [], storage
         offline_payment_title: settingsData.offline_payment_title || 'Offline Bank Transfer / UPI Verification',
         offline_payment_instructions: settingsData.offline_payment_instructions || 'Transfer course fee via IMPS / NEFT / UPI and submit your Transaction Reference ID & receipt screenshot below. Admissions verifies within 2–12 hours.',
         offline_require_proof: settingsData.offline_require_proof === '1' ? '1' : '0',
+        // Flexible Installment Plan Policy
+        allow_installment_payments: settingsData.allow_installment_payments === '0' ? '0' : '1',
+        installment_default_interval: settingsData.installment_default_interval || 'auto_duration',
+        installment_unlock_policy: settingsData.installment_unlock_policy || 'on_first_payment',
+        installment_certificate_policy: settingsData.installment_certificate_policy || 'require_full_payment',
+        installment_suspend_overdue_access: settingsData.installment_suspend_overdue_access === '1' ? '1' : '0',
+        installment_grace_days: settingsData.installment_grace_days ?? '7',
+        // Invoicing, Automated Reminders & Admin Alerts
+        invoice_number_prefix: settingsData.invoice_number_prefix || 'INV',
+        invoice_tax_id: settingsData.invoice_tax_id || '',
+        invoice_footer_note: settingsData.invoice_footer_note || '',
+        auto_reminders_enabled: settingsData.auto_reminders_enabled === '0' ? '0' : '1',
+        reminder_days_before: settingsData.reminder_days_before || '7,3,1',
+        reminder_send_due_today: settingsData.reminder_send_due_today === '0' ? '0' : '1',
+        auto_overdue_reminders_enabled: settingsData.auto_overdue_reminders_enabled === '0' ? '0' : '1',
+        reminder_days_after: settingsData.reminder_days_after || '1,3,7',
+        reminder_max_count: settingsData.reminder_max_count ?? '6',
+        reminder_frequency_hours: settingsData.reminder_frequency_hours ?? '24',
+        reminder_timezone: settingsData.reminder_timezone || 'UTC',
+        reminder_attach_invoice_link: settingsData.reminder_attach_invoice_link === '0' ? '0' : '1',
+        admin_notifications_enabled: settingsData.admin_notifications_enabled === '0' ? '0' : '1',
+        admin_notify_installment_enrolled: settingsData.admin_notify_installment_enrolled === '0' ? '0' : '1',
+        admin_notify_payment_paid: settingsData.admin_notify_payment_paid === '0' ? '0' : '1',
+        admin_notify_payment_failed: settingsData.admin_notify_payment_failed === '0' ? '0' : '1',
+        admin_notify_offline_submitted: settingsData.admin_notify_offline_submitted === '0' ? '0' : '1',
+        admin_notify_installment_overdue: settingsData.admin_notify_installment_overdue === '0' ? '0' : '1',
+        admin_notify_reminder_failed: settingsData.admin_notify_reminder_failed === '0' ? '0' : '1',
+        admin_notify_payment_refunded: settingsData.admin_notify_payment_refunded === '0' ? '0' : '1',
     });
 
     const handleSubmit = (e) => {
@@ -510,11 +538,16 @@ export default function Settings({ settingsData, legalPagesSummary = [], storage
                                     <FL label="Default Checkout Currency" error={errors.payment_currency}>
                                         <select {...inp} value={data.payment_currency} onChange={e => setData('payment_currency', e.target.value)}>
                                             <option value="INR">INR (₹ Indian Rupee)</option>
+                                            <option value="LKR">LKR (Sri Lankan Rupee)</option>
                                             <option value="USD">USD ($ US Dollar)</option>
                                             <option value="EUR">EUR (€ Euro)</option>
                                             <option value="GBP">GBP (£ British Pound)</option>
+                                            <option value="AUD">AUD (A$ Australian Dollar)</option>
+                                            <option value="CAD">CAD (C$ Canadian Dollar)</option>
                                             <option value="SGD">SGD (S$ Singapore Dollar)</option>
                                             <option value="AED">AED (United Arab Emirates Dirham)</option>
+                                            <option value="MYR">MYR (Malaysian Ringgit)</option>
+                                            <option value="ZAR">ZAR (South African Rand)</option>
                                         </select>
                                     </FL>
                                     <FL label="Razorpay Environment Mode" error={errors.razorpay_mode}>
@@ -614,6 +647,108 @@ export default function Settings({ settingsData, legalPagesSummary = [], storage
                                         label="Require Receipt / Screenshot Upload"
                                         hint="When ON, students must attach a JPG, PNG, WEBP, or PDF payment proof before submitting."
                                     />
+                                </div>
+
+                                {/* Course-Specific Installment Payments Policy */}
+                                <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.25rem', background: 'var(--bg-secondary)', marginTop: '1.25rem' }}>
+                                    <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.85rem' }}>
+                                        3. Flexible Course Installment Plans Policy
+                                    </div>
+                                    <ToggleSwitch
+                                        field="allow_installment_payments"
+                                        label="Allow Installment Payments on Paid Courses"
+                                        hint="Master switch enabling installment options at checkout for courses that turn on course-specific installments."
+                                    />
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginTop: '0.5rem' }}>
+                                        <FL label="Default Installment Spacing" hint="Used when auto-suggesting schedules from course duration." error={errors.installment_default_interval}>
+                                            <select {...inp} value={data.installment_default_interval} onChange={e => setData('installment_default_interval', e.target.value)}>
+                                                <option value="auto_duration">Auto-Spaced by Course Duration</option>
+                                                <option value="monthly">Monthly (Every 30 Days)</option>
+                                                <option value="biweekly">Bi-Weekly (Every 14 Days)</option>
+                                                <option value="weekly">Weekly (Every 7 Days)</option>
+                                            </select>
+                                        </FL>
+                                        <FL label="Classroom Access Policy" hint="Decide whether students unlock lessons on Installment #1 or only after 100% paid." error={errors.installment_unlock_policy}>
+                                            <select {...inp} value={data.installment_unlock_policy} onChange={e => setData('installment_unlock_policy', e.target.value)}>
+                                                <option value="on_first_payment">Unlock Classroom on 1st Installment (Recommended)</option>
+                                                <option value="on_full_payment">Unlock Only After Full Payment</option>
+                                            </select>
+                                        </FL>
+                                        <FL label="Due Date Grace Window (Days)" hint="Grace days shown on student installment schedules (0–60)." error={errors.installment_grace_days}>
+                                            <input {...inp} type="number" min="0" max="60" value={data.installment_grace_days} onChange={e => setData('installment_grace_days', e.target.value)} />
+                                        </FL>
+                                        <FL label="Certificate Issuance Policy" hint="Prevent issuing certificates before installment tuition is fully paid." error={errors.installment_certificate_policy}>
+                                            <select {...inp} value={data.installment_certificate_policy} onChange={e => setData('installment_certificate_policy', e.target.value)}>
+                                                <option value="require_full_payment">Require 100% Paid Tuition (Recommended)</option>
+                                                <option value="allow_with_balance">Allow Certificate With Remaining Balance</option>
+                                            </select>
+                                        </FL>
+                                    </div>
+                                    <div style={{ marginTop: '0.65rem' }}>
+                                        <ToggleSwitch
+                                            field="installment_suspend_overdue_access"
+                                            label="Pause Course Access When Overdue Past Grace"
+                                            hint="When ON, students whose installment is overdue past the grace window are redirected to Checkout until paid."
+                                        />
+                                    </div>
+
+                                    <div style={{ marginTop: '1.25rem', paddingTop: '1.1rem', borderTop: '1px solid var(--border-subtle)' }}>
+                                        <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.65rem' }}>
+                                            Automated Installment Reminders &amp; Invoicing
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem', marginBottom: '0.85rem' }}>
+                                            <ToggleSwitch field="auto_reminders_enabled" label="Enable Automated Reminders" hint="Run scheduled due/upcoming/overdue reminder emails." />
+                                            <ToggleSwitch field="reminder_send_due_today" label="Notify on Due Date" hint="Send reminder on the exact installment due date." />
+                                            <ToggleSwitch field="auto_overdue_reminders_enabled" label="Enable Overdue Follow-ups" hint="Send scheduled follow-ups after missed due dates." />
+                                            <ToggleSwitch field="reminder_attach_invoice_link" label="Include Invoice Link in Emails" hint="Show authenticated student invoice button in reminder emails." />
+                                            <ToggleSwitch field="admin_notifications_enabled" label="Enable Admin Notification Bell" hint="Alert admins on installment enrollments, offline proofs, and failures." />
+                                        </div>
+
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                                            <FL label="Days Before Due Date" hint="Comma-separated days (e.g. 7,3,1)." error={errors.reminder_days_before}>
+                                                <input {...inp} value={data.reminder_days_before} onChange={e => setData('reminder_days_before', e.target.value)} placeholder="7,3,1" />
+                                            </FL>
+                                            <FL label="Days After Due Date (Overdue)" hint="Comma-separated days (e.g. 1,3,7)." error={errors.reminder_days_after}>
+                                                <input {...inp} value={data.reminder_days_after} onChange={e => setData('reminder_days_after', e.target.value)} placeholder="1,3,7" />
+                                            </FL>
+                                            <FL label="Max Reminders Per Installment" hint="Cap per tranche (1–20)." error={errors.reminder_max_count}>
+                                                <input {...inp} type="number" min="1" max="20" value={data.reminder_max_count} onChange={e => setData('reminder_max_count', e.target.value)} />
+                                            </FL>
+                                            <FL label="Minimum Reminder Gap (Hours)" hint="Minimum cooldown hours between sends (1–168)." error={errors.reminder_frequency_hours}>
+                                                <input {...inp} type="number" min="1" max="168" value={data.reminder_frequency_hours} onChange={e => setData('reminder_frequency_hours', e.target.value)} />
+                                            </FL>
+                                            <FL label="Reminder Timezone" hint="IANA timezone (e.g. UTC, Asia/Kolkata)." error={errors.reminder_timezone}>
+                                                <input {...inp} value={data.reminder_timezone} onChange={e => setData('reminder_timezone', e.target.value)} placeholder="UTC" />
+                                            </FL>
+                                            <FL label="Invoice Number Prefix" hint="Default: INV (e.g. INV-2026-0001)." error={errors.invoice_number_prefix}>
+                                                <input {...inp} value={data.invoice_number_prefix} onChange={e => setData('invoice_number_prefix', e.target.value)} placeholder="INV" />
+                                            </FL>
+                                            <FL label="Organization Tax / GST ID" hint="Optional tax registration shown on PDF invoices." error={errors.invoice_tax_id}>
+                                                <input {...inp} value={data.invoice_tax_id} onChange={e => setData('invoice_tax_id', e.target.value)} placeholder="GSTIN / VAT ID" />
+                                            </FL>
+                                        </div>
+                                        <div style={{ marginTop: '0.85rem' }}>
+                                            <FL label="Invoice Footer Note" hint="Optional note rendered at the bottom of generated invoices." error={errors.invoice_footer_note}>
+                                                <input {...inp} value={data.invoice_footer_note} onChange={e => setData('invoice_footer_note', e.target.value)} placeholder="Thank you for learning with us." />
+                                            </FL>
+                                        </div>
+                                        {data.admin_notifications_enabled === '1' && (
+                                            <div style={{ marginTop: '0.9rem', paddingTop: '0.85rem', borderTop: '1px dashed var(--border-color)' }}>
+                                                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                                                    Granular Admin Alert Subscriptions
+                                                </div>
+                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.45rem' }}>
+                                                    <ToggleSwitch field="admin_notify_installment_enrolled" label="New Installment Enrollment" />
+                                                    <ToggleSwitch field="admin_notify_payment_paid" label="Payment Received" />
+                                                    <ToggleSwitch field="admin_notify_payment_failed" label="Online Payment Failed" />
+                                                    <ToggleSwitch field="admin_notify_offline_submitted" label="Offline Proof Submitted" />
+                                                    <ToggleSwitch field="admin_notify_installment_overdue" label="Installment Overdue Alert" />
+                                                    <ToggleSwitch field="admin_notify_reminder_failed" label="Reminder Email Failed" />
+                                                    <ToggleSwitch field="admin_notify_payment_refunded" label="Refund / Credit Note Issued" />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         )}

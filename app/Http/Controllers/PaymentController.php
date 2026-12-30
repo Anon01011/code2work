@@ -8,6 +8,7 @@ use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\CartTrackingService;
+use App\Services\InstallmentPlanService;
 use App\Services\LmsFileService;
 use App\Services\RazorpayService;
 use App\Support\OpaqueId;
@@ -51,18 +52,23 @@ class PaymentController extends Controller
                 ->with('error', 'Admin accounts cannot purchase student courses. View or assign courses in Admin LMS.');
         }
 
+        $installmentService = app(InstallmentPlanService::class);
+        $paymentSummary = $installmentService->studentCoursePaymentSummary($user->id, $course);
         $existingEnrollment = Enrollment::where('user_id', $user->id)
             ->where('course_id', $course->id)
             ->first();
 
-        if ($existingEnrollment) {
+        // Redirect already-enrolled students unless they still owe remaining installment balance
+        if ($existingEnrollment && ($paymentSummary['is_fully_paid'] || ! $paymentSummary['has_started_payments'])) {
             $cartService->markConverted($user->id, $course->id);
 
             return redirect()->route('student.courses.show', $course->route_key)
                 ->with('success', 'You are already enrolled in this course.');
         }
 
-        $cartService->markCheckoutStarted($user, $course, null, 'checkout_page');
+        if (! $existingEnrollment) {
+            $cartService->markCheckoutStarted($user, $course, null, 'checkout_page');
+        }
 
         $config = $razorpayService->gatewayConfig();
         $pendingPayment = Payment::where('user_id', $user->id)
@@ -79,6 +85,9 @@ class PaymentController extends Controller
             'course' => $course,
             'publishedLessonsCount' => $publishedLessonsCount,
             'pendingPayment' => $pendingPayment,
+            'hasEnrollment' => (bool) $existingEnrollment,
+            'installmentPlan' => $paymentSummary['schedule'],
+            'paymentSummary' => $paymentSummary,
             'gatewayConfig' => [
                 'razorpay_enabled' => $config['razorpay_enabled'],
                 'razorpay_toggle_enabled' => $config['razorpay_toggle_enabled'],
@@ -91,8 +100,93 @@ class PaymentController extends Controller
                 'offline_require_proof' => $config['offline_require_proof'],
                 'currency' => $config['currency'],
                 'allow_student_self_enroll' => Setting::getValue('allow_student_self_enroll', '0') === '1',
+                'allow_installment_payments' => $paymentSummary['schedule']['global_enabled'],
             ],
         ]);
+    }
+
+    /**
+     * Resolve authoritative payment amount & installment metadata on the server.
+     *
+     * @return array{ok: bool, message?: string, amount?: float, payment_plan?: string, installment_number?: ?int, total_installments?: ?int, due_date?: ?string, settlement?: ?string}
+     */
+    private function resolveCheckoutCharge(Course $course, int $userId, string $requestedMode, InstallmentPlanService $installmentService): array
+    {
+        $summary = $installmentService->studentCoursePaymentSummary($userId, $course);
+        $hasEnrollment = Enrollment::where('user_id', $userId)->where('course_id', $course->id)->exists();
+
+        if ($course->effective_price <= 0) {
+            return ['ok' => false, 'message' => 'This course is free and does not require payment.'];
+        }
+
+        // Student has already made partial payment(s) -> paying next installment or remaining balance
+        if ($summary['has_started_payments']) {
+            if ($summary['is_fully_paid'] || $summary['remaining_balance'] < 0.01) {
+                return ['ok' => false, 'message' => 'Tuition fees for this course are already paid in full.'];
+            }
+
+            if ($requestedMode === 'remaining' || ! $summary['next_installment']) {
+                $nextNum = $summary['next_installment']['number'] ?? ($summary['paid_installments_count'] + 1);
+
+                return [
+                    'ok' => true,
+                    'amount' => $summary['remaining_balance'],
+                    'payment_plan' => 'installment',
+                    'installment_number' => $nextNum,
+                    'total_installments' => $summary['total_installments_count'],
+                    'due_date' => now()->toDateString(),
+                    'settlement' => 'full_remaining',
+                ];
+            }
+
+            $next = $summary['next_installment'];
+
+            return [
+                'ok' => true,
+                'amount' => min($summary['remaining_balance'], (float) $next['amount_due']),
+                'payment_plan' => 'installment',
+                'installment_number' => (int) $next['number'],
+                'total_installments' => $summary['total_installments_count'],
+                'due_date' => $next['due_date'] ?? null,
+                'settlement' => 'scheduled_tranche',
+            ];
+        }
+
+        if ($hasEnrollment) {
+            return ['ok' => false, 'message' => 'You are already enrolled in this course.'];
+        }
+
+        // First checkout payment: full or installment #1
+        if ($requestedMode === 'installment') {
+            $schedule = $summary['schedule'];
+            if (! $schedule['enabled']) {
+                return ['ok' => false, 'message' => 'Installment payments are not enabled for this course.'];
+            }
+            $first = $schedule['installments'][0] ?? null;
+            if (! $first) {
+                return ['ok' => false, 'message' => 'Unable to compute first installment for this course.'];
+            }
+
+            return [
+                'ok' => true,
+                'amount' => (float) $first['amount'],
+                'payment_plan' => 'installment',
+                'installment_number' => 1,
+                'total_installments' => $schedule['count'],
+                'due_date' => $first['due_date'] ?? now()->toDateString(),
+                'settlement' => 'first_installment',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'amount' => $course->effective_price,
+            'payment_plan' => 'full',
+            'installment_number' => null,
+            'total_installments' => null,
+            'due_date' => null,
+            'settlement' => null,
+        ];
     }
 
     /**
@@ -105,21 +199,24 @@ class PaymentController extends Controller
             abort(403, 'Only student accounts can initiate course payments.');
         }
 
+        $validatedMode = $request->validate([
+            'payment_mode' => ['nullable', 'in:full,installment,remaining'],
+        ]);
+        $requestedMode = (string) ($validatedMode['payment_mode'] ?? 'full');
+
         $resolvedCourseId = Course::resolveOpaqueId($courseId);
         $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
-
-        if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
-            return response()->json(['message' => 'You are already enrolled in this course.'], 422);
-        }
 
         if (Payment::where('user_id', $user->id)->where('course_id', $course->id)->where('status', 'pending_verification')->exists()) {
             return response()->json(['message' => 'You already have an offline payment awaiting verification for this course.'], 422);
         }
 
-        $payableAmount = $course->effective_price;
-        if ($payableAmount <= 0) {
-            return response()->json(['message' => 'This course is free and does not require online payment.'], 422);
+        $charge = $this->resolveCheckoutCharge($course, $user->id, $requestedMode, app(InstallmentPlanService::class));
+        if (! $charge['ok']) {
+            return response()->json(['message' => $charge['message']], 422);
         }
+
+        $payableAmount = (float) $charge['amount'];
 
         $config = $razorpayService->gatewayConfig();
         if (! $config['razorpay_enabled']) {
@@ -136,15 +233,24 @@ class PaymentController extends Controller
                 'admin_notes' => 'Superseded by a new checkout attempt.',
             ]);
 
+        $planLabel = $charge['payment_plan'] === 'installment'
+            ? " • Installment {$charge['installment_number']}/{$charge['total_installments']}"
+            : '';
+
         $payment = Payment::create([
             'receipt_number' => Payment::generateReceiptNumber(),
             'user_id' => $user->id,
             'course_id' => $course->id,
             'gateway' => 'razorpay',
-            'payment_method_label' => 'Razorpay Online (' . strtoupper($config['razorpay_mode']) . ')',
+            'payment_method_label' => 'Razorpay Online (' . strtoupper($config['razorpay_mode']) . ')' . $planLabel,
             'amount' => $payableAmount,
             'currency' => $config['currency'],
+            'payment_plan' => $charge['payment_plan'],
+            'installment_number' => $charge['installment_number'],
+            'total_installments' => $charge['total_installments'],
+            'due_date' => $charge['due_date'],
             'status' => 'created',
+            'meta' => $charge['settlement'] ? ['settlement' => $charge['settlement']] : null,
         ]);
 
         try {
@@ -161,7 +267,7 @@ class PaymentController extends Controller
                 'amount' => $order['amount'],
                 'currency' => $order['currency'],
                 'key_id' => $config['razorpay_key_id'],
-                'course_title' => $course->title,
+                'course_title' => $course->title . $planLabel,
                 'student_name' => $user->name,
                 'student_email' => $user->email,
                 'student_phone' => $user->phone ?: '',
@@ -233,6 +339,7 @@ class PaymentController extends Controller
                     'status' => 'failed',
                     'admin_notes' => 'Razorpay cryptographic signature verification failed.',
                 ]);
+                app(\App\Services\AdminNotificationService::class)->notifyPaymentFailed($payment, 'Cryptographic signature verification failed.');
 
                 return ['code' => 422, 'body' => ['message' => 'Invalid Razorpay payment signature.']];
             }
@@ -244,23 +351,54 @@ class PaymentController extends Controller
             ]);
 
             $razorpayService->activateEnrollmentForPayment($payment, null, null, false);
+            $freshEnrollment = Enrollment::where('user_id', $user->id)->where('course_id', $payment->course_id)->exists();
+            $redirectUrl = $freshEnrollment
+                ? route('student.courses.show', OpaqueId::encode('course', (int) $payment->course_id))
+                : route('student.payments');
 
             return [
                 'code' => 200,
                 'paid_payment_id' => $payment->id,
                 'body' => [
                     'status' => 'paid',
-                    'message' => 'Payment verified and course unlocked!',
-                    'redirect_url' => route('student.courses.show', OpaqueId::encode('course', (int) $payment->course_id)),
+                    'message' => $freshEnrollment
+                        ? 'Payment verified and course unlocked!'
+                        : 'Installment verified! Complete the remaining balance to unlock course access.',
+                    'redirect_url' => $redirectUrl,
                     'receipt_number' => $payment->receipt_number,
                 ],
             ];
         });
 
         if (! empty($result['paid_payment_id'])) {
-            $paidPayment = Payment::find($result['paid_payment_id']);
+            $paidPayment = Payment::with(['user', 'course', 'enrollment'])->find($result['paid_payment_id']);
             if ($paidPayment && $paidPayment->status === 'paid') {
-                app(\App\Services\StudentMailService::class)->sendPaymentInvoice($paidPayment);
+                $invoice = app(\App\Services\InvoiceService::class)->syncInvoiceForPayment($paidPayment);
+                $mailService = app(\App\Services\StudentMailService::class);
+                $mailService->sendPaymentInvoice($paidPayment);
+
+                if ($paidPayment->payment_plan === 'installment' && $paidPayment->user && $paidPayment->course) {
+                    $summary = app(InstallmentPlanService::class)->studentCoursePaymentSummary($paidPayment->user_id, $paidPayment->course);
+                    $payload = [
+                        'student' => $paidPayment->user,
+                        'course' => $paidPayment->course,
+                        'summary' => $summary,
+                        'payment' => $paidPayment,
+                        'invoice' => $invoice,
+                        'installment_number' => $paidPayment->installment_number ?? 1,
+                        'total_installments' => $paidPayment->total_installments ?? ($summary['total_installments_count'] ?? 1),
+                        'amount_paid' => (float) $paidPayment->amount,
+                        'remaining_balance' => (float) ($summary['remaining_balance'] ?? 0),
+                        'currency' => strtoupper((string) $paidPayment->currency),
+                    ];
+                    if ($summary['is_fully_paid'] ?? false) {
+                        $mailService->dispatchInstallmentEventSafely($paidPayment->user->email, 'plan_completed', $payload);
+                    } elseif ((int) ($paidPayment->installment_number ?? 1) === 1) {
+                        $mailService->dispatchInstallmentEventSafely($paidPayment->user->email, 'plan_created', $payload);
+                    } else {
+                        $mailService->dispatchInstallmentEventSafely($paidPayment->user->email, 'payment_success', $payload);
+                    }
+                }
             }
         }
 
@@ -292,6 +430,22 @@ class PaymentController extends Controller
 
         if ($payment->status !== 'paid') {
             $cartService->markAbandoned($payment->user_id, $payment->course_id, $payment->id, $reason);
+            app(\App\Services\AdminNotificationService::class)->notifyPaymentFailed($payment, $reason);
+
+            if ($payment->payment_plan === 'installment' && $payment->user && $payment->course) {
+                $summary = app(InstallmentPlanService::class)->studentCoursePaymentSummary($payment->user_id, $payment->course);
+                app(\App\Services\StudentMailService::class)->dispatchInstallmentEventSafely($payment->user->email, 'payment_failed', [
+                    'student' => $payment->user,
+                    'course' => $payment->course,
+                    'summary' => $summary,
+                    'payment' => $payment,
+                    'installment_number' => $payment->installment_number ?? 1,
+                    'total_installments' => $payment->total_installments ?? 1,
+                    'amount_due' => (float) $payment->amount,
+                    'remaining_balance' => (float) ($summary['remaining_balance'] ?? 0),
+                    'currency' => strtoupper((string) $payment->currency),
+                ]);
+            }
         }
 
         return response()->json(['status' => $payment->status]);
@@ -414,10 +568,6 @@ class PaymentController extends Controller
 
         $resolvedCourseId = Course::resolveOpaqueId($courseId);
         $course = Course::where('status', 'published')->findOrFail($resolvedCourseId);
-        if (Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
-            return redirect()->route('student.courses.show', $course->route_key)
-                ->with('success', 'You are already enrolled in this course.');
-        }
 
         $config = $razorpayService->gatewayConfig();
         if (! $config['offline_payment_enabled']) {
@@ -430,15 +580,17 @@ class PaymentController extends Controller
         }
 
         $validated = $request->validate([
+            'payment_mode' => ['nullable', 'in:full,installment,remaining'],
             'offline_reference' => ['required', 'string', 'min:3', 'max:120'],
             'offline_notes' => ['nullable', 'string', 'max:1000'],
             'payment_method_label' => ['nullable', 'string', 'max:80'],
             'proof_file' => $proofRules,
         ]);
 
-        $payableAmount = $course->effective_price;
-        if ($payableAmount <= 0) {
-            return back()->with('error', 'This course is free—use free enrollment instead.');
+        $requestedMode = (string) ($validated['payment_mode'] ?? 'full');
+        $charge = $this->resolveCheckoutCharge($course, $user->id, $requestedMode, app(InstallmentPlanService::class));
+        if (! $charge['ok']) {
+            return back()->with('error', $charge['message']);
         }
 
         $alreadyPending = Payment::where('user_id', $user->id)
@@ -459,22 +611,48 @@ class PaymentController extends Controller
             );
         }
 
+        $planLabel = $charge['payment_plan'] === 'installment'
+            ? " (Installment {$charge['installment_number']}/{$charge['total_installments']})"
+            : '';
+
         $payment = Payment::create([
             'receipt_number' => Payment::generateReceiptNumber(),
             'user_id' => $user->id,
             'course_id' => $course->id,
             'gateway' => 'offline',
-            'payment_method_label' => trim((string) ($validated['payment_method_label'] ?? '')) ?: $config['offline_payment_title'],
-            'amount' => $payableAmount,
+            'payment_method_label' => (trim((string) ($validated['payment_method_label'] ?? '')) ?: $config['offline_payment_title']) . $planLabel,
+            'amount' => (float) $charge['amount'],
             'currency' => $config['currency'],
+            'payment_plan' => $charge['payment_plan'],
+            'installment_number' => $charge['installment_number'],
+            'total_installments' => $charge['total_installments'],
+            'due_date' => $charge['due_date'],
             'status' => 'pending_verification',
             'offline_reference' => trim($validated['offline_reference']),
             'offline_notes' => trim((string) ($validated['offline_notes'] ?? '')) ?: null,
             'proof_path' => $proofData['file_path'] ?? null,
             'proof_name' => $proofData['file_name'] ?? null,
+            'meta' => $charge['settlement'] ? ['settlement' => $charge['settlement']] : null,
         ]);
 
         app(CartTrackingService::class)->markCheckoutStarted($user, $course, $payment, 'offline_submitted');
+
+        $invoice = app(\App\Services\InvoiceService::class)->syncInvoiceForPayment($payment);
+        app(\App\Services\AdminNotificationService::class)->notifyOfflineSubmitted($payment);
+
+        $summary = app(InstallmentPlanService::class)->studentCoursePaymentSummary($user->id, $course);
+        app(\App\Services\StudentMailService::class)->dispatchInstallmentEventSafely($user->email, 'offline_submitted', [
+            'student' => $user,
+            'course' => $course,
+            'summary' => $summary,
+            'payment' => $payment,
+            'invoice' => $invoice,
+            'installment_number' => $payment->installment_number ?? 1,
+            'total_installments' => $payment->total_installments ?? 1,
+            'amount_due' => (float) $payment->amount,
+            'remaining_balance' => (float) ($summary['remaining_balance'] ?? 0),
+            'currency' => strtoupper((string) $payment->currency),
+        ]);
 
         return redirect()->route('student.payments')
             ->with('success', 'Offline payment submitted! Once verified by Admissions/Admin, your course access will unlock automatically.');
@@ -487,24 +665,66 @@ class PaymentController extends Controller
     {
         $user = $request->user();
         $payments = Payment::with([
-            'course:id,slug,title,category,duration,thumbnail',
+            'course:id,slug,title,category,duration,thumbnail,price,discount_price,is_free,allow_installments,installment_count,installment_frequency,installment_interval_days,installment_plan_json',
             'verifier:id,name',
+            'invoice:id,payment_id,invoice_number,status,invoice_type',
         ])
             ->where('user_id', $user->id)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
 
+        $installmentService = app(InstallmentPlanService::class);
+        $installmentLedgers = $payments->pluck('course')
+            ->filter()
+            ->unique('id')
+            ->map(function (Course $c) use ($user, $installmentService) {
+                $summary = $installmentService->studentCoursePaymentSummary($user->id, $c);
+                return [
+                    'course_id' => $c->id,
+                    'course_route_key' => $c->route_key,
+                    'course_title' => $c->title,
+                    'duration' => $c->duration,
+                    ...$summary,
+                ];
+            })
+            ->filter(fn ($row) => $row['remaining_balance'] > 0 || $row['is_installment_enrollment'])
+            ->values();
+
         $config = $razorpayService->gatewayConfig();
+
+        $invoices = \App\Models\Invoice::with('course:id,title')
+            ->where('user_id', $user->id)
+            ->orderByDesc('issued_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (\App\Models\Invoice $inv) => [
+                'id' => $inv->id,
+                'route_key' => $inv->route_key,
+                'invoice_number' => $inv->invoice_number,
+                'payment_id' => $inv->payment_id,
+                'course_title' => $inv->course?->title ?? 'Course',
+                'type' => $inv->invoice_type,
+                'status' => $inv->status,
+                'currency' => $inv->currency,
+                'amount' => (float) $inv->current_amount,
+                'remaining_balance' => (float) $inv->remaining_balance,
+                'is_receipt' => $inv->status === 'paid' && $inv->invoice_type !== 'credit_note',
+                'issued_at' => $inv->issued_at?->toIso8601String(),
+                'due_date' => $inv->due_date?->toDateString(),
+            ]);
 
         return Inertia::render('Student/Payments', [
             'payments' => $payments,
+            'invoices' => $invoices,
+            'installmentLedgers' => $installmentLedgers,
             'currency' => $config['currency'],
             'stats' => [
                 'totalPaidAmount' => round((float) $payments->where('status', 'paid')->sum('amount'), 2),
                 'paidCount' => $payments->where('status', 'paid')->count(),
                 'pendingCount' => $payments->where('status', 'pending_verification')->count(),
                 'rejectedOrFailedCount' => $payments->whereIn('status', ['rejected', 'failed'])->count(),
+                'totalRemainingBalance' => round((float) $installmentLedgers->sum('remaining_balance'), 2),
             ],
         ]);
     }
@@ -520,5 +740,45 @@ class PaymentController extends Controller
             ->firstOrFail();
 
         return $fileService->downloadPrivateFile($payment->proof_path, $payment->proof_name);
+    }
+
+    /**
+     * IDOR-protected HTML / Print-PDF Invoice View for the owning student.
+     */
+    public function viewInvoice(Request $request, string $invoiceId, \App\Services\InvoiceService $invoiceService)
+    {
+        $resolvedId = \App\Models\Invoice::resolveOpaqueId($invoiceId);
+        $invoice = \App\Models\Invoice::where('id', $resolvedId)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        $data = $invoiceService->buildInvoiceViewData($invoice);
+        $data['downloadUrl'] = route('student.invoices.download', $invoice->route_key);
+        $data['isDownload'] = false;
+
+        return response()->view('invoices.show', $data);
+    }
+
+    /**
+     * IDOR-protected Invoice Download for the owning student.
+     */
+    public function downloadInvoice(Request $request, string $invoiceId, \App\Services\InvoiceService $invoiceService)
+    {
+        $resolvedId = \App\Models\Invoice::resolveOpaqueId($invoiceId);
+        $invoice = \App\Models\Invoice::where('id', $resolvedId)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        $data = $invoiceService->buildInvoiceViewData($invoice);
+        $data['isDownload'] = true;
+
+        $html = view('invoices.show', $data)->render();
+        $safeFilename = preg_replace('/[^A-Za-z0-9_-]/', '-', $invoice->invoice_number) . '.html';
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $safeFilename . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }
